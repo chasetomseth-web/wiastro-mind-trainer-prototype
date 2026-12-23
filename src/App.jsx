@@ -1,0 +1,95 @@
+import React from 'react';
+import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
+import { AppProvider, useApp } from './store.jsx';
+import { LoginPage, ForgotPasswordPage } from './AuthPages.jsx';
+import {
+  AppLayout, HomePage, TrainPage, GamesLibraryPage, GamePage, CollectionsPage, CollectionPage,
+  WorkoutsPage, MemoryPage, DeckPage, NewDeckPage, ChallengesPage, ProgressPage, ProfilePage,
+  AnalyticsPage, AchievementsPage, RankingsPage, LearnPage, CoursePage, DiscoverPage, TopicsPage,
+  ForYouPage, ArticlePage, CoachPage, AccountPage, NotFoundPage,
+} from './pages.jsx';
+import {
+  WelcomePage, PlanPage, PersonalizePage, PremiumPage, PremiumThanksPage, FitTestPage,
+  TrailMakingPage, SpanTestPage, DigitSymbolTestPage, TestsReportPage, TopicDetailPage, ResetPasswordPage,
+} from './extraPages.jsx';
+
+const SETUP_OPEN = ['/welcome', '/app/welcome', '/account', '/app/account'];
+
+function Protected({ children }) {
+  const { user, data } = useApp();
+  const loc = useLocation();
+  if (!user) return <Navigate to="/login" replace />;
+  // /welcome stays visible while the 10-step setup is unfinished.
+  if (!(data.setup && data.setup.done) && !SETUP_OPEN.includes(loc.pathname)) {
+    return <Navigate to="/welcome" replace />;
+  }
+  return children;
+}
+
+const PAGES = [
+  ['welcome', <WelcomePage />],
+  ['plan', <PlanPage />],
+  ['personalize', <PersonalizePage />],
+  ['premium', <PremiumPage />],
+  ['premium/thank-you', <PremiumThanksPage />],
+  ['fit-test', <FitTestPage />],
+  ['tests', <TrailMakingPage />],
+  ['tests/span', <SpanTestPage />],
+  ['tests/digit-symbol', <DigitSymbolTestPage />],
+  ['tests/report', <TestsReportPage />],
+  ['train', <TrainPage />],
+  ['games', <GamesLibraryPage />],
+  ['games/:slug', <GamePage />],
+  ['collections', <CollectionsPage />],
+  ['collections/:id', <CollectionPage />],
+  ['workouts', <WorkoutsPage />],
+  ['memory', <MemoryPage />],
+  ['memory/new', <NewDeckPage />],
+  ['memory/:deckId', <DeckPage />],
+  ['challenges', <ChallengesPage />],
+  ['progress', <ProgressPage />],
+  ['profile', <ProfilePage />],
+  ['analytics', <AnalyticsPage />],
+  ['achievements', <AchievementsPage />],
+  ['rankings', <RankingsPage />],
+  ['learn', <LearnPage />],
+  ['learn/:courseId', <CoursePage />],
+  ['discover', <DiscoverPage />],
+  ['discover/topics', <TopicsPage />],
+  ['discover/topics/:slug', <TopicDetailPage />],
+  ['discover/:slug', <ArticlePage />],
+  ['for-you', <ForYouPage />],
+  ['coach', <CoachPage />],
+  ['account', <AccountPage />],
+];
+
+function Landing() {
+  const { user } = useApp();
+  return <Navigate to={user ? '/app' : '/login'} replace />;
+}
+
+export default function App() {
+  return (
+    <AppProvider>
+      <Routes>
+        <Route path="/" element={<Landing />} />
+        <Route path="/login" element={<LoginPage />} />
+        <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+        <Route path="/reset-password" element={<ResetPasswordPage />} />
+
+        {/* /app/... routes */}
+        <Route path="/app" element={<Protected><AppLayout /></Protected>}>
+          <Route index element={<HomePage />} />
+          {PAGES.map(([path, el]) => <Route key={path} path={path} element={el} />)}
+          <Route path="*" element={<NotFoundPage />} />
+        </Route>
+
+        {/* Root aliases with the same paths as the live app: /train, /welcome, /premium, /tests ... */}
+        <Route element={<Protected><AppLayout /></Protected>}>
+          {PAGES.map(([path, el]) => <Route key={'root-' + path} path={path} element={el} />)}
+          <Route path="*" element={<NotFoundPage />} />
+        </Route>
+      </Routes>
+    </AppProvider>
+  );
+}
