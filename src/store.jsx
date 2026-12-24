@@ -3,6 +3,7 @@ import { GAMES, GAME_MAP, SKILLS, SKILL_MAP, COURSES, ALL_LESSONS, ARTICLES, DEC
 import { START_LEVEL, MAX_LEVEL } from './games.jsx';
 import { api, apiFetch, setAuthToken } from './api.js';
 import { readLocalProgress, clearLocalProgress } from './migrate.js';
+import { mergeProgress, cloneProgress } from './merge.js';
 
 const dayKey = (d) => {
   const x = new Date(d);
@@ -481,20 +482,28 @@ function awardTrophies(data) {
 
 const Ctx = createContext(null);
 
+// Unique id for a new record, safe when two devices save at the same moment.
+const newId = (prefix) => prefix + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+
 /* ================= Accounts and cloud progress =================
    Accounts, sessions and progress live in the WIASTRO API (Cloudflare Worker + D1).
    The browser keeps only a short-lived copy for speed. Every save is sent to the
    server with a version number. If another browser saved first, the server answers
-   409 and this copy saves again on top of the server version, so no work is lost. */
+   409 with its copy. This browser then merges both copies (no sessions, runs,
+   badges, lessons or reviews are dropped) and saves the merge on the new version. */
+
+const MAX_SAVE_TRIES = 5;
 
 export function AppProvider({ children }) {
   const [status, setStatus] = useState('loading');
   const [user, setUser] = useState(null);
   const [data, setData] = useState(() => emptyData());
+  const [emailConfigured, setEmailConfigured] = useState(true);
   const [sync, setSync] = useState({ state: 'idle', error: null, notice: null });
   const dataRef = useRef(null);
   const userRef = useRef(null);
   const versionRef = useRef(0);
+  const baseRef = useRef(null);
   const pendingRef = useRef(false);
   const timerRef = useRef(null);
   const noticeRef = useRef(null);
@@ -510,6 +519,7 @@ export function AppProvider({ children }) {
     dataRef.current = emptyData();
     setData(dataRef.current);
     versionRef.current = 0;
+    baseRef.current = cloneProgress(emptyData());
     pendingRef.current = false;
     noticeRef.current = null;
     if (timerRef.current) clearTimeout(timerRef.current);
@@ -535,8 +545,10 @@ export function AppProvider({ children }) {
       }
     }
     versionRef.current = v;
-    dataRef.current = normalizeData(d || {});
-    setData(dataRef.current);
+    const loaded = normalizeData(d || {});
+    dataRef.current = loaded;
+    baseRef.current = cloneProgress(loaded);
+    setData(loaded);
   };
 
   const flush = async () => {
@@ -544,21 +556,38 @@ export function AppProvider({ children }) {
     if (!pendingRef.current || !userRef.current) return;
     pendingRef.current = false;
     patchSync({ state: 'saving', error: null });
-    let res = await api('/api/data', { method: 'PUT', body: { data: dataRef.current, version: versionRef.current } });
-    if (res.status === 409 && res.data && res.data.conflict) {
-      // Another browser saved between our last load and this save. Keep this browser's
-      // newest work by saving again against the server version.
-      versionRef.current = res.data.version;
-      res = await api('/api/data', { method: 'PUT', body: { data: dataRef.current, version: versionRef.current } });
-      if (res.ok) noticeRef.current = 'Your progress was open in another browser too. This browser saved its newest changes last.';
-    }
-    if (res.ok) {
-      versionRef.current = res.data.version;
-      patchSync({ state: 'idle', error: null, notice: noticeRef.current });
-    } else {
+    for (let attempt = 0; attempt < MAX_SAVE_TRIES; attempt++) {
+      const sent = dataRef.current;
+      let res = await api('/api/data', { method: 'PUT', body: { data: sent, version: versionRef.current } });
+      if (res.status === 409 && res.data && res.data.conflict) {
+        // Another browser saved first. Join its copy with this browser's copy so no
+        // training record is lost, then save the merge on top of the server version.
+        const remote = normalizeData(res.data.data || {});
+        const merged = mergeProgress(baseRef.current, dataRef.current, remote);
+        versionRef.current = res.data.version;
+        baseRef.current = cloneProgress(remote);
+        dataRef.current = merged;
+        setData(merged);
+        noticeRef.current = 'Your progress was open in another browser too. Both copies were combined. No sessions were lost.';
+        continue;
+      }
+      if (res.ok) {
+        versionRef.current = res.data.version;
+        // Remember what the server now holds, for the next three-way merge.
+        baseRef.current = cloneProgress(sent);
+        if (pendingRef.current) {
+          scheduleSave();
+        } else {
+          patchSync({ state: 'idle', error: null, notice: noticeRef.current });
+        }
+        return;
+      }
       pendingRef.current = true;
       patchSync({ state: 'error', error: res.data.error || 'Could not save your progress. Check your connection.' });
+      return;
     }
+    pendingRef.current = true;
+    patchSync({ state: 'error', error: 'Could not save your progress after several tries. Your changes are still in this tab. Reload to try again.' });
   };
 
   const scheduleSave = () => {
@@ -582,6 +611,9 @@ export function AppProvider({ children }) {
     let live = true;
     (async () => {
       const res = await api('/api/auth/me');
+      if (live && res.ok) {
+        if (typeof res.data.emailConfigured === 'boolean') setEmailConfigured(res.data.emailConfigured);
+      }
       if (live && res.ok && res.data.user) {
         applyUser(res.data.user);
         try { await loadProgress(res.data.user); } catch (e) { /* shown as empty until the next load */ }
@@ -605,6 +637,7 @@ export function AppProvider({ children }) {
   const login = async (mail, pass) => {
     const res = await api('/api/auth/login', { method: 'POST', body: { email: mail, password: pass } });
     if (!res.ok) return res.data.error || 'Could not log in. Try again.';
+    if (typeof res.data.emailConfigured === 'boolean') setEmailConfigured(res.data.emailConfigured);
     setAuthToken(res.data.token || null);
     applyUser(res.data.user);
     try { await loadProgress(res.data.user); } catch (e) { return e.message; }
@@ -614,6 +647,7 @@ export function AppProvider({ children }) {
   const register = async (name, mail, pass) => {
     const res = await api('/api/auth/register', { method: 'POST', body: { name, email: mail, password: pass } });
     if (!res.ok) return res.data.error || 'Could not create the account. Try again.';
+    if (typeof res.data.emailConfigured === 'boolean') setEmailConfigured(res.data.emailConfigured);
     setAuthToken(res.data.token || null);
     applyUser(res.data.user);
     try { await loadProgress(res.data.user); } catch (e) { return e.message; }
@@ -711,7 +745,7 @@ export function AppProvider({ children }) {
       const next = {
         ...d,
         sessions: [
-          { id: 's' + Date.now(), gameSlug, skill: game.skill, score, accuracy, minutes, level, finalLevel, startLevel, correct, total, medianMs, date: new Date().toISOString() },
+          { id: newId('s'), gameSlug, skill: game.skill, score, accuracy, minutes, level, finalLevel, startLevel, correct, total, medianMs, date: new Date().toISOString() },
           ...d.sessions,
         ],
         gameStats: {
@@ -737,7 +771,7 @@ export function AppProvider({ children }) {
       const next = {
         ...d,
         sessions: [
-          { id: 's' + Date.now(), ownerId: userRef.current?.id || null, ...row },
+          { id: newId('s'), ownerId: userRef.current?.id || null, ...row },
           ...d.sessions,
         ],
       };
@@ -782,7 +816,7 @@ export function AppProvider({ children }) {
     const clean = (name || '').trim();
     if (!clean) return null;
     const deck = {
-      id: 'c' + Date.now(),
+      id: newId('c'),
       name: clean,
       desc: 'Your own deck. Cards return on a widening schedule once you rate them.',
       custom: true,
@@ -894,7 +928,7 @@ export function AppProvider({ children }) {
   }, [derived.plan.date, derived.plan.items.length, user, status]);
 
   const value = {
-    status, user, data, derived, sync,
+    status, user, data, derived, sync, emailConfigured,
     isPremium: !!user && (user.role === 'admin' || user.plan === 'premium'),
     login, register, logout, verifyEmail, resendVerification, requestPasswordReset, resetPassword,
     updateName, changePassword, deleteAccount, exportData,

@@ -24,7 +24,7 @@ const NAV = [
 ];
 
 function AccountBanners() {
-  const { user, sync, resendVerification } = useApp();
+  const { user, sync, resendVerification, emailConfigured } = useApp();
   const [sent, setSent] = useState('');
   if (!user) return null;
   const resend = async () => {
@@ -33,7 +33,7 @@ function AccountBanners() {
   };
   return (
     <>
-      {!user.emailVerified && (
+      {!user.emailVerified && emailConfigured && (
         <div className="notice" role="status">
           <b>Verify your email address.</b> We sent a link to {user.email}. <button className="btn ghost sm" onClick={resend}>Send again</button>
           {sent && <p className="small" style={{ margin: '6px 0 0' }}>{sent}</p>}
@@ -1406,7 +1406,7 @@ export function CoachPage() {
 
 /* ================= Account ================= */
 export function AccountPage() {
-  const { user, isPremium, logout, derived, data, updateSettings, updateName, changePassword, deleteAccount, exportData, resendVerification, sync } = useApp();
+  const { user, isPremium, logout, derived, data, updateSettings, updateName, changePassword, deleteAccount, exportData, resendVerification, sync, emailConfigured } = useApp();
   const nav = useNavigate();
   const settings = { dailyGoal: 20, sessionLength: 8, ...(data.settings || {}) };
   const plan = derived.plan;
@@ -1478,7 +1478,7 @@ export function AccountPage() {
         </form>
         <table className="table" style={{ marginTop: 12 }}>
           <tbody>
-            <tr><td>Email</td><td><b>{user.email}</b> · {user.emailVerified ? <span className="pill">Verified</span> : <><span className="pill">Not verified</span> <button className="btn ghost sm" onClick={resend}>Send link</button></>}</td></tr>
+            <tr><td>Email</td><td><b>{user.email}</b> · {user.emailVerified ? <span className="pill">Verified</span> : emailConfigured ? <><span className="pill">Not verified</span> <button className="btn ghost sm" onClick={resend}>Send link</button></> : <span className="pill">Verification email is not switched on yet</span>}</td></tr>
             <tr><td>Role</td><td><b>{user.role === 'admin' ? 'Admin' : 'User'}</b></td></tr>
             <tr><td>Plan</td><td><b>{isPremium ? 'Premium' : 'Free'}</b>{user.role === 'admin' && <> · <span className="muted small">Admin counts as Premium</span></>}</td></tr>
             <tr><td>Training sessions</td><td><b>{derived.summary.sessions}</b></td></tr>

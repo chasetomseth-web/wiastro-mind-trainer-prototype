@@ -1455,7 +1455,7 @@ export function ResetPasswordPage() {
 }
 
 export function VerifyEmailPage() {
-  const { verifyEmail, user, resendVerification } = useApp();
+  const { verifyEmail, user, resendVerification, emailConfigured } = useApp();
   const [params] = useSearchParams();
   const token = params.get('token') || '';
   const [state, setState] = useState('working');
@@ -1490,15 +1490,17 @@ export function VerifyEmailPage() {
       {state === 'failed' && (
         <div className="notice">
           {error}
-          {user && <div style={{ marginTop: 8 }}><button className="btn primary" onClick={resend}>Send a new link</button></div>}
+          {user && emailConfigured && <div style={{ marginTop: 8 }}><button className="btn primary" onClick={resend}>Send a new link</button></div>}
           {resent && <p className="small" style={{ margin: '8px 0 0' }}>{resent}</p>}
+          {!emailConfigured && <p className="small" style={{ margin: '8px 0 0' }}>Email sending is not switched on yet.</p>}
         </div>
       )}
       {state === 'missing' && (
         <div className="notice">
           This page needs the link from your verification email.
-          {user && <div style={{ marginTop: 8 }}><button className="btn primary" onClick={resend}>Send a new link</button></div>}
+          {user && emailConfigured && <div style={{ marginTop: 8 }}><button className="btn primary" onClick={resend}>Send a new link</button></div>}
           {resent && <p className="small" style={{ margin: '8px 0 0' }}>{resent}</p>}
+          {!emailConfigured && <p className="small" style={{ margin: '8px 0 0' }}>Email sending is not switched on yet.</p>}
           {!user && <p><Link to="/login">Back to sign in ›</Link></p>}
         </div>
       )}

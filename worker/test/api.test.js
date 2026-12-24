@@ -1,5 +1,8 @@
 import { env, SELF } from 'cloudflare:test';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { handleRequest } from '../src/index.js';
+
+afterEach(() => vi.unstubAllGlobals());
 
 beforeEach(async () => {
   await env.DB.batch([
@@ -310,6 +313,48 @@ describe('progress sync', () => {
     expect(read.data.data.sessions).toEqual([{ id: 'local-1' }]);
   });
 
+  it('moves a full legacy browser record into the cloud without losing any part', async () => {
+    const { cookie } = await newUser('fullmigrate@example.com');
+    const legacy = {
+      sessions: [
+        { id: 's1', gameSlug: 'mental-math', skill: 'number-skills', score: 42, accuracy: 0.75, minutes: 2, level: 4, finalLevel: 4, startLevel: 3, correct: 9, total: 12, medianMs: 810, date: '2026-12-01T09:00:00.000Z' },
+        { id: 's2', gameSlug: 'memory-matrix', primaryDomain: 'working-memory', completedAt: '2026-12-02T09:00:00.000Z', durationSeconds: 95, trials: 12, rawScore: 33, accuracy: 0.66, source: 'fit-test' },
+      ],
+      gameStats: { 'mental-math': { best: 42, sessions: 1, bestLevel: 4, favorite: true } },
+      records: 3,
+      trophies: { first: '2026-12-01T09:00:00.000Z', streak3: '2026-12-03T09:00:00.000Z' },
+      lessonsDone: { 'c1:0': '2026-12-01T09:05:00.000Z' },
+      articlesRead: { 'a-one': '2026-12-01T09:10:00.000Z' },
+      reviews: [{ deckId: 'deck1', cardIndex: 0, rating: 'good', before: 0, after: 1, date: '2026-12-01T09:15:00.000Z' }],
+      cards: { deck1: { 0: { reps: 1, interval: 1, ease: 2.5, due: '2026-12-02T09:15:00.000Z', last: 'good' } } },
+      customDecks: [{ id: 'c1', name: 'Mine', custom: true, cards: [['q', 'a']] }],
+      coach: [{ role: 'you', text: 'hi', date: '2026-12-01T09:20:00.000Z' }],
+      tests: {
+        'trail-making-a': [{ assessmentSlug: 'trail-making-a', domainKey: 'processing-speed', score: 12, accuracy: 0.9, takenAt: '2026-12-01T09:30:00.000Z', version: 'trail-v1' }],
+        'digit-span-forward': [{ assessmentSlug: 'digit-span-forward', domainKey: 'working-memory', score: 6, accuracy: 1, takenAt: '2026-12-01T09:35:00.000Z', version: 'span-v1' }],
+        'digit-symbol': [{ assessmentSlug: 'digit-symbol', domainKey: 'processing-speed', score: 40, accuracy: 0.8, takenAt: '2026-12-01T09:40:00.000Z', version: 'digit-symbol-v1' }],
+        'fit-test': [{ assessmentSlug: 'fit-test', domainKey: 'working-memory', score: 30, takenAt: '2026-12-01T09:00:00.000Z', version: 'fit-test-v1' }],
+      },
+      fitTest: { date: '2026-12-01T09:00:00.000Z', overall: 61, focus: 'memory', history: [{ date: '2026-12-01T09:00:00.000Z', overall: 61 }] },
+      brainProfile: { overall: 61, memory: 70, flexibility: 55, math: 58, sessionsCount: 3, recordedAt: '2026-12-01T09:00:00.000Z' },
+      profile: { createdAt: '2026-11-30T09:00:00.000Z', dailyGoal: 15, sessionLength: 15, setUp: true },
+      settings: { dailyGoal: 30, sessionLength: 12 },
+      setup: { done: true, timezone: 'Europe/London', startLevel: 4, name: 'Ada' },
+      personalize: { done: true, memory: ['Faces and names'], focus: ['Staying focused on one thing'] },
+      focus: ['working-memory'],
+      plan: { date: '2026-12-02', items: [{ type: 'drill', slug: 'mental-math', minutes: 2 }] },
+    };
+    const imp = await call('POST', '/api/data/import-local', { cookie, body: { data: legacy } });
+    expect(imp.status).toBe(200);
+    expect(imp.data.imported).toBe(true);
+    const read = await call('GET', '/api/data', { cookie });
+    expect(read.data.version).toBe(1);
+    expect(read.data.data).toEqual(legacy);
+    const exp = await SELF.fetch(BASE + '/api/account/export', { headers: { Cookie: cookie } });
+    const body = await exp.json();
+    expect(body.progress.data).toEqual(legacy);
+  });
+
   it('rejects oversized or malformed progress data', async () => {
     const { cookie } = await newUser('big@example.com');
     const big = { blob: 'x'.repeat(1600000) };
@@ -397,6 +442,130 @@ describe('CORS and rate limits', () => {
       last = (await call('POST', '/api/auth/login', { body: { email: 'limit@example.com', password: 'wrong-password' } })).status;
     }
     expect(last).toBe(429);
+  });
+});
+
+describe('simultaneous saves from two devices', () => {
+  it('lets one first save win and returns the winning copy to the other', async () => {
+    const { cookie } = await newUser('race1@example.com');
+    const [a, b] = await Promise.all([
+      call('PUT', '/api/data', { cookie, body: { data: { sessions: [{ id: 'device-a' }] }, version: 0 } }),
+      call('PUT', '/api/data', { cookie, body: { data: { sessions: [{ id: 'device-b' }] }, version: 0 } }),
+    ]);
+    const statuses = [a.status, b.status].sort();
+    expect(statuses).toEqual([200, 409]);
+    const winner = a.status === 200 ? a : b;
+    const loser = a.status === 200 ? b : a;
+    expect(winner.data.version).toBe(1);
+    expect(loser.data.conflict).toBe(true);
+    expect(loser.data.version).toBe(1);
+    expect(loser.data.data.sessions[0].id).toBe(winner === a ? 'device-a' : 'device-b');
+    const read = await call('GET', '/api/data', { cookie });
+    expect(read.data.version).toBe(1);
+  });
+
+  it('accepts exactly one update from the same version and returns the server copy on the other', async () => {
+    const { cookie } = await newUser('race2@example.com');
+    await call('PUT', '/api/data', { cookie, body: { data: { sessions: [{ id: 'base' }] }, version: 0 } });
+    const [a, b] = await Promise.all([
+      call('PUT', '/api/data', { cookie, body: { data: { sessions: [{ id: 'base' }, { id: 'a' }] }, version: 1 } }),
+      call('PUT', '/api/data', { cookie, body: { data: { sessions: [{ id: 'base' }, { id: 'b' }] }, version: 1 } }),
+    ]);
+    expect([a.status, b.status].sort()).toEqual([200, 409]);
+    const winner = a.status === 200 ? a : b;
+    const loser = a.status === 200 ? b : a;
+    expect(loser.data.conflict).toBe(true);
+    expect(loser.data.version).toBe(2);
+    const winnerId = winner === a ? 'a' : 'b';
+    const loserId = winner === a ? 'b' : 'a';
+    expect(loser.data.data.sessions.map((s) => s.id)).toEqual(['base', winnerId]);
+    expect(JSON.stringify(loser.data.data)).not.toContain('"id":"' + loserId + '"');
+    // The rejected save did not change the server copy.
+    const read = await call('GET', '/api/data', { cookie });
+    expect(read.data.version).toBe(2);
+    expect(read.data.data.sessions.map((s) => s.id)).toEqual(['base', winnerId]);
+  });
+});
+
+describe('email delivery with and without a Resend key', () => {
+  const prodEnv = () => ({ ...env, ENVIRONMENT: 'production', APP_URL: 'https://app.wiastro.com', EMAIL_FROM: 'WIASTRO <support@wiastro.com>', RESEND_API_KEY: undefined, APP_ORIGINS: 'https://app.wiastro.com' });
+  async function prodCall(e, method, path, { body, headers: extra } = {}) {
+    const headers = { ...(extra || {}) };
+    if (body !== undefined) headers['Content-Type'] = 'application/json';
+    const res = await handleRequest(new Request('https://api.wiastro.com' + path, { method, headers, body: body !== undefined ? JSON.stringify(body) : undefined }), e);
+    const text = await res.text();
+    let data = null;
+    try { data = JSON.parse(text); } catch (err) { data = text; }
+    return { status: res.status, data, headers: res.headers };
+  }
+  const cookieFromRes = (res) => (res.headers.get('Set-Cookie') || '').split(';')[0];
+
+  it('says email is not configured in production and blocks reset / resend instead of faking them', async () => {
+    const e = prodEnv();
+    const reg = await prodCall(e, 'POST', '/api/auth/register', { body: { name: 'Prod', email: 'prod@example.com', password: 'Correct-Horse-1' } });
+    expect(reg.status).toBe(201);
+    expect(reg.data.emailConfigured).toBe(false);
+    expect(reg.data.emailSent).toBe(false);
+    expect(reg.data.devVerifyLink).toBeUndefined();
+    const cookie = cookieFromRes(reg);
+    const me = await prodCall(e, 'GET', '/api/auth/me', { headers: { Cookie: cookie } });
+    expect(me.data.emailConfigured).toBe(false);
+    const forgot = await prodCall(e, 'POST', '/api/auth/forgot-password', { body: { email: 'prod@example.com' } });
+    expect(forgot.status).toBe(503);
+    expect(forgot.data.error).toMatch(/not switched on/);
+    const resend = await prodCall(e, 'POST', '/api/auth/resend-verification', { headers: { Authorization: 'Bearer ' + reg.data.token }, body: {} });
+    expect(resend.status).toBe(503);
+  });
+
+  it('sends real verification and reset messages through Resend when the key is set', async () => {
+    const e = { ...prodEnv(), RESEND_API_KEY: 're_test_key' };
+    const outbox = [];
+    vi.stubGlobal('fetch', vi.fn(async (url, opts) => {
+      if (url !== 'https://api.resend.com/emails') return new Response('wrong url', { status: 500 });
+      outbox.push(JSON.parse(opts.body));
+      return new Response(JSON.stringify({ id: 'email_' + outbox.length }), { status: 200 });
+    }));
+    const reg = await prodCall(e, 'POST', '/api/auth/register', { body: { name: 'Mail', email: 'mail@example.com', password: 'Correct-Horse-1' } });
+    expect(reg.status).toBe(201);
+    expect(reg.data.emailConfigured).toBe(true);
+    expect(reg.data.emailSent).toBe(true);
+    expect(outbox).toHaveLength(1);
+    expect(outbox[0].from).toBe('WIASTRO <support@wiastro.com>');
+    expect(outbox[0].to).toEqual(['mail@example.com']);
+    expect(outbox[0].subject).toMatch(/Verify/);
+    const verifyLink = outbox[0].text.match(/https:\/\/app\.wiastro\.com\/verify-email\?token=([A-Za-z0-9_-]+)/);
+    expect(verifyLink).toBeTruthy();
+    const verified = await prodCall(e, 'POST', '/api/auth/verify-email', { body: { token: verifyLink[1] } });
+    expect(verified.status).toBe(200);
+    expect(verified.data.user.emailVerified).toBe(true);
+
+    const forgot = await prodCall(e, 'POST', '/api/auth/forgot-password', { body: { email: 'mail@example.com' } });
+    expect(forgot.status).toBe(200);
+    expect(forgot.data.devResetLink).toBeUndefined();
+    expect(outbox).toHaveLength(2);
+    expect(outbox[1].subject).toMatch(/Reset/);
+    const resetLink = outbox[1].text.match(/https:\/\/app\.wiastro\.com\/reset-password\?token=([A-Za-z0-9_-]+)/);
+    expect(resetLink).toBeTruthy();
+    const reset = await prodCall(e, 'POST', '/api/auth/reset-password', { body: { token: resetLink[1], password: 'Brand-New-Pass-2' } });
+    expect(reset.status).toBe(200);
+    const loginNew = await prodCall(e, 'POST', '/api/auth/login', { body: { email: 'mail@example.com', password: 'Brand-New-Pass-2' } });
+    expect(loginNew.status).toBe(200);
+
+    // The unknown-email reply stays the same and sends nothing.
+    const unknown = await prodCall(e, 'POST', '/api/auth/forgot-password', { body: { email: 'nobody@example.com' } });
+    expect(unknown.status).toBe(200);
+    expect(outbox).toHaveLength(2);
+  });
+
+  it('reports a Resend failure instead of pretending the reset email was sent', async () => {
+    const e = { ...prodEnv(), RESEND_API_KEY: 're_test_key' };
+    await prodCall(e, 'POST', '/api/auth/register', { body: { name: 'Fail', email: 'fail@example.com', password: 'Correct-Horse-1' } });
+    vi.stubGlobal('fetch', vi.fn(async () => new Response('{"message":"nope"}', { status: 500 })));
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const forgot = await prodCall(e, 'POST', '/api/auth/forgot-password', { body: { email: 'fail@example.com' } });
+    expect(forgot.status).toBe(502);
+    expect(forgot.data.error).toMatch(/Could not send/);
+    log.mockRestore();
   });
 });
 

@@ -3,25 +3,19 @@
 The API is a Cloudflare Worker with a D1 database. The app is the existing React/Vite
 frontend on Cloudflare Pages. Progress and accounts are stored in D1.
 
+Cloudflare is driven with Wrangler from this workspace. No Cloudflare MCP connector is
+linked to this chat. Wrangler uses the project secret `CLOUDFLARE_API_TOKEN`.
+
 ## Environments
 
 | Environment | Worker | Database | Frontend |
 |---|---|---|---|
 | dev (local) | `wrangler dev -c worker/wrangler.toml` on port 8787 | local D1 (`.wrangler/state`) | `npm run dev` on port 3000; Vite proxies `/api` to port 8787 |
-| dev (remote) | `wiastro-api.chasetomseth.workers.dev` (config top level) | `wiastro-dev` (`b5c0d8f8-1aed-47f6-8adb-082d53996761`) | `preview.wiastro-mind-trainer.pages.dev` (built with `VITE_API_URL`) |
-| production | `wiastro-api-prod` | `wiastro-production` (`241bd772-62fc-4dff-9887-e315274d639b`) | `app.wiastro.com` — **not deployed yet** |
+| dev (remote) | `https://wiastro-api.chasetomseth.workers.dev` | `wiastro-dev` (`b5c0d8f8-1aed-47f6-8adb-082d53996761`) | `https://preview.wiastro-mind-trainer.pages.dev` (Pages branch `preview`, built with `VITE_API_URL` = dev Worker) |
+| production | `https://wiastro-api-prod.chasetomseth.workers.dev` | `wiastro-production` (`241bd772-62fc-4dff-9887-e315274d639b`) | `https://app.wiastro.com` (Pages branch `main`, built with `VITE_API_URL` = prod Worker) |
 
-Production is prepared but not deployed. Do not deploy it without the owner's approval.
-
-## First-time setup (already done for dev and production)
-
-1. Databases created:
-   `wrangler d1 create wiastro-dev` and `wrangler d1 create wiastro-production`.
-   IDs are written in `worker/wrangler.toml`.
-2. Schema applied to dev: `npm run db:migrate:dev:remote`.
-3. Dev Worker deployed: `npm run api:deploy:dev`.
-4. Dev preview frontend built with `VITE_API_URL=https://wiastro-api.chasetomseth.workers.dev npm run build`
-   and published to the Pages `preview` branch.
+The GitHub Pages copy (`https://chasetomseth-web.github.io/wiastro-mind-trainer-prototype/`)
+is a mirror built by `.github/workflows/deploy.yml` against the dev Worker.
 
 ## Local development
 
@@ -42,39 +36,109 @@ that link in the UI in development mode only (`ENVIRONMENT=dev`).
 
 ```sh
 npm test          # both suites
-npm run test:api  # 31 tests: real Worker + D1 in workerd (vitest plugin)
-npm run test:web  # 14 tests: API client and local-progress migration
+npm run test:api  # 37 tests: real Worker + D1 in workerd, including concurrent saves and Resend calls
+npm run test:web  # 26 tests: API client, email sender, local-progress migration, conflict merge
+npm run build     # production frontend build
 ```
 
-## Email (needed for production)
+## Push and release routine (keep GitHub and Cloudflare in step)
 
-Email is sent with Resend. Without `RESEND_API_KEY` the Worker only logs the message.
-
-```sh
-npx wrangler secret put RESEND_API_KEY -c worker/wrangler.toml --env production
-```
-
-Then set the sender in `worker/wrangler.toml` (`EMAIL_FROM`) to an address on a domain
-verified in Resend (for example `WIASTRO <support@wiastro.com>`). The Resend DNS records
-are already in the wiastro.com zone.
-
-## Production release (needs owner approval)
+After a change is implemented and tested:
 
 ```sh
-# 1. Apply the schema to the production database
-npm run db:migrate:prod
+# 1. Push to GitHub. This also runs the GitHub Pages mirror workflow.
+git push origin HEAD:main
 
-# 2. Set the email secret (see above), then deploy the API
+# 2. Dev API and preview site (remote dev environment)
+npx wrangler deploy -c worker/wrangler.toml \
+  --var ENVIRONMENT:dev \
+  --var APP_URL:https://preview.wiastro-mind-trainer.pages.dev
+VITE_API_URL=https://wiastro-api.chasetomseth.workers.dev npm run build
+npx wrangler pages deploy dist --project-name wiastro-mind-trainer --branch preview --commit-dirty=true
+
+# 3. Production (only after the checks pass; owner approved this routine)
+npm run db:migrate:prod                                   # safe when no migrations are pending
 npm run api:deploy:prod
-
-# 3. Build the frontend against the production API and deploy Pages
-VITE_API_URL=https://wiastro-api-prod.<your-subdomain>.workers.dev npm run build
-npx wrangler pages deploy dist --project-name wiastro-mind-trainer --branch main
+VITE_API_URL=https://wiastro-api-prod.chasetomseth.workers.dev npm run build
+npx wrangler pages deploy dist --project-name wiastro-mind-trainer --branch main --commit-dirty=true
 ```
 
-After the Worker custom domain or route `api.wiastro.com` is available on the same zone as
-the site, the frontend can be built with no `VITE_API_URL` and the session cookie
-(same-site) is used instead of the bearer token.
+Then check the live site (see "Verify a deployment").
+
+## Rollback
+
+Keep these commands ready. Use them if a deploy causes a problem.
+
+| What | How |
+|---|---|
+| Frontend (Pages) | Cloudflare dashboard → Workers & Pages → `wiastro-mind-trainer` → Deployments → find the last good deployment → **Rollback to this deployment**. The deployment before the first cloud release is `40e595f8-925f-42ea-8463-2fecf45853af` (browser-only build, no accounts). |
+| Worker (API) | `npx wrangler deployments list -c worker/wrangler.toml --env production`, then `npx wrangler rollback <VERSION_ID> -c worker/wrangler.toml --env production`. The same works for dev without `--env production`. |
+| Database (D1) | Time Travel is on by default. `npx wrangler d1 time-travel info wiastro-production -c worker/wrangler.toml --env production --remote` shows bookmarks; `npx wrangler d1 time-travel restore wiastro-production -c worker/wrangler.toml --env production --remote --bookmark <BOOKMARK>` restores. Restoring loses data written after the bookmark, so use it only for a real data fault. |
+| Frontend + API together | Roll back Pages first (users get the old app at once), then the Worker. |
+
+Never roll the frontend back to the browser-only build while the Worker is still the
+only place that holds new progress: users who made an account after the launch would see
+an empty local app until the frontend is restored.
+
+## Email setup with Resend (production)
+
+The API sends verification and password reset emails through Resend
+(`https://api.resend.com/emails`). Until `RESEND_API_KEY` is set on the production Worker:
+
+- The app does **not** show the "Verify your email" banner or the reset form.
+- `POST /api/auth/forgot-password` and `POST /api/auth/resend-verification` reply `503`
+  ("Email sending is not switched on yet").
+- Login, registration, progress sync, account settings, export and delete work normally.
+
+Steps for the owner:
+
+1. Create or sign in at <https://resend.com>.
+2. Open **Domains** → **Add Domain** → enter `wiastro.com`. Resend shows DNS records
+   (DKIM TXT and the sending MX/SPF records). Check the `wiastro.com` DNS zone in the
+   Cloudflare account that owns the domain. Add any record that is missing. Wait until
+   Resend shows the domain as **Verified**. Do not change other DNS records.
+3. Open **API Keys** → **Create API Key**. Name it `wiastro-production`. Pick permission
+   **Sending access** and limit it to the `wiastro.com` domain. Copy the key (`re_…`);
+   Resend shows it once.
+4. Save the key in **Freebuff → Settings → Project settings → Secrets** as
+   `RESEND_API_KEY`. Do not paste it into chat or into a file in the repo.
+5. The sender address is already set in `worker/wrangler.toml`:
+   `EMAIL_FROM = "WIASTRO <support@wiastro.com>"`. It must be on the verified domain.
+   Change it there if you want a different sender name or mailbox.
+6. Apply the key to the production Worker from this workspace (the value is read from the
+   secret and never printed):
+
+   ```sh
+   printf '%s' "$RESEND_API_KEY" | npx wrangler secret put RESEND_API_KEY -c worker/wrangler.toml --env production
+   # Optional: also on the dev Worker (wrangler secret put RESEND_API_KEY -c worker/wrangler.toml)
+   ```
+
+   A new secret takes effect on the next request. Check
+   `curl -s https://wiastro-api-prod.chasetomseth.workers.dev/api/health` shows
+   `"emailConfigured": true`.
+7. Test with a real mailbox you control:
+   - Register a new account. The "Verify your email" banner appears and an email arrives
+     from `support@wiastro.com`. Open the link: the page says your email is verified and
+     `users.email_verified` becomes `1`.
+   - Use "Forgotten your password?" with that address. The reset email arrives, the link
+     opens `/reset-password`, and the new password works. The old password stops working.
+   - Resend dashboard → **Emails** shows both messages as delivered. Non-delivery is
+     reported in Worker logs as `email: "resend-failed"`.
+
+If Resend rejects a message, the API returns an error (never a false "sent" message).
+Registration still succeeds; use "Send link" in Account to try again.
+
+## Verify a deployment
+
+```sh
+curl -s https://wiastro-api-prod.chasetomseth.workers.dev/api/health
+curl -sI https://app.wiastro.com | head -5
+```
+
+- `/api/health` must return `{"ok":true,"env":"production",...}`.
+- The app page must return `200` and load `index.html` with the current script hash.
+- Sign in on <https://app.wiastro.com>, complete one drill, reload, and confirm the same
+  progress is still shown. Then delete the test account from Account → Delete account.
 
 ## Making an administrator
 
@@ -96,11 +160,11 @@ All under `/api`. JSON in and out. A session is an HttpOnly cookie, or
 
 | Method | Path | Use |
 |---|---|---|
-| GET | `/health` | database check |
+| GET | `/health` | database check and `emailConfigured` |
 | POST | `/auth/register` | create an account, start a session, send a verification email |
 | POST | `/auth/login` | start a session |
 | POST | `/auth/logout` | end the session |
-| GET | `/auth/me` | current account or `{ user: null }` |
+| GET | `/auth/me` | current account or `{ user: null }`, plus `emailConfigured` |
 | POST | `/auth/verify-email` | confirm an address with the emailed token |
 | POST | `/auth/resend-verification` | send a new verification link (signed in) |
 | POST | `/auth/forgot-password` | send a reset link; same reply for unknown emails |
@@ -126,6 +190,23 @@ Migration: `worker/migrations/0001_init.sql`.
 | `email_tokens` | token_hash (PK), user_id, kind (`verify`/`reset`), created_at, expires_at, used_at | Verify link 24 h, reset link 30 min, single use |
 | `user_data` | user_id (PK), data (JSON text), version, updated_at | One progress document per user; 1.5 MB limit |
 | `rate_limits` | key (PK), count, reset_at | Per-address limits on register, login, reset and verify |
+
+## How progress sync avoids data loss
+
+Every save carries the version this browser last saw. The API accepts the save only if
+that version is still current (compare-and-set in SQL). The other request gets `409`
+with the server copy. The app then merges the two copies and saves the merge on the new
+version:
+
+- Sessions, assessment runs, flashcard reviews, trophies, lessons, articles, custom decks
+  and coach messages are joined. Nothing from either copy is dropped.
+- Game best score and level take the higher value; counts add the changes from both
+  sides.
+- Settings and profile fields use a three-way pick: a field this browser changed wins over
+  the remote copy, otherwise the remote copy is kept.
+
+If the network fails, the tab keeps the changes and shows an error; it retries on the
+next save or when the tab is hidden.
 
 ## Moving progress from the old browser-only copy
 

@@ -12,7 +12,7 @@ main = "src/index.js"
 compatibility_date = "2026-12-01"
 
 # Top level = the development environment, so `wrangler dev` works with no flags.
-vars = { ENVIRONMENT = "dev", APP_URL = "http://localhost:3000", EMAIL_FROM = "WIASTRO <onboarding@resend.dev>", APP_ORIGINS = "http://localhost:3000,http://127.0.0.1:3000,http://localhost:4173,https://preview.wiastro-mind-trainer.pages.dev" }
+vars = { ENVIRONMENT = "dev", APP_URL = "http://localhost:3000", EMAIL_FROM = "WIASTRO <onboarding@resend.dev>", APP_ORIGINS = "http://localhost:3000,http://127.0.0.1:3000,http://localhost:4173,https://preview.wiastro-mind-trainer.pages.dev,https://wiastro-mind-trainer.pages.dev,https://chasetomseth-web.github.io" }
 
 [[d1_databases]]
 binding = "DB"
@@ -21,7 +21,7 @@ database_id = "b5c0d8f8-1aed-47f6-8adb-082d53996761"
 
 [env.production]
 name = "wiastro-api-prod"
-vars = { ENVIRONMENT = "production", APP_URL = "https://app.wiastro.com", EMAIL_FROM = "WIASTRO <support@wiastro.com>", APP_ORIGINS = "https://app.wiastro.com,https://preview.wiastro-mind-trainer.pages.dev" }
+vars = { ENVIRONMENT = "production", APP_URL = "https://app.wiastro.com", EMAIL_FROM = "WIASTRO <support@wiastro.com>", APP_ORIGINS = "https://app.wiastro.com,https://wiastro-mind-trainer.pages.dev,https://preview.wiastro-mind-trainer.pages.dev,https://chasetomseth-web.github.io" }
 
 [[env.production.d1_databases]]
 binding = "DB"

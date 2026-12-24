@@ -166,6 +166,13 @@ async function consumeToken(env, token, kind) {
 }
 
 const devLink = (env, path, token) => (env.ENVIRONMENT === 'dev' ? `${env.APP_URL}${path}?token=${token}` : undefined);
+// Real email delivery needs the Resend key. Without it, production must say so
+// instead of pretending a message was sent.
+const emailConfigured = (env) => !!env.RESEND_API_KEY;
+function emailUnavailable(env) {
+  if (emailConfigured(env) || env.ENVIRONMENT === 'dev') return;
+  throw new HttpError(503, 'Email sending is not switched on yet. Ask the site owner to finish email setup.');
+}
 
 function validPassword(pw) {
   if (typeof pw !== 'string' || pw.length < 8) return 'Use at least 8 characters for your password.';
@@ -201,9 +208,9 @@ async function register(request, env) {
   const user = await env.DB.prepare('SELECT * FROM users WHERE id = ?').bind(id).first();
   const token = await issueToken(env, user, 'verify', VERIFY_HOURS * 3600000);
   const link = `${env.APP_URL}/verify-email?token=${encodeURIComponent(token)}`;
-  await sendEmail(env, { to: user.email, ...verifyEmailMessage(user.name, link) });
+  const sent = await sendEmail(env, { to: user.email, ...verifyEmailMessage(user.name, link) });
   const { token: sessionToken, expires } = await createSession(request, env, user);
-  return json(request, env, { user: publicUser(user), expires, token: sessionToken, devVerifyLink: devLink(env, '/verify-email', token) }, 201, {
+  return json(request, env, { user: publicUser(user), expires, token: sessionToken, devVerifyLink: devLink(env, '/verify-email', token), emailConfigured: emailConfigured(env), emailSent: sent.delivered }, 201, {
     'Set-Cookie': sessionCookie(request, sessionToken, SESSION_DAYS * 86400),
   });
 }
@@ -219,7 +226,7 @@ async function login(request, env) {
     throw new HttpError(401, 'That email and password do not match a WIASTRO account.');
   }
   const { token, expires } = await createSession(request, env, row);
-  return json(request, env, { user: publicUser(row), expires, token }, 200, {
+  return json(request, env, { user: publicUser(row), expires, token, emailConfigured: emailConfigured(env) }, 200, {
     'Set-Cookie': sessionCookie(request, token, SESSION_DAYS * 86400),
   });
 }
@@ -234,8 +241,8 @@ async function logout(request, env) {
 
 async function me(request, env) {
   const s = await currentSession(request, env);
-  if (!s) return json(request, env, { user: null }, 200);
-  return json(request, env, { user: publicUser(s.user) });
+  if (!s) return json(request, env, { user: null, emailConfigured: emailConfigured(env) }, 200);
+  return json(request, env, { user: publicUser(s.user), emailConfigured: emailConfigured(env) });
 }
 
 async function verifyEmail(request, env) {
@@ -251,14 +258,17 @@ async function verifyEmail(request, env) {
 async function resendVerification(request, env) {
   const { user } = await requireUser(request, env);
   if (user.email_verified) throw new HttpError(400, 'Your email address is already verified.');
+  await emailUnavailable(env);
   await rateLimit(request, env, 'resend', 10, 3600);
   const token = await issueToken(env, user, 'verify', VERIFY_HOURS * 3600000);
   const link = `${env.APP_URL}/verify-email?token=${encodeURIComponent(token)}`;
-  await sendEmail(env, { to: user.email, ...verifyEmailMessage(user.name, link) });
+  const sent = await sendEmail(env, { to: user.email, ...verifyEmailMessage(user.name, link) });
+  if (!sent.delivered && env.ENVIRONMENT !== 'dev') throw new HttpError(502, 'Could not send the email now. Try again later.');
   return json(request, env, { ok: true, devVerifyLink: devLink(env, '/verify-email', token) });
 }
 
 async function forgotPassword(request, env) {
+  await emailUnavailable(env);
   await rateLimit(request, env, 'forgot', 10, 3600);
   const body = await readJson(request);
   const email = String(body.email || '').trim().toLowerCase();
@@ -268,7 +278,8 @@ async function forgotPassword(request, env) {
   if (user) {
     const token = await issueToken(env, user, 'reset', RESET_MINUTES * 60000);
     const link = `${env.APP_URL}/reset-password?token=${encodeURIComponent(token)}`;
-    await sendEmail(env, { to: user.email, ...resetPasswordMessage(user.name, link) });
+    const sent = await sendEmail(env, { to: user.email, ...resetPasswordMessage(user.name, link) });
+    if (!sent.delivered && env.ENVIRONMENT !== 'dev') throw new HttpError(502, 'Could not send the email now. Try again later.');
     dev = devLink(env, '/reset-password', token);
   }
   // Same answer whether the email exists or not.
@@ -370,6 +381,17 @@ async function getData(request, env) {
   return json(request, env, { data: JSON.parse(row.data), version: row.version, updatedAt: row.updated_at });
 }
 
+async function conflictReply(request, env, userId) {
+  const row = await env.DB.prepare('SELECT data, version, updated_at FROM user_data WHERE user_id = ?').bind(userId).first();
+  return json(request, env, {
+    error: 'Your progress changed in another browser. Reload to get the newest copy.',
+    conflict: true,
+    version: row ? row.version : 0,
+    data: row ? JSON.parse(row.data) : null,
+    updatedAt: row ? row.updated_at : null,
+  }, 409);
+}
+
 async function putData(request, env) {
   const { user } = await requireUser(request, env);
   const body = await readJson(request);
@@ -378,25 +400,25 @@ async function putData(request, env) {
   if (!Number.isInteger(clientVersion) || clientVersion < 0) throw new HttpError(400, 'A whole-number version is required.');
   const row = await env.DB.prepare('SELECT data, version, updated_at FROM user_data WHERE user_id = ?').bind(user.id).first();
   const serverVersion = row ? row.version : 0;
-  if (serverVersion !== clientVersion) {
-    return json(request, env, {
-      error: 'Your progress changed in another browser. Reload to get the newest copy.',
-      conflict: true,
-      version: serverVersion,
-      data: row ? JSON.parse(row.data) : null,
-      updatedAt: row ? row.updated_at : null,
-    }, 409);
-  }
+  if (serverVersion !== clientVersion) return conflictReply(request, env, user.id);
   const stamp = now();
   const nextVersion = serverVersion + 1;
   if (row) {
-    await env.DB.prepare('UPDATE user_data SET data = ?, version = ?, updated_at = ? WHERE user_id = ? AND version = ?')
+    // Compare-and-set: only one save can move version N to N+1. A second save
+    // that raced with this one gets 409 with the winning copy so it can merge.
+    const res = await env.DB.prepare('UPDATE user_data SET data = ?, version = ?, updated_at = ? WHERE user_id = ? AND version = ?')
       .bind(text, nextVersion, stamp, user.id, serverVersion).run();
+    if (!res.meta || res.meta.changes !== 1) return conflictReply(request, env, user.id);
   } else {
-    await env.DB.prepare('INSERT INTO user_data (user_id, data, version, updated_at) VALUES (?, ?, 1, ?)').bind(user.id, text, stamp).run();
+    try {
+      await env.DB.prepare('INSERT INTO user_data (user_id, data, version, updated_at) VALUES (?, ?, 1, ?)').bind(user.id, text, stamp).run();
+    } catch (e) {
+      // Another request inserted the first copy at the same moment.
+      return conflictReply(request, env, user.id);
+    }
   }
   const saved = await env.DB.prepare('SELECT version FROM user_data WHERE user_id = ?').bind(user.id).first();
-  if (saved.version !== nextVersion) throw new HttpError(409, 'Your progress changed in another browser. Reload to get the newest copy.');
+  if (!saved || saved.version !== nextVersion) return conflictReply(request, env, user.id);
   return json(request, env, { ok: true, version: nextVersion, updatedAt: stamp });
 }
 
@@ -453,7 +475,7 @@ export async function handleRequest(request, env) {
   try {
     if (path === '/api/health' && method === 'GET') {
       const row = await env.DB.prepare('SELECT 1 AS ok').first();
-      return json(request, env, { ok: !!row, env: env.ENVIRONMENT || 'dev' });
+      return json(request, env, { ok: !!row, env: env.ENVIRONMENT || 'dev', emailConfigured: emailConfigured(env) });
     }
 
     // Auth

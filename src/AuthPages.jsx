@@ -94,7 +94,7 @@ export function LoginPage() {
 }
 
 export function ForgotPasswordPage() {
-  const { requestPasswordReset } = useApp();
+  const { requestPasswordReset, emailConfigured } = useApp();
   const [email, setEmail] = useState('');
   const [sent, setSent] = useState(false);
   const [message, setMessage] = useState('');
@@ -120,7 +120,11 @@ export function ForgotPasswordPage() {
         <Link to="/login" className="backlink">← Back to sign in</Link>
         <h2>Forgotten your password?</h2>
         <p className="muted">Enter the email address you signed up with. We will send you a link that lets you choose a new password.</p>
-        {sent ? (
+        {!emailConfigured ? (
+          <div className="notice">
+            Password reset by email is not switched on yet. Ask the site owner to finish email setup.
+          </div>
+        ) : sent ? (
           <div className="notice">
             {message}
             {devLink && (
