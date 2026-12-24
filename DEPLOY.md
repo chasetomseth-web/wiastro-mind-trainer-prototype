@@ -90,12 +90,14 @@ Then check the live site (see "Verify a deployment").
 
 | Piece | Live value |
 |---|---|
-| Production Worker | `wiastro-api-prod` version `892b7e63-c31a-4fbb-892d-50bcba8aa9fe` plus the `RESEND_API_KEY` secret (health shows `emailConfigured: true`) |
-| Production Pages | `app.wiastro.com` — Phase 3 `main` deployment (ids are recorded after the Phase 3 deploy below) |
-| Dev Worker | `wiastro-api` version `f5425c20-0ea3-4d56-a73a-207eeeeee3e0` |
-| Preview Pages | `preview.wiastro-mind-trainer.pages.dev` — Phase 3 `preview` deployment |
-| Production D1 | `0001_init.sql` applied; 0 users after the mail test |
-| Dev D1 | `0001_init.sql` applied; local E2E accounts only live in this workspace's `.wrangler/state` |
+| Production Worker | `wiastro-api-prod`: code version `937a00db-5877-4308-98f5-0f96a0ffdf5f` (Phase 3, commit `a203c78`); current version `7b471746-f8f2-46f6-b7c5-487cef42181c` (same code after adding secret `REMINDER_SIGNING_KEY`; `RESEND_API_KEY` was already set). Health: `emailConfigured: true`, `paymentsConfigured: false`, `paymentsEnabled: false`, `paymentsMode: off`. Cron `0 19 * * *` (reminders, production only, verified + opted-in users). **Rollback target:** `892b7e63-c31a-4fbb-892d-50bcba8aa9fe` (Phase 2). |
+| Production Pages | `app.wiastro.com`, deployment `cb0b78db-20c1-4598-a671-6169a5e8cd21` (branch `main`, source `a203c78`, Phase 3). **Rollback target:** `a54b38db-fb48-4345-ba9d-5d3e2f8a0532` (Phase 2). |
+| Dev Worker | `wiastro-api` version `599e5b10-d944-4424-b2fb-287b9a52b770` (Phase 3, commit `a203c78`). **Rollback target:** `f5425c20-0ea3-4d56-a73a-207eeeeee3e0`. |
+| Preview Pages | `preview.wiastro-mind-trainer.pages.dev`, deployment `de6eacd9-0ecc-4bb0-9074-e491de0185a4` (branch `preview`, source `a203c78`). **Rollback target:** `44f603ea-2a39-44d4-a475-c9b8597404cf`. |
+| Production D1 | `0001_init.sql`, `0002_billing.sql`, `0003_ops_reminders.sql` applied; 0 users after Phase 3 smoke test (deleted) |
+| Dev D1 | `0001_init.sql`, `0002_billing.sql`, `0003_ops_reminders.sql` applied; local E2E accounts only live in this workspace's `.wrangler/state` |
+| Payments | Closed: no Stripe secrets set, `PAYMENTS_ENABLED` not set. Live Worker version can be rolled back without undoing the additive migrations. |
+| Reminders | Prod secret `REMINDER_SIGNING_KEY` set (value not stored in git). Cron runs daily at 19:00 UTC; sends only to production, verified, opted-in users who have no session that UTC day. |
 
 New commits after these builds can be docs-only; if a commit changes frontend or Worker code,
 rebuild and redeploy so the live site matches the commit.
