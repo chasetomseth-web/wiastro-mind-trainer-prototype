@@ -1,0 +1,5 @@
+# Cloudflare Pages configuration for WIASTRO Mind Trainer.
+# Static site: React + Vite, no backend, no secrets needed at build or run time.
+name = "wiastro-mind-trainer"
+compatibility_date = "2026-12-23"
+pages_build_output_dir = "dist"

@@ -1425,7 +1425,7 @@ export function ResetPasswordPage() {
   return (
     <div className="authpage">
       <div className="authhero">
-        <div className="brandline"><span className="logo">W</span><span className="brandcaps">MIND TRAINER</span></div>
+        <div className="brandline"><img className="logoimg big" src={`${import.meta.env.BASE_URL}logo.png`} alt="Wiastro Mind Trainer logo" /><span className="brandcaps">MIND TRAINER</span></div>
         <h1>Choose a new password.</h1>
         <p className="hero-lead">This local prototype has no email delivery. Enter the account email and a new password to reset it in this browser.</p>
       </div>

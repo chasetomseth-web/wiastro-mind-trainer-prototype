@@ -6,7 +6,7 @@ export function AuthShell({ children }) {
   return (
     <div className="authpage">
       <div className="authhero">
-        <div className="brandline"><span className="logo">W</span><span className="brandcaps">MIND TRAINER</span></div>
+        <div className="brandline"><img className="logoimg big" src={`${import.meta.env.BASE_URL}logo.png`} alt="Wiastro Mind Trainer logo" /><span className="brandcaps">MIND TRAINER</span></div>
         <h1>Train your brain. Strengthen your mind.</h1>
         <p className="hero-lead">A premium gym for the mind: 126 exercises across twelve brain skills, 16 distinct game types, adaptive levels, spaced-repetition memory, and an honest record of how you improve.</p>
         <ul className="hero-list">

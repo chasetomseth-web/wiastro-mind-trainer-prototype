@@ -6,7 +6,9 @@
   "scripts": {
     "dev": "vite --host 0.0.0.0 --port 3000",
     "build": "vite build",
-    "preview": "vite preview --host 0.0.0.0 --port 3000"
+    "preview": "vite preview --host 0.0.0.0 --port 3000",
+    "cf:preview": "npm run build && wrangler pages deploy dist --project-name wiastro-mind-trainer --branch preview",
+    "cf:deploy": "npm run build && wrangler pages deploy dist --project-name wiastro-mind-trainer --branch main"
   },
   "dependencies": {
     "react": "^18.3.1",
@@ -15,6 +17,7 @@
   },
   "devDependencies": {
     "@vitejs/plugin-react": "^4.3.1",
-    "vite": "^5.4.8"
+    "vite": "^5.4.8",
+    "wrangler": "^4.177.0"
   }
 }

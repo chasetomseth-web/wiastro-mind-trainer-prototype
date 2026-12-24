@@ -44,7 +44,7 @@ export function AppLayout() {
   return (
     <div className="shell">
       <header className="topbar">
-        <Link to="/app" className="brandline small"><span className="logo">W</span><span className="brandcaps">MIND TRAINER</span></Link>
+        <Link to="/app" className="brandline small"><img className="logoimg" src={`${import.meta.env.BASE_URL}logo.png`} alt="Wiastro Mind Trainer logo" /><span className="brandcaps">MIND TRAINER</span></Link>
         <div className="topright">
           <div className="themebtns">
             <button className={theme === 'light' ? 'on' : ''} onClick={() => setTheme('light')} aria-label="Light theme">☀</button>
