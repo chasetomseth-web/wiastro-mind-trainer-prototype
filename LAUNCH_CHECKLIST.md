@@ -159,6 +159,7 @@ The dev API is `https://wiastro-api.chasetomseth.workers.dev`; preview site is
   and before/after comparison need one end-to-end browser run (P1 row above).
 - **Leaderboards and friends are not built.** The Challenges page shows only personal scores and
   says so. Premium checkout is disabled until Stripe is connected. The coach is rule-based, not AI.
-- **Rollback:** the Pages deployment before the first cloud release is
-  `40e595f8-925f-42ea-8463-2fecf45853af` (browser-only build). Rolling back to it hides cloud
+- **Rollback:** the Pages deployment before this Phase 2 release is
+  `383a16c7-47b9-4119-9bd4-a253e46da120` (commit `496f720`, Phase 1 cloud release). The older
+  browser-only build is `40e595f8-925f-42ea-8463-2fecf45853af`; rolling back to that hides cloud
   accounts, so only use it with the Worker rollback noted in DEPLOY.md.

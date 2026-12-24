@@ -84,9 +84,9 @@ Then check the live site (see "Verify a deployment").
 | Piece | Live value |
 |---|---|
 | Production Worker | `wiastro-api-prod` version `892b7e63-c31a-4fbb-892d-50bcba8aa9fe` plus the `RESEND_API_KEY` secret (health shows `emailConfigured: true`) |
-| Production Pages | `app.wiastro.com` — latest `main` deployment after the Phase 2 release (see checklist for the build id) |
+| Production Pages | `app.wiastro.com`, deployment `a54b38db-fb48-4345-ba9d-5d3e2f8a0532` (branch `main`, commit `43f09a5`, Phase 2) |
 | Dev Worker | `wiastro-api` version `f5425c20-0ea3-4d56-a73a-207eeeeee3e0` |
-| Preview Pages | `preview.wiastro-mind-trainer.pages.dev` — latest `preview` deployment after the Phase 2 release |
+| Preview Pages | `preview.wiastro-mind-trainer.pages.dev`, deployment `44f603ea-2a39-44d4-a475-c9b8597404cf` (branch `preview`, commit `43f09a5`) |
 | Production D1 | `0001_init.sql` applied; 0 users after the mail test |
 | Dev D1 | `0001_init.sql` applied; local E2E accounts only live in this workspace's `.wrangler/state` |
 
