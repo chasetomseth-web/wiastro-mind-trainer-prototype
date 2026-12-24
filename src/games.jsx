@@ -11,9 +11,14 @@ export const START_LEVEL = 3;
 export const MAX_LEVEL = 10;
 export const SESSION_TRIALS = 12;
 export const pointsForLevel = (level) => 10 + 2 * level;
-const clampLevel = (l) => Math.min(MAX_LEVEL, Math.max(1, Number(l) || START_LEVEL));
+const clampLevel = (l) => {
+  if (l === undefined || l === null || l === '') return START_LEVEL;
+  const n = Number(l);
+  if (!Number.isFinite(n)) return START_LEVEL;
+  return Math.min(MAX_LEVEL, Math.max(1, Math.round(n)));
+};
 
-function createScorer(startLevel) {
+export function createScorer(startLevel) {
   const st = { level: clampLevel(startLevel), maxLevel: clampLevel(startLevel), streak: 0, points: 0, correct: 0, total: 0 };
   return {
     state: st,
@@ -36,7 +41,7 @@ function createScorer(startLevel) {
   };
 }
 
-function useScorer(level) {
+export function useScorer(level) {
   const ref = useRef(null);
   if (!ref.current) ref.current = createScorer(level);
   const [hud, setHud] = useState({ level: ref.current.state.level, points: 0, streak: 0 });
@@ -81,6 +86,19 @@ const finish = (onFinish, scorer, times, minutes, extra) => {
   });
 };
 
+// Track timeouts so engines can clear them on unmount. A finished or exited
+// session must never set state afterward.
+function useTimers() {
+  const ids = useRef(new Set());
+  useEffect(() => () => { ids.current.forEach(clearTimeout); ids.current.clear(); }, []);
+  const set = (fn, ms) => {
+    const id = setTimeout(() => { ids.current.delete(id); fn(); }, ms);
+    ids.current.add(id);
+    return id;
+  };
+  return { set };
+}
+
 function useMeasure() {
   const ref = useRef(0);
   return {
@@ -105,6 +123,8 @@ function Shape({ shape, color, size = 48 }) {
 function SequenceEngine({ game, level, onFinish }) {
   const isNum = game.slug === 'number-recall';
   const isLetter = game.slug === 'letter-recall';
+  const isReverse = game.slug === 'reverse-sequence';
+  const timers = useTimers();
   const startLen = Math.min(7, 3 + Math.min(3, Math.floor((level - 1) / 2)));
   const totalRuns = 8;
   const labels = isNum ? ['1', '2', '3', '4', '5', '6', '7', '8', '9'] : isLetter ? 'ABCDEFGHI'.split('') : Array.from({ length: 9 }, () => '');
@@ -156,8 +176,8 @@ function SequenceEngine({ game, level, onFinish }) {
     const next = [...input, i];
     setInput(next);
     setActive(i);
-    setTimeout(() => setActive(-1), 160);
-    const target = seq;
+    timers.set(() => setActive(-1), 160);
+    const target = isReverse ? [...seq].reverse() : seq;
     if (next.length >= target.length) {
       const ok = next.every((v, idx) => v === target[idx]);
       record(ok);
@@ -174,7 +194,7 @@ function SequenceEngine({ game, level, onFinish }) {
         setFeedback('Not quite — the next run is one tile shorter');
       }
       setActive(-1);
-      setTimeout(nextRun, 700);
+      timers.set(nextRun, 700);
     } else if (next.some((v, idx) => v !== target[idx])) {
       record(false);
       timesRef.current.push(m.lap());
@@ -182,13 +202,13 @@ function SequenceEngine({ game, level, onFinish }) {
       setRunLen(Math.max(2, runLen - 1));
       setFeedback('Wrong tile — the next run is one tile shorter');
       setActive(-1);
-      setTimeout(nextRun, 750);
+      timers.set(nextRun, 750);
     }
   };
 
   return (
     <div className="engine">
-      <div className="trialbar"><span>Run {runNo + 1} of {totalRuns} · Longest {bestRun} tiles</span><Hud hud={hud} /><span>{phase === 'show' ? `Watch ${runLen} tiles…` : phase === 'input' ? 'Tap them in the same order' : feedback}</span></div>
+      <div className="trialbar"><span>Run {runNo + 1} of {totalRuns} · Longest {bestRun} tiles</span><Hud hud={hud} /><span>{phase === 'show' ? `Watch ${runLen} tiles…` : phase === 'input' ? (isReverse ? 'Tap them in reverse order' : 'Tap them in the same order') : feedback}</span></div>
       <div className="seqgrid">
         {labels.map((lab, i) => (
           <button key={i} className={'seqtile' + (active === i ? ' active' : '')} onClick={() => tap(i)} disabled={phase !== 'input'} aria-label={lab ? 'Tile ' + lab : 'Tile ' + (i + 1)}>
@@ -202,6 +222,7 @@ function SequenceEngine({ game, level, onFinish }) {
 
 /* ================= 2. N-back (3 exercises) ================= */
 function NBackEngine({ game, level, onFinish }) {
+  const timers = useTimers();
   const n = level >= 6 ? 3 : 2;
   const total = SESSION_TRIALS;
   const letters = useMemo(() => 'BDFHKLNPRTVX'.split(''), []);
@@ -221,17 +242,15 @@ function NBackEngine({ game, level, onFinish }) {
     setResponded(false);
     setFeedback(null);
     m.reset();
-    const t = setTimeout(() => {
+    timers.set(() => {
       const isMatch = step >= n && stream[step] === stream[step - n];
       const ok = respondedRef.current === isMatch;
       if (isMatch && respondedRef.current) caughtRef.current += 1;
       record(ok);
       timesRef.current.push(m.lap());
       setFeedback(isMatch ? (respondedRef.current ? 'Correct match' : 'You missed a match') : (respondedRef.current ? 'False alarm' : 'Correct, no match'));
-      const t2 = setTimeout(() => setStep((s) => s + 1), 480);
-      return () => clearTimeout(t2);
+      timers.set(() => setStep((s) => s + 1), 480);
     }, 1400);
-    return () => clearTimeout(t);
   }, [step]);
 
   const match = () => {
@@ -256,12 +275,16 @@ function NBackEngine({ game, level, onFinish }) {
 
 /* ================= 3. Memory matrix (7 exercises) ================= */
 // Growing grid: each cleared pattern brings a bigger grid with more dots. Score = patterns completed.
-function makeGridRound(gridN, level) {
+export function makeGridRound(gridN, level) {
   const count = Math.min(gridN * gridN - 2, 3 + Math.min(3, Math.floor((level - 1) / 2)) + Math.max(0, gridN - 4));
   return { n: gridN, count };
 }
+export const LARGE_GRID_SLUGS = ['map-memory', 'image-recall', 'memory-palace'];
 function GridEngine({ game, level, onFinish }) {
-  const [round, setRound] = useState(() => makeGridRound(4, level));
+  const timers = useTimers();
+  // Spatial and map-style grids open bigger than the plain memory grids.
+  const startN = LARGE_GRID_SLUGS.includes(game.slug) ? 5 : 4;
+  const [round, setRound] = useState(() => makeGridRound(startN, level));
   const [patterns, setPatterns] = useState(0);
   const [phase, setPhase] = useState('show');
   const [target, setTarget] = useState([]);
@@ -309,13 +332,13 @@ function GridEngine({ game, level, onFinish }) {
         setPatterns(patternsRef.current);
         setFeedback('Cleared — the next grid is bigger with more dots');
         const nextN = Math.min(6, n + 1);
-        setTimeout(() => {
+        timers.set(() => {
           if (patternsRef.current >= 8) finishGrid();
-          else setRound(makeGridRound(nextN, level));
+          else setRound(makeGridRound(nextN, scorer.state.level));
         }, 650);
       } else {
         setFeedback('Not quite');
-        setTimeout(finishGrid, 750);
+        timers.set(finishGrid, 750);
       }
     }
   };
@@ -335,11 +358,33 @@ function GridEngine({ game, level, onFinish }) {
 
 /* ================= 4. Memory match (10 exercises) ================= */
 // Growing board: each cleared board brings a bigger one. Fewer turns scores higher.
-function matchDeck(pool, pairs) {
+export function matchDeck(pool, pairs) {
   return shuffle([...pool.slice(0, pairs), ...pool.slice(0, pairs)].map((face, i) => ({ face, id: i })));
 }
+// Each exercise name gets its own card set, so the ten memory-match exercises
+// are not just the same board with a different title.
+const MATCH_POOLS = {
+  icons: ['🧠', '📚', '🗺️', '🔑', '🕯️', '🎯', '🌙', '🧩'],
+  faces: ['😀', '😎', '🤓', '🥳', '😺', '🐶', '🦊', '🐼'],
+  objects: ['⌚', '📱', '🎈', '🧸', '🎁', '🪁', '⚽', '🍎'],
+  marks: ['❤️', '⭐', '🔥', '💧', '🌱', '🧵', '✏️', '📖'],
+  colours: ['🔴', '🔵', '🟢', '🟡', '🟣', '🟠', '⚪', '⚫'],
+};
+export const MATCH_POOL_FOR = {
+  'memory-match': 'icons',
+  'name-recall': 'faces',
+  'face-recall': 'faces',
+  'face-recognition': 'faces',
+  'object-association': 'objects',
+  'word-association': 'marks',
+  'story-recall': 'marks',
+  'delayed-recall': 'colours',
+  'concept-recall': 'icons',
+  'social-memory': 'faces',
+};
 function MatchEngine({ game, level, onFinish }) {
-  const pool = game.skill === 'long-term-memory' || game.skill === 'social-cognition' ? ['🧠', '📚', '🗺️', '🔑', '🕯️', '🎯', '🌙', '🧩'] : ['🔴', '🔵', '🟢', '🟡', '🟣', '🟠', '⚪', '⚫'];
+  const timers = useTimers();
+  const pool = MATCH_POOLS[MATCH_POOL_FOR[game.slug] || (game.skill === 'long-term-memory' || game.skill === 'social-cognition' ? 'icons' : 'colours')];
   const boardsTarget = 3;
   const startPairs = level >= 6 ? 4 : 3;
   const [board, setBoard] = useState(0);
@@ -373,7 +418,7 @@ function MatchEngine({ game, level, onFinish }) {
     if (next.length === 2) {
       setBusy(true);
       const isMatch = cards[next[0]].face === cards[next[1]].face;
-      setTimeout(() => {
+      timers.set(() => {
         record(isMatch);
         turnsRef.current += 1;
         setTurns(turnsRef.current);
@@ -388,7 +433,7 @@ function MatchEngine({ game, level, onFinish }) {
           if (nextBoard >= boardsTarget) {
             finish(onFinish, scorer, [], 3, { score: scoreRef.current });
           } else {
-            setTimeout(() => startBoard(Math.min(pool.length, pairs + 1), nextBoard), 650);
+            timers.set(() => startBoard(Math.min(pool.length, pairs + 1), nextBoard), 650);
           }
         }
       }, isMatch ? 400 : 780);
@@ -506,6 +551,7 @@ function TrackEngine({ game, level, onFinish }) {
 
 /* ================= 6. Go / no-go (5 exercises) ================= */
 function GoNoGoEngine({ game, level, onFinish }) {
+  const timers = useTimers();
   const total = SESSION_TRIALS;
   const [trial, setTrial] = useState(0);
   const [stim, setStim] = useState(null);
@@ -523,7 +569,7 @@ function GoNoGoEngine({ game, level, onFinish }) {
     setStim({ go });
     setFeedback(null);
     m.reset();
-    const t = setTimeout(() => {
+    timers.set(() => {
       const ok = go ? respondedRef.current : !respondedRef.current;
       const falseStart = !go && respondedRef.current;
       // A false start costs more than a missed GO or a slow correct tap.
@@ -531,24 +577,35 @@ function GoNoGoEngine({ game, level, onFinish }) {
       record(ok);
       timesRef.current.push(m.lap());
       setFeedback(go ? (respondedRef.current ? 'GO — correct' : 'You missed a GO') : (falseStart ? 'False start — that costs points' : 'Held back — correct'));
-      setTimeout(() => {
+      timers.set(() => {
         if (trial + 1 >= total) finish(onFinish, scorer, timesRef.current, 2, { score: Math.max(0, scorer.state.points - penaltyRef.current) });
         else setTrial((x) => x + 1);
       }, 380);
     }, 800);
-    return () => clearTimeout(t);
   }, [trial]);
 
   const hit = () => {
-    if (!stim || respondedRef.current || trial >= total) return;
+    if (!stim || respondedRef.current || trial >= total || stim.tapped) return;
     respondedRef.current = true;
-    setStim((s) => ({ ...s, tapped: true }));
+    setStim((s) => (s ? { ...s, tapped: true } : s));
   };
+
+  // Space or Enter works as the GO tap, as the instruction line says.
+  useEffect(() => {
+    const onKey = (e) => {
+      if (e.code === 'Space' || e.key === ' ' || e.key === 'Enter') {
+        e.preventDefault();
+        if (!e.repeat) hit();
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [stim, trial]);
 
   return (
     <div className="engine">
       <div className="trialbar"><span>Signal {Math.min(trial + 1, total)} of {total}</span><Hud hud={hud} /><span>Tap green circles. Do not tap red squares.</span></div>
-      <div className="gonogo-area" onClick={hit}>
+      <div className="gonogo-area" onClick={hit} role="button" aria-label="Go signal area">
         {stim && (stim.go ? <div className={'gostim go' + (stim.tapped ? ' tapped' : '')}>GO</div> : <div className={'gostim nogo' + (stim.tapped ? ' tapped' : '')}>STOP</div>)}
       </div>
       <p className="muted small center">{feedback || 'Tap the shape or press Space'}</p>
@@ -561,6 +618,7 @@ const STROOP_COLORS = [
   { n: 'Red', c: '#ef4444' }, { n: 'Blue', c: '#3b82f6' }, { n: 'Green', c: '#22c55e' }, { n: 'Yellow', c: '#eab308' },
 ];
 function StroopEngine({ game, level, onFinish }) {
+  const timers = useTimers();
   const total = SESSION_TRIALS;
   const makeTrial = () => {
     const ink = pick(STROOP_COLORS);
@@ -591,7 +649,7 @@ function StroopEngine({ game, level, onFinish }) {
     timesRef.current.push(ms);
     if (ok) scoreRef.current += pointsForLevel(lvl) + (ms < 1500 ? 4 : ms < 3000 ? 2 : 0);
     setFeedback(ok ? 'Correct' : `Not quite — the answer was ${answer}`);
-    setTimeout(() => {
+    timers.set(() => {
       if (trial + 1 >= total) finish(onFinish, scorer, timesRef.current, 2, { score: scoreRef.current });
       else {
         setRound(makeTrial());
@@ -618,11 +676,18 @@ function StroopEngine({ game, level, onFinish }) {
 
 /* ================= 8. Visual search (5 exercises) ================= */
 // Grid grows after every find. Score is time-based: faster finds earn more.
+const SEARCH_POOLS = {
+  shapes: [['●', '○'], ['▲', '△'], ['■', '□'], ['◆', '◇'], ['★', '☆'], ['▼', '▽']],
+  glyphs: [['B', '8'], ['M', 'W'], ['E', 'F'], ['O', 'Q'], ['6', '9'], ['X', 'K']],
+  mixed: [['●', '○'], ['▲', '△'], ['★', '☆'], ['B', '8'], ['M', 'W'], ['E', 'F'], ['O', 'Q'], ['◆', '◇']],
+};
+export const SEARCH_POOL_FOR = { 'focus-finder': 'shapes', 'visual-search': 'shapes', 'selective-attention': 'mixed', 'change-detection': 'glyphs', 'symbol-search': 'glyphs' };
 function SearchEngine({ game, level, onFinish }) {
+  const timers = useTimers();
   const total = SESSION_TRIALS;
-  const [gridN, setGridN] = useState(4);
+  const [gridN, setGridN] = useState(level >= 6 ? 5 : 4);
   const size = gridN * gridN;
-  const pairs = [['●', '○'], ['▲', '△'], ['■', '□'], ['◆', '◇'], ['★', '☆'], ['▼', '▽'], ['B', '8'], ['M', 'W'], ['E', 'F'], ['O', 'Q']];
+  const pairs = SEARCH_POOLS[SEARCH_POOL_FOR[game.slug] || 'mixed'];
   const [trial, setTrial] = useState(0);
   const [phase, setPhase] = useState('show');
   const [grid, setGrid] = useState([]);
@@ -657,7 +722,7 @@ function SearchEngine({ game, level, onFinish }) {
     setPhase('feedback');
     setFeedback(ok ? `Found it in ${(ms / 1000).toFixed(1)} s` : 'That was not the odd one');
     const nextN = ok ? Math.min(6, gridN + 1) : gridN;
-    setTimeout(() => {
+    timers.set(() => {
       if (trial + 1 >= total) finish(onFinish, scorer, timesRef.current, 2, { score: scoreRef.current });
       else { setGridN(nextN); setTrial(trial + 1); }
     }, 500);
@@ -677,24 +742,55 @@ function SearchEngine({ game, level, onFinish }) {
 }
 
 /* ================= 9. Speed match (7 exercises) ================= */
-function makeSpeedMatchRound(level) {
+const SPEED_CATEGORIES = [
+  ['fruit', ['APPLE', 'PEAR', 'PLUM', 'KIWI', 'LIME', 'PEACH']],
+  ['animal', ['HORSE', 'TIGER', 'OTTER', 'EAGLE', 'SHEEP', 'MOUSE']],
+  ['colour', ['RED', 'BLUE', 'GREEN', 'AMBER', 'PINK', 'GOLD']],
+  ['weather', ['RAIN', 'SNOW', 'WIND', 'HAIL', 'STORM', 'SUN']],
+];
+export function makeSpeedMatchRound(level, slug = 'speed-match') {
+  if (slug === 'quick-compare') {
+    // Number pairs: are the two values equal?
+    const base = 30 + rnd(70 + Math.min(6, level) * 10);
+    const same = Math.random() < 0.5;
+    return { a: String(base), b: String(same ? base : base + pick([-11, -9, -5, -3, -2, 2, 3, 5, 9, 10])), same };
+  }
+  if (slug === 'rapid-categorization') {
+    // Word pairs: do the two words come from the same category?
+    const same = Math.random() < 0.5;
+    const c1 = pick(SPEED_CATEGORIES);
+    const a = pick(c1[1]);
+    let b;
+    if (same) b = pick(c1[1].filter((w) => w !== a));
+    else b = pick(pick(SPEED_CATEGORIES.filter((c) => c[0] !== c1[0]))[1]);
+    return { a, b, same };
+  }
+  const symbols = ['★', '☆', '●', '○', '▲', '△', '■', '□', '◆', '◇'];
+  if (['sound-sweeps', 'rapid-recognition'].includes(slug)) {
+    // Single-symbol pairs (visual only; there is no audio in this version).
+    const same = Math.random() < 0.5;
+    const a = pick(symbols);
+    return { a, b: same ? a : pick(symbols.filter((s) => s !== a)), same };
+  }
   const len = level >= 7 ? 5 : 4;
-  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-  const a = Array.from({ length: len }, () => chars[rnd(chars.length)]).join('');
+  const pool = ['flash-glance', 'visual-sweeps'].includes(slug) ? '23456789' : 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  const arr = Array.from({ length: len }, () => pool[rnd(pool.length)]);
+  const a = arr.join('');
   const same = Math.random() < 0.5;
   let b = a;
   if (!same) {
     const pos = rnd(len);
-    let repl = chars[rnd(chars.length)];
-    if (repl === a[pos]) repl = a[pos] === 'A' ? 'B' : 'A';
+    let repl = pool[rnd(pool.length)];
+    if (repl === arr[pos]) repl = pool[(pool.indexOf(repl) + 1) % pool.length];
     b = a.slice(0, pos) + repl + a.slice(pos + 1);
   }
   return { a, b, same };
 }
 function SpeedMatchEngine({ game, level, onFinish }) {
+  const timers = useTimers();
   const total = SESSION_TRIALS;
   const [trial, setTrial] = useState(0);
-  const [round, setRound] = useState(() => makeSpeedMatchRound(level));
+  const [round, setRound] = useState(() => makeSpeedMatchRound(level, game.slug));
   const [picked, setPicked] = useState(-1);
   const [feedback, setFeedback] = useState(null);
   const [streak, setStreak] = useState(0);
@@ -720,11 +816,12 @@ function SpeedMatchEngine({ game, level, onFinish }) {
     } else {
       setStreak(0);
     }
-    setFeedback(ok ? 'Correct' : `Not quite — they were ${round.same ? 'the same' : 'different'}`);
-    setTimeout(() => {
+    const pairWord = game.slug === 'rapid-categorization' ? (round.same ? 'from the same category' : 'from different categories') : (round.same ? 'the same' : 'different');
+    setFeedback(ok ? 'Correct' : `Not quite — they were ${pairWord}`);
+    timers.set(() => {
       if (trial + 1 >= total) finish(onFinish, scorer, timesRef.current, 2, { score: scoreRef.current });
       else {
-        setRound(makeSpeedMatchRound(level));
+        setRound(makeSpeedMatchRound(scorer.state.level, game.slug));
         setTrial((t) => t + 1);
         setPicked(-1);
         setFeedback(null);
@@ -732,9 +829,10 @@ function SpeedMatchEngine({ game, level, onFinish }) {
     }, 520);
   };
 
+  const prompt = game.slug === 'quick-compare' ? 'Are these two numbers equal?' : game.slug === 'rapid-categorization' ? 'Are these two words from the same category?' : 'Are these two the same?';
   return (
     <div className="engine">
-      <div className="trialbar"><span>Trial {trial + 1} of {total} · Streak {streak}</span><Hud hud={hud} /><span>{feedback || 'Are these two the same?'}</span></div>
+      <div className="trialbar"><span>Trial {trial + 1} of {total} · Streak {streak}</span><Hud hud={hud} /><span>{feedback || prompt}</span></div>
       <div className="speedmatchrow">
         <div className="speedmatchcard">{round.a}</div>
         <div className="speedmatchcard">{round.b}</div>
@@ -748,7 +846,7 @@ function SpeedMatchEngine({ game, level, onFinish }) {
 }
 
 /* ================= 10. Mental math (8 exercises) ================= */
-function makeMathQuestion(slug, level) {
+export function makeMathQuestion(slug, level) {
   const hard = Math.min(4, level);
   const opts = (ans, spread) => {
     const set = new Set([ans]);
@@ -770,8 +868,11 @@ function makeMathQuestion(slug, level) {
       const asksRed = Math.random() < 0.5;
       const num = asksRed ? red : blue;
       const frac = `${num}/${total}`;
-      const options = uniq([frac, `${red}/${total}`, `${blue}/${total}`, `${num}/${total + 1}`, `${Math.max(1, num - 1)}/${total}`]);
-      const opts4 = shuffle([frac, ...shuffle(options.filter((o) => o !== frac)).slice(0, 3)]);
+      const distractors = shuffle(uniq([
+        `${red}/${total}`, `${blue}/${total}`, `${num}/${total + 1}`, `${Math.max(1, num - 1)}/${total}`,
+        `${num}/${total + 2}`, `${num + 1}/${total}`, `${total}/${num}`, `${Math.max(1, num - 1)}/${total + 1}`,
+      ]).filter((o) => o !== frac));
+      const opts4 = shuffle([frac, ...distractors.slice(0, 3)]);
       return { q: `A bag has ${red} red and ${blue} blue balls. What is the chance of ${asksRed ? 'red' : 'blue'}?`, options: opts4, answer: opts4.indexOf(frac) };
     }
     case 'percentages': {
@@ -792,14 +893,20 @@ function makeMathQuestion(slug, level) {
       const unit = 1 + rnd(6);
       const n1 = 2 + rnd(4), n2 = n1 + 1 + rnd(4);
       const ans = unit * n2;
-      const options = shuffle([ans, ans + unit, unit * n1 + n2, Math.max(1, ans - unit)]);
+      const distractors = shuffle(uniq([ans + unit, Math.max(1, ans - unit), ans + unit * 2, unit * n1, n1 * n2, ans + 1, Math.max(1, ans - 1)])
+        .filter((v) => v !== ans && v > 0));
+      const options = shuffle([ans, ...distractors.slice(0, 3)]);
       return { q: `If ${n1} items cost ${unit * n1}, what do ${n2} items cost?`, options: options.map(String), answer: options.indexOf(ans) };
     }
     case 'quantitative-reasoning': {
       const total = pick([60, 80, 120, 180, 240]);
-      const part = total / pick([2, 3, 4, 5]);
+      // Pick a divisor that divides the total, so the number of absent students is whole.
+      const part = total / pick([2, 3, 4, 5].filter((d) => total % d === 0));
       const ans = total - part;
-      const options = shuffle([ans, part, ans + part / 2, ans - part / 2].map((v) => Math.round(v * 10) / 10));
+      const half = Math.max(1, Math.round(part / 2));
+      const distractors = shuffle(uniq([part, total, ans + half, Math.max(1, ans - half), ans + 10, Math.max(1, ans - 10), part + 10])
+        .filter((v) => v !== ans && v > 0 && Number.isFinite(v)));
+      const options = shuffle([ans, ...distractors.slice(0, 3)]);
       return { q: `A class has ${total} students. ${part} are absent. How many are present?`, options: options.map(fmt), answer: options.indexOf(ans) };
     }
     default: {
@@ -815,6 +922,7 @@ function makeMathQuestion(slug, level) {
   }
 }
 function MentalMathEngine({ game, level, onFinish }) {
+  const timers = useTimers();
   const total = SESSION_TRIALS;
   const [trial, setTrial] = useState(0);
   const [q, setQ] = useState(() => makeMathQuestion(game.slug, level));
@@ -837,10 +945,10 @@ function MentalMathEngine({ game, level, onFinish }) {
     timesRef.current.push(ms);
     if (ok) scoreRef.current += pointsForLevel(lvl) + (ms < 1500 ? 4 : ms < 3000 ? 2 : 0);
     setFeedback(ok ? 'Correct' : 'Not quite');
-    setTimeout(() => {
+    timers.set(() => {
       if (trial + 1 >= total) finish(onFinish, scorer, timesRef.current, 2, { score: scoreRef.current });
       else {
-        setQ(makeMathQuestion(game.slug, level));
+        setQ(makeMathQuestion(game.slug, scorer.state.level));
         setTrial((t) => t + 1);
         setPicked(-1);
         setFeedback(null);
@@ -863,7 +971,10 @@ function MentalMathEngine({ game, level, onFinish }) {
 
 /* ================= 11. Rule switch (11 exercises) ================= */
 function SwitchEngine({ game, level, onFinish }) {
+  const timers = useTimers();
   const total = SESSION_TRIALS;
+  // Reverse Rules asks for the option that does NOT match the named feature.
+  const reverse = game.slug === 'reverse-rules';
   const colors = [{ n: 'red', c: '#ef4444' }, { n: 'blue', c: '#3b82f6' }, { n: 'green', c: '#22c55e' }, { n: 'yellow', c: '#eab308' }];
   const shapes = ['circle', 'square', 'triangle', 'diamond'];
   const [trial, setTrial] = useState(0);
@@ -877,9 +988,21 @@ function SwitchEngine({ game, level, onFinish }) {
   function makeRound() {
     const ref = { color: pick(colors), shape: pick(shapes) };
     const rule = pick(['color', 'shape']);
-    const options = [];
     const otherColors = colors.filter((c) => c.n !== ref.color.n);
     const otherShapes = shapes.filter((s) => s !== ref.shape);
+    const options = [];
+    if (reverse) {
+      // Three options match the named feature; exactly one does not. Pick the odd one.
+      const matches = rule === 'color'
+        ? shuffle(otherShapes).slice(0, 3).map((shape) => ({ color: ref.color, shape }))
+        : shuffle(otherColors).slice(0, 3).map((color) => ({ color, shape: ref.shape }));
+      let miss;
+      if (rule === 'color') miss = { color: pick(otherColors), shape: ref.shape };
+      else miss = { color: ref.color, shape: pick(otherShapes) };
+      return {
+        ref, rule, reverse: true, options: shuffle([...matches.map((o) => ({ ...o, correct: false })), { ...miss, correct: true }]),
+      };
+    }
     if (rule === 'color') {
       options.push({ color: ref.color, shape: pick(otherShapes), correct: true });
       options.push({ color: pick(otherColors), shape: ref.shape, correct: false });
@@ -891,7 +1014,7 @@ function SwitchEngine({ game, level, onFinish }) {
       const c = pick(otherColors), s = pick(otherShapes);
       if (!options.some((o) => o.color.n === c.n && o.shape === s)) options.push({ color: c, shape: s, correct: false });
     }
-    return { ref, rule, options: shuffle(options) };
+    return { ref, rule, reverse: false, options: shuffle(options) };
   }
 
   useEffect(() => { m.reset(); }, [trial]);
@@ -902,8 +1025,8 @@ function SwitchEngine({ game, level, onFinish }) {
     const ok = round.options[i].correct;
     record(ok);
     timesRef.current.push(m.lap());
-    setFeedback(ok ? 'Correct' : `Not quite — match by ${round.rule}`);
-    setTimeout(() => {
+    setFeedback(ok ? 'Correct' : `Not quite — ${round.reverse ? 'skip' : 'match'} the option that ${round.reverse ? 'does not match' : 'matches'} by ${round.rule}`);
+    timers.set(() => {
       if (trial + 1 >= total) finish(onFinish, scorer, timesRef.current, 3);
       else {
         setRound(makeRound());
@@ -917,7 +1040,7 @@ function SwitchEngine({ game, level, onFinish }) {
   return (
     <div className="engine">
       <div className="trialbar"><span>Round {trial + 1} of {total}</span><Hud hud={hud} /><span>{feedback || 'Match the item on the left'}</span></div>
-      <div className="rulebanner">Match by <b>{round.rule.toUpperCase()}</b></div>
+      <div className="rulebanner">{reverse ? <>Pick the option that does <b>NOT</b> match by <b>{round.rule.toUpperCase()}</b></> : <>Match by <b>{round.rule.toUpperCase()}</b></>}</div>
       <div className="refitem"><Shape shape={round.ref.shape} color={round.ref.color} /></div>
       <div className="optiongrid four">
         {round.options.map((o, i) => (
@@ -943,7 +1066,7 @@ const rotateCw = (m) => m[0].map((_, i) => m.map((row) => row[i]).reverse());
 const rotateN = (m, k) => { let r = m; for (let i = 0; i < ((k % 4) + 4) % 4; i++) r = rotateCw(r); return r; };
 const mirrorM = (m) => m.map((row) => [...row].reverse());
 const mkey = (m) => m.flat().join('');
-function makeRotateRound() {
+export function makeRotateRound() {
   const base = pick(ROT_BASES);
   const target = rotateN(base, rnd(4));
   const correct = rotateN(target, 1 + rnd(3));
@@ -976,6 +1099,7 @@ function MiniGrid({ m, size = 8 }) {
   );
 }
 function RotateEngine({ game, level, onFinish }) {
+  const timers = useTimers();
   const total = SESSION_TRIALS;
   const [trial, setTrial] = useState(0);
   const [round, setRound] = useState(() => makeRotateRound());
@@ -994,7 +1118,7 @@ function RotateEngine({ game, level, onFinish }) {
     record(ok);
     timesRef.current.push(m.lap());
     setFeedback(ok ? 'Correct' : 'Not quite — look for the same shape, turned only');
-    setTimeout(() => {
+    timers.set(() => {
       if (trial + 1 >= total) finish(onFinish, scorer, timesRef.current, 3);
       else {
         setRound(makeRotateRound());
@@ -1021,8 +1145,11 @@ function RotateEngine({ game, level, onFinish }) {
 }
 
 /* ================= 13. Sequence logic (17 exercises) ================= */
-function makeSeqQuestion(level, useBank) {
-  if (useBank) {
+// Exercises whose names describe a logic problem use the logic question bank;
+// the rest use generated number, letter and symbol sequences.
+export const LOGIC_SEQUENCE_SLUGS = ['logic-grid', 'deduction-master', 'truth-and-lies', 'conditional-logic', 'constraint-solver', 'pet-detective', 'masterpiece', 'decision-matrix'];
+export function makeSeqQuestion(level, useBank, slug = 'sequence-logic') {
+  if (useBank || LOGIC_SEQUENCE_SLUGS.includes(slug)) {
     const q = pick(QUIZ_BANK.logic);
     return { q: q.q, options: q.options, answer: q.answer };
   }
@@ -1066,9 +1193,10 @@ function makeSeqQuestion(level, useBank) {
   return { q: `Next symbol: ${seq.join(' ')}, ?`, options: options.slice(0, 4), answer: options.slice(0, 4).indexOf(ans) };
 }
 function SequenceLogicEngine({ game, level, onFinish }) {
+  const timers = useTimers();
   const total = SESSION_TRIALS;
   const [trial, setTrial] = useState(0);
-  const [q, setQ] = useState(() => makeSeqQuestion(level, false));
+  const [q, setQ] = useState(() => makeSeqQuestion(level, false, game.slug));
   const [picked, setPicked] = useState(-1);
   const [feedback, setFeedback] = useState(null);
   const { scorer, record, hud } = useScorer(level);
@@ -1084,10 +1212,10 @@ function SequenceLogicEngine({ game, level, onFinish }) {
     record(ok);
     timesRef.current.push(m.lap());
     setFeedback(ok ? 'Correct' : 'Not quite — the answer is highlighted');
-    setTimeout(() => {
+    timers.set(() => {
       if (trial + 1 >= total) finish(onFinish, scorer, timesRef.current, 3);
       else {
-        setQ(makeSeqQuestion(level, (trial + 1) % 3 === 2));
+        setQ(makeSeqQuestion(scorer.state.level, false, game.slug));
         setTrial((t) => t + 1);
         setPicked(-1);
         setFeedback(null);
@@ -1095,9 +1223,10 @@ function SequenceLogicEngine({ game, level, onFinish }) {
     }, 760);
   };
 
+  const prompt = LOGIC_SEQUENCE_SLUGS.includes(game.slug) ? 'Read the problem and choose the answer that must be true' : 'Find the rule and pick what comes next';
   return (
     <div className="engine">
-      <div className="trialbar"><span>Question {trial + 1} of {total}</span><Hud hud={hud} /><span>{feedback || 'Find the rule and pick what comes next'}</span></div>
+      <div className="trialbar"><span>Question {trial + 1} of {total}</span><Hud hud={hud} /><span>{feedback || prompt}</span></div>
       <div className="quizq">{q.q}</div>
       <div className="optionlist">
         {q.options.map((opt, i) => (
@@ -1135,15 +1264,28 @@ const ANALOGIES = [
   { a: 'RAIN', b: 'UMBRELLA', c: 'SUN', ans: 'SUNSCREEN', wrong: ['SHADE', 'BEACH', 'HOT'] },
   { a: 'SILENCE', b: 'NOISE', c: 'DARKNESS', ans: 'LIGHT', wrong: ['NIGHT', 'SHADOW', 'BLACK'] },
 ];
-function makeAnalogyQuestion() {
+// Three question families share the word engine: word analogies, vocabulary
+// and sentence items, and short logic problems.
+export const ANALOGY_PAIR_SLUGS = ['verbal-analogies', 'word-bubbles', 'word-snatchers', 'synonym-search', 'antonym-challenge', 'verbal-association'];
+export const LOGIC_WORD_SLUGS = ['syllogisms', 'argument-analyzer'];
+export function makeAnalogyQuestion(slug = 'verbal-analogies') {
+  if (LOGIC_WORD_SLUGS.includes(slug)) {
+    const q = pick(QUIZ_BANK.logic);
+    return { q: q.q, options: q.options, answer: q.answer, kind: 'logic' };
+  }
+  if (!ANALOGY_PAIR_SLUGS.includes(slug)) {
+    const q = pick(QUIZ_BANK.verbal);
+    return { q: q.q, options: q.options, answer: q.answer, kind: 'verbal' };
+  }
   const item = pick(ANALOGIES);
   const options = shuffle([item.ans, ...item.wrong]);
-  return { q: `${item.a} is to ${item.b} as ${item.c} is to…`, options, answer: options.indexOf(item.ans) };
+  return { q: `${item.a} is to ${item.b} as ${item.c} is to…`, options, answer: options.indexOf(item.ans), kind: 'analogy' };
 }
 function WordAnalogyEngine({ game, level, onFinish }) {
+  const timers = useTimers();
   const total = SESSION_TRIALS;
   const [trial, setTrial] = useState(0);
-  const [q, setQ] = useState(() => makeAnalogyQuestion());
+  const [q, setQ] = useState(() => makeAnalogyQuestion(game.slug));
   const [picked, setPicked] = useState(-1);
   const [feedback, setFeedback] = useState(null);
   const { scorer, record, hud } = useScorer(level);
@@ -1159,10 +1301,10 @@ function WordAnalogyEngine({ game, level, onFinish }) {
     record(ok);
     timesRef.current.push(m.lap());
     setFeedback(ok ? 'Correct' : 'Not quite — the answer is highlighted');
-    setTimeout(() => {
+    timers.set(() => {
       if (trial + 1 >= total) finish(onFinish, scorer, timesRef.current, 3);
       else {
-        setQ(makeAnalogyQuestion());
+        setQ(makeAnalogyQuestion(game.slug));
         setTrial((t) => t + 1);
         setPicked(-1);
         setFeedback(null);
@@ -1170,9 +1312,10 @@ function WordAnalogyEngine({ game, level, onFinish }) {
     }, 760);
   };
 
+  const prompt = LOGIC_WORD_SLUGS.includes(game.slug) ? 'Read the logic problem and choose the answer that follows' : ANALOGY_PAIR_SLUGS.includes(game.slug) ? 'Complete the word pair the same way' : 'Read the item and choose the best answer';
   return (
     <div className="engine">
-      <div className="trialbar"><span>Question {trial + 1} of {total}</span><Hud hud={hud} /><span>{feedback || 'Complete the word pair the same way'}</span></div>
+      <div className="trialbar"><span>Question {trial + 1} of {total}</span><Hud hud={hud} /><span>{feedback || prompt}</span></div>
       <div className="quizq">{q.q}</div>
       <div className="optionlist">
         {q.options.map((opt, i) => (
@@ -1184,7 +1327,7 @@ function WordAnalogyEngine({ game, level, onFinish }) {
 }
 
 /* ================= 15. Path planner (13 exercises) ================= */
-function plannerDistance(n, walls) {
+export function plannerDistance(n, walls) {
   const key = (r, c) => r * n + c;
   if (walls.has(0) || walls.has(n * n - 1)) return -1;
   const q = [[0, 0, 0]];
@@ -1203,7 +1346,7 @@ function plannerDistance(n, walls) {
   }
   return -1;
 }
-function makePlannerRound(level) {
+export function makePlannerRound(level) {
   const n = level >= 6 ? 5 : 4;
   const wallCount = Math.min(5, 2 + Math.floor((level - 3) / 2));
   for (let tries = 0; tries < 100; tries++) {
@@ -1214,9 +1357,10 @@ function makePlannerRound(level) {
       return { n, walls: Array.from(walls), dist, allowed: dist + 3 };
     }
   }
-  return { n: 4, walls: [5], dist: 6, allowed: 7 };
+  return { n: 4, walls: [5], dist: 6, allowed: 9 };
 }
 function PathPlannerEngine({ game, level, onFinish }) {
+  const timers = useTimers();
   const total = SESSION_TRIALS;
   const [trial, setTrial] = useState(0);
   const [round, setRound] = useState(() => makePlannerRound(level));
@@ -1252,13 +1396,13 @@ function PathPlannerEngine({ game, level, onFinish }) {
       timesRef.current.push(m.lap());
       setLocked(true);
       setFeedback(`Reached the goal · +${pts} pts`);
-      setTimeout(nextRound, 700);
+      timers.set(nextRound, 700);
     } else if (nextMoves >= round.allowed) {
       record(false);
       timesRef.current.push(m.lap());
       setLocked(true);
       setFeedback('Out of moves — the goal was not reached');
-      setTimeout(nextRound, 750);
+      timers.set(nextRound, 750);
     }
   };
   // Clicking a neighbouring cell moves one step, as the live instructions say.
@@ -1272,7 +1416,7 @@ function PathPlannerEngine({ game, level, onFinish }) {
   function nextRound() {
     if (trial + 1 >= total) finish(onFinish, scorer, timesRef.current, 3, { score: scoreRef.current });
     else {
-      setRound(makePlannerRound(level));
+      setRound(makePlannerRound(scorer.state.level));
       setPos(0);
       setMoves(0);
       setLocked(false);
@@ -1312,14 +1456,22 @@ function PathPlannerEngine({ game, level, onFinish }) {
 
 /* ================= 16. Emotion recognition (6 exercises) ================= */
 // Emotion recognition is text scenarios with four written options. No face images, no emoji faces.
-function makeEmotionRound() {
-  const q = pick(QUIZ_BANK.social);
+// Two item sets from the social bank: reading a feeling or intention, and choosing
+// the most helpful response. 'Social Scenarios' uses the response set; the other
+// five names use the feeling set.
+export const SOCIAL_RESPONSE_SLUGS = ['social-scenarios'];
+const FEELING_ITEMS = [0, 1, 2, 6, 8];
+const RESPONSE_ITEMS = [3, 4, 5, 7, 9];
+export function makeEmotionRound(slug = 'emotion-recognition') {
+  const indices = SOCIAL_RESPONSE_SLUGS.includes(slug) ? RESPONSE_ITEMS : FEELING_ITEMS;
+  const q = QUIZ_BANK.social[pick(indices)];
   return { q: q.q, options: q.options, answer: q.answer };
 }
 function EmotionEngine({ game, level, onFinish }) {
+  const timers = useTimers();
   const total = SESSION_TRIALS;
   const [trial, setTrial] = useState(0);
-  const [q, setQ] = useState(makeEmotionRound);
+  const [q, setQ] = useState(() => makeEmotionRound(game.slug));
   const [picked, setPicked] = useState(-1);
   const [feedback, setFeedback] = useState(null);
   const { scorer, record, hud } = useScorer(level);
@@ -1335,10 +1487,10 @@ function EmotionEngine({ game, level, onFinish }) {
     record(ok);
     timesRef.current.push(m.lap());
     setFeedback(ok ? 'Correct' : 'Not quite — the answer is highlighted');
-    setTimeout(() => {
+    timers.set(() => {
       if (trial + 1 >= total) finish(onFinish, scorer, timesRef.current, 3);
       else {
-        setQ(makeEmotionRound());
+        setQ(makeEmotionRound(game.slug));
         setTrial((t) => t + 1);
         setPicked(-1);
         setFeedback(null);
@@ -1346,9 +1498,10 @@ function EmotionEngine({ game, level, onFinish }) {
     }, 760);
   };
 
+  const prompt = SOCIAL_RESPONSE_SLUGS.includes(game.slug) ? 'Read the situation and pick the most helpful response' : 'Read the situation and pick the feeling or intention that fits';
   return (
     <div className="engine">
-      <div className="trialbar"><span>Question {trial + 1} of {total}</span><Hud hud={hud} /><span>{feedback || 'Read the situation and pick the feeling'}</span></div>
+      <div className="trialbar"><span>Question {trial + 1} of {total}</span><Hud hud={hud} /><span>{feedback || prompt}</span></div>
       <div className="quizq">{q.q}</div>
       <div className="optionlist">
         {q.options.map((opt, i) => (
@@ -1407,42 +1560,43 @@ export const ENGINE_META = {
     instructions: {
       'Sequence Logic': 'Find the rule behind the sequence and pick the next value. Rules layer up as you go: differences, ratios and alternating steps.',
       'Alternating Patterns': 'Read the sequence, find the rule behind it, and pick the next value. Rules layer up as you go: differences, ratios and alternating steps.',
-      'Logic Grid': 'Study the sequence and the pattern that produces it. Choose the answer that continues it. Later items use more layered rules.',
-      'Deduction Master': 'Work out what drives the sequence, then choose the value that follows. Rules get subtler as you go.',
-      'Truth and Lies': 'Each item is a sequence with a rule to uncover. Pick the next value from the options. Later rules combine steps.',
-      'Conditional Logic': 'Read the numbers, find the pattern, and choose what continues it. Difficulty comes from more complex rules.',
+      'Logic Grid': 'Read the short logic problem and choose the answer that must be true. Items cover ordering, syllogisms and if-then rules.',
+      'Deduction Master': 'Work out what must follow from the facts given. Choose the one answer that is certain, not merely possible.',
+      'Truth and Lies': 'Each item is a short reasoning problem with facts and a rule. Choose the answer that follows with certainty.',
+      'Conditional Logic': 'Read the if-then or all/some statements, then pick the conclusion that logically follows.',
       'Pattern Logic': 'The sequence follows a rule. Choose the option that continues it. Expect combinations of steps later on.',
       'Missing Number': 'The sequence points to one next value. Work out the rule and choose it. Harder items mix operations.',
       'Rule Discovery': 'Nothing is stated, so the rule has to be found. Choose the value that continues the sequence.',
       'Logic Chains': 'Each sequence is built by a repeating rule. Identify it and choose the next value. Chains get longer.',
-      'Constraint Solver': 'Use the sequence to infer the rule, then pick the answer. Later items combine several rules.',
-      'Pet Detective': 'Read the sequence, deduce the rule, and choose what comes next. Each round adds a layer.',
-      'Masterpiece': 'Study the sequence for its rule. Pick the option that continues it. Rules grow more intricate.',
+      'Constraint Solver': 'Read every condition in the puzzle, then choose the only answer that satisfies them all.',
+      'Pet Detective': 'Read the clues about order, size or position, then choose the answer that must be true.',
+      'Masterpiece': 'Each item is a short logic puzzle. Read it carefully and pick the answer that follows.',
       'Number Patterns': 'Each sequence follows a rule. Choose the next value. Patterns use differences, ratios and alternating steps.',
       'Mathematical Logic': 'Work out how the sequence is built and choose the value that follows. Later rules combine operations.',
       'Numerical Sequences': 'Read the sequence, find the rule, then pick the next value. Sequences get more layered as you go.',
-      'Decision Matrix': 'Each item hides a rule in its numbers. Choose the value that continues it. Later items need two rules at once.',
+      'Decision Matrix': 'Weigh the facts in the short problem and choose the answer that must be true.',
     },
     cards: {
       'Sequence Logic': 'A sequence appears — work out the rule and choose what comes next.',
       'Alternating Patterns': 'A sequence appears — work out the rule and choose what comes next.',
-      'Logic Grid': 'A sequence appears — work out its rule and choose the next value.',
-      'Deduction Master': 'Deduce the rule in a sequence and pick the next term.',
-      'Truth and Lies': 'Find the rule behind the sequence and choose what comes next.',
-      'Conditional Logic': 'Work out the sequence rule, then choose the next value.',
+      'Logic Grid': 'Read a short logic puzzle and choose the answer that must follow.',
+      'Deduction Master': 'Work out what must follow from the facts and pick the certain answer.',
+      'Truth and Lies': 'Read the statements and pick the conclusion that follows with certainty.',
+      'Conditional Logic': 'Use if-then rules to choose the conclusion that follows.',
       'Pattern Logic': 'Spot the pattern in a sequence and select what follows.',
       'Missing Number': 'Find the missing value by working out the sequence rule.',
       'Rule Discovery': 'Discover the rule in the sequence and pick the next term.',
       'Logic Chains': 'Follow the chain of steps in a sequence and pick what comes next.',
-      'Constraint Solver': 'Reason out the sequence rule and choose the correct next value.',
-      'Pet Detective': 'Work out the sequence rule and choose the value that continues it.',
-      'Masterpiece': 'Find the pattern and choose the value that completes the sequence.',
+      'Constraint Solver': 'Satisfy every clue and choose the only answer that fits.',
+      'Pet Detective': 'Use the clues to work out which answer must be true.',
+      'Masterpiece': 'Read the short logic puzzle and choose the answer that follows.',
       'Number Patterns': 'Continue a numerical pattern by working out its rule.',
       'Mathematical Logic': 'Reason out the rule in a sequence and select the next value.',
       'Numerical Sequences': 'Work out the rule and choose the number that comes next.',
-      'Decision Matrix': 'Read the sequence, find its rule and choose the next value.',
+      'Decision Matrix': 'Weigh the facts in the problem and pick the certain answer.',
     },
     how: ['A number sequence appears, for example 2, 4, 8, 16.', 'Work out the rule that produces the next number.', 'Choose your answer from the options below.', 'The rules get more layered as you go: differences, ratios, alternating steps.', 'Your score comes from correct answers.'],
+    howBySlug: Object.fromEntries(LOGIC_SEQUENCE_SLUGS.map((slug) => [slug, ['A short logic problem appears.', 'Read every statement and work out what must follow.', 'Choose the one answer that must be true, not one that only might be.', 'Some items use all/some statements, some use order or if-then rules.', 'Your score comes from correct answers.']])),
     demo: 'choice',
     secondary: ['Logical Reasoning', 'Working Memory'],
   },
@@ -1451,37 +1605,41 @@ export const ENGINE_META = {
     live: true,
     instructions: {
       'Verbal Analogies': 'Work out how the first two words relate, then choose the word that makes the second pair relate in the same way. Later items use subtler relationships.',
-      'Syllogisms': 'Work out how the first two words relate, then choose the word that makes the second pair relate in the same way. Read every option before choosing.',
-      'Argument Analyzer': 'Find the relationship in the first pair and apply it to the second. Later items use subtler links.',
+      'Syllogisms': 'Read the short logic problem and choose the answer that must follow. These items use all/some statements and if-then rules.',
+      'Argument Analyzer': 'Read the short argument or set of facts, then choose the conclusion that follows with certainty.',
       'Word Bubbles': 'Identify the relationship between the first pair and pick the word that completes the second in the same way. Options get closer as you go.',
       'Word Snatchers': 'Read the relationship in the first pair, then apply it. Later pairs are subtler.',
-      'Synonym Search': 'Work out whether the pair means the same, the opposite, or something else, and pick the word that keeps that relationship.',
+      'Synonym Search': 'Work out how the first two words relate and pick the word that makes the second pair relate in the same way.',
       'Antonym Challenge': 'The pair may be opposites, parts of a whole, or one may cause the other. Pick the word that repeats that link.',
       'Verbal Association': 'Identify the association in the first pair, then choose the word that makes the second pair match it.',
-      'Vocabulary Builder': 'Work out the relationship first, then pick the option that repeats it. Later items use finer distinctions.',
-      'Context Clues': 'The first pair sets the pattern. Choose the word that follows it. Read all four options before deciding.',
-      'Reading Comprehension': 'Identify the relationship, then apply it. Later items need closer reading.',
-      'Sentence Builder': 'Find the link between the first two words and apply it. Subtler links arrive as you go.',
-      'Word Roots': 'The first pair defines the link. Choose the option that repeats it.',
-      'Verbal Fluency': 'Work out the link, then pick the word that mirrors it. Options get more alike later.',
+      'Vocabulary Builder': 'Read the question about a word, its meaning or its use, then choose the best answer.',
+      'Context Clues': 'Read the sentence or question carefully and choose the word that fits it best.',
+      'Reading Comprehension': 'Read the whole sentence or question, then choose the answer that fits the meaning.',
+      'Sentence Builder': 'Read the question about wording or sentence use, then pick the clearest correct answer.',
+      'Word Roots': 'Use word meaning or word parts to choose the best answer to the short question.',
+      'Verbal Fluency': 'Read the short vocabulary question and choose the word that fits best.',
     },
     cards: {
       'Verbal Analogies': 'A word pair is shown — pick the word that completes the second pair the same way.',
-      'Syllogisms': 'A word pair is shown — pick the word that completes the second pair the same way.',
-      'Argument Analyzer': 'Decide how two words relate, then complete the second pair.',
+      'Syllogisms': 'Read a short logic problem and pick the answer that must follow.',
+      'Argument Analyzer': 'Read the facts or argument, then choose the conclusion that follows.',
       'Word Bubbles': 'Two words are paired — choose the word that completes a matching pair.',
       'Word Snatchers': 'Pick the word that completes the second pair the same way as the first.',
       'Synonym Search': 'Judge how two words relate, then complete the second pair.',
       'Antonym Challenge': 'Work out the relationship between two words and complete the second pair.',
       'Verbal Association': 'Find the link between two words and complete a second pair.',
-      'Vocabulary Builder': 'Choose the word that completes the pair the same way as the first.',
-      'Context Clues': 'Use the relationship between two words to complete the second pair.',
-      'Reading Comprehension': 'Work out how two words relate and complete the matching pair.',
-      'Sentence Builder': 'Complete the second word pair using the relationship in the first.',
-      'Word Roots': 'Pick the word that completes the second pair in the same relationship.',
-      'Verbal Fluency': 'Identify the relationship in a word pair and complete the next.',
+      'Vocabulary Builder': 'Answer a short question about a word and choose the best option.',
+      'Context Clues': 'Use the sentence or question to choose the word that fits.',
+      'Reading Comprehension': 'Read carefully and pick the answer that fits the meaning.',
+      'Sentence Builder': 'Read the wording question and choose the clearest correct answer.',
+      'Word Roots': 'Use meaning or word parts to answer the short question.',
+      'Verbal Fluency': 'Choose the word that best answers the short vocabulary question.',
     },
-    how: ['A word pair appears, such as HOT : COLD.', 'Work out how the two words relate to each other.', 'Choose the word that completes the second pair in the same way.', 'Later items use subtler relationships, so read every option before choosing.', 'Your score comes from correct answers.'],
+    how: ['A word pair appears, such as HOT : COLD.', 'Work out how the two words relate to each other.', 'Choose the word that completes the second pair in the same way.', 'Read every option before choosing — some pairs are opposites, some are tools and uses, some are parts of a whole.', 'Your score comes from correct answers.'],
+    howBySlug: {
+      ...Object.fromEntries(LOGIC_WORD_SLUGS.map((slug) => [slug, ['A short logic problem appears.', 'Read the facts and the rule they state.', 'Choose the answer that must follow with certainty.', 'Wrong options may be possible but not certain.', 'Your score comes from correct answers.']])),
+      ...Object.fromEntries(['vocabulary-builder', 'context-clues', 'reading-comprehension', 'sentence-builder', 'word-roots', 'verbal-fluency'].map((slug) => [slug, ['A short vocabulary question appears.', 'Read all of the sentence or question before looking at the options.', 'Choose the word or sentence that fits the meaning best.', 'Eliminate options that sound close but do not match the question.', 'Your score comes from correct answers.']])),
+    },
     demo: 'choice',
     secondary: ['Verbal Intelligence', 'Long-Term Memory'],
   },
@@ -1530,7 +1688,7 @@ export const ENGINE_META = {
       'Attention Switch': 'A card shows whether to match by color or by shape. Pick the option that follows the rule on screen right now. The rule changes without warning.',
       'Rule Switch': 'Each card states its rule. Choose the option that obeys it. The rule can change on any card, so read it every time.',
       'Color and Shape': 'The card tells you which feature to match on. Pick accordingly, and watch for the switch.',
-      'Reverse Rules': 'The rule above the card decides the match. Choose the option that follows it, and check the rule again on every card.',
+      'Reverse Rules': 'The card names a feature. Pick the one option that does NOT match the reference by that feature. Check the rule again on every card.',
       'Category Switch': 'Sometimes color decides and sometimes shape. Read the rule and pick the option that satisfies it.',
       'Dual Rule': 'The card names the rule in force. Follow it exactly, and expect it to change mid-run.',
       'Task Switch': 'Read the rule, then choose the option that fits it. A new rule arrives without warning.',
@@ -1543,7 +1701,7 @@ export const ENGINE_META = {
       'Attention Switch': 'Read the rule on each card — match by color or by shape — then choose.',
       'Rule Switch': 'Follow whichever rule is showing: match by color or by shape.',
       'Color and Shape': 'Match the card by color or by shape, depending on the rule shown.',
-      'Reverse Rules': 'Apply the rule printed on each card before you choose.',
+      'Reverse Rules': 'Pick the option that does not match by the colour or shape named on the card.',
       'Category Switch': 'Switch between matching rules as the card changes.',
       'Dual Rule': 'Two possible rules — pick the option that follows the one showing.',
       'Task Switch': 'Change your sorting rule on cue and pick the matching option.',
@@ -1552,6 +1710,7 @@ export const ENGINE_META = {
       'Task Manager': 'Decide which rule applies, then choose the option that obeys it.',
     },
     how: ['A card appears with a rule written above it: match by COLOR or match by SHAPE.', 'Read the rule first, then look at the options underneath.', 'Pick the option that follows the rule showing right now.', 'The rule changes without warning, so check it again on every card.', 'Your score comes from how well you follow the switches.'],
+    howBySlug: { 'reverse-rules': ['A card appears with a rule written above it: NOT by COLOR or NOT by SHAPE.', 'Read the rule first, then look at the options underneath.', 'Three options match the reference by that feature. Pick the one option that does not.', 'The rule can change without warning, so check it again on every card.', 'Your score comes from how well you follow the switches.'] },
     demo: 'rule-switch',
     secondary: ['Mental Flexibility', 'Attention'],
   },
@@ -1592,22 +1751,22 @@ export const ENGINE_META = {
     instructions: {
       'Mental Math': 'Solve the sum mentally and pick the option. Later levels use bigger numbers and mixed operations. Speed counts.',
       'Math Blitz': 'Solve the sum mentally and pick the option. Later levels use bigger numbers and mixed operations. Speed counts.',
-      'Estimation': 'No pen needed. Do the arithmetic mentally and choose the option. Numbers grow as you progress.',
-      'Probability Challenge': 'Each item is a sum to do in your head. Pick the correct option. Harder items mix operations.',
-      'Percentages': 'Do the arithmetic mentally and select the option. Later items use larger numbers.',
-      'Equation Solver': 'Work each sum in your head and pick the option. Speed and accuracy both score.',
-      'Quantitative Reasoning': 'Do the arithmetic mentally. Choose the option that matches. Numbers and operations grow harder.',
-      'Ratio Reasoning': 'Each item needs mental arithmetic. Pick the right answer. Later items combine operations.',
+      'Estimation': 'Multiply the numbers, round to the nearest ten and pick the closest option. No pen needed.',
+      'Probability Challenge': 'Count the red and blue balls, work out the chance as a fraction and choose that fraction.',
+      'Percentages': 'Work out the percentage of the number in your head and pick the right value.',
+      'Equation Solver': 'Solve the simple equation for x in your head and pick the value of x.',
+      'Quantitative Reasoning': 'Read the short word problem, work out the answer and pick the matching number.',
+      'Ratio Reasoning': 'Scale the cost up or down in your head and choose the correct price.',
     },
     cards: {
       'Mental Math': 'A calculation appears — work it out in your head and choose the answer.',
       'Math Blitz': 'A calculation appears — work it out in your head and choose the answer.',
-      'Estimation': 'Work the calculation out in your head and pick the closest answer.',
-      'Probability Challenge': 'Solve each calculation mentally and choose the answer.',
-      'Percentages': 'Work out the calculation in your head and choose the right answer.',
-      'Equation Solver': 'Solve the calculation mentally, then choose the answer.',
-      'Quantitative Reasoning': 'Work out each calculation in your head and choose the answer.',
-      'Ratio Reasoning': 'Solve the calculation mentally and select the correct option.',
+      'Estimation': 'Multiply, round to the nearest ten and pick the closest answer.',
+      'Probability Challenge': 'Work out the chance as a fraction and choose it.',
+      'Percentages': 'Work out the percentage in your head and choose the right answer.',
+      'Equation Solver': 'Solve the equation for x and choose the value of x.',
+      'Quantitative Reasoning': 'Read the word problem and pick the number that answers it.',
+      'Ratio Reasoning': 'Scale the ratio and choose the matching value.',
     },
     how: ['A calculation appears, such as 47 + 38.', 'Work it out in your head — nothing needs writing down.', 'Choose the answer from the four options.', 'Later levels use bigger numbers and mixed operations.', 'Your score comes from correct answers and speed.'],
     demo: 'choice',
@@ -1618,12 +1777,12 @@ export const ENGINE_META = {
     live: true,
     instructions: {
       'Mental Rotation': 'Turn the shape in your head and choose the rotated version. A mirrored or altered shape is wrong even when it looks close.',
-      '3D Shapes': 'Look at the shape on the left and turn it in your head. Choose the option that is the same shape rotated, not flipped or altered.',
+      '3D Shapes': 'Look at the grid shape on the left and turn it in your head (in the plane). Choose the option that is the same shape rotated, not flipped or altered.',
       'Spatial Match': 'Rotate the shape mentally. Pick the option that is the same shape, turned. Mirrored shapes are wrong.',
       'Mirror Image': 'Turn the shape in your head. Choose the rotated version. A mirrored copy does not count.',
       'Shape Assembly': 'Mentally rotate the shape and find its match. Watch for options that are flipped.',
       'Visual Transformation': 'Rotate the shape mentally, then choose the option that matches. Altered shapes are wrong even when close.',
-      'Cube Rotation': 'Picture the shape turning and pick the option that results. Flips and edits are not matches.',
+      'Cube Rotation': 'Picture the grid shape turning in the plane and pick the option that results. Flips and edits are not matches.',
       'Spatial Puzzles': 'Rotate mentally and compare. Only a true rotation is correct.',
     },
     cards: {
@@ -1670,23 +1829,27 @@ export const ENGINE_META = {
     live: true,
     instructions: {
       'Speed Match': 'Judge the pair in front of you and tap the answer. Speed adds to your score and a streak builds with every correct answer. A wrong answer breaks the streak.',
-      'Flash Glance': 'A pair of symbols appears side by side. Tap Same if they are identical and Different if not. Speed adds to your score and a streak builds with every correct answer.',
-      'Visual Sweeps': 'Judge the pair in front of you and tap the answer. Fast, correct answers build a streak. One wrong answer breaks it.',
-      'Sound Sweeps': 'Two symbols, one decision. Answer as fast as you can; speed is scored alongside accuracy.',
-      'Rapid Recognition': 'Tap Same or Different for each pair. The faster you are right, the better the score.',
-      'Quick Compare': 'Two symbols appear together. Decide and tap. Correct answers extend your streak.',
-      'Rapid Categorization': 'Look at the pair and tap the answer. Speed and accuracy both count.',
+      'Flash Glance': 'Two digit strings appear side by side. Tap Same if they are identical and Different if not. Speed adds to your score and a streak builds with every correct answer.',
+      'Visual Sweeps': 'Compare two short digit strings and tap Same or Different. Fast, correct answers build a streak.',
+      'Sound Sweeps': 'Two symbols appear side by side — this version is visual, with no audio. Tap Same or Different as fast as you can.',
+      'Rapid Recognition': 'Two symbols appear, one pair at a time. Tap Same or Different; the faster you are right, the better the score.',
+      'Quick Compare': 'Two numbers appear side by side. Tap Same if they are equal and Different if not. Correct answers extend your streak.',
+      'Rapid Categorization': 'Two words appear side by side. Tap Same if they belong to the same category (fruit, animal, colour or weather) and Different if not.',
     },
     cards: {
       'Speed Match': 'Two symbols appear — tap Same or Different, as quickly as you can.',
-      'Flash Glance': 'Two symbols appear — tap Same or Different, as quickly as you can.',
-      'Visual Sweeps': 'Compare two symbols at a glance and call Same or Different.',
-      'Sound Sweeps': 'Judge each pair quickly: Same or Different.',
+      'Flash Glance': 'Two digit strings appear — tap Same or Different, as quickly as you can.',
+      'Visual Sweeps': 'Compare two digit strings at a glance and call Same or Different.',
+      'Sound Sweeps': 'Judge each symbol pair quickly: Same or Different. This version is visual only.',
       'Rapid Recognition': 'Recognize instantly whether the two symbols match.',
-      'Quick Compare': 'Call Same or Different on each pair without hesitating.',
-      'Rapid Categorization': 'Sort each pair into Same or Different on sight.',
+      'Quick Compare': 'Decide quickly whether two numbers are equal.',
+      'Rapid Categorization': 'Decide whether two words belong to the same category.',
     },
-    how: ['Two symbols appear side by side.', 'Tap Same if they are identical, or Different if they are not.', 'Answer as fast as you can — speed adds to your score.', 'Correct answers build a streak, and a wrong answer breaks it.', 'Keep going to the end of the block.'],
+    how: ['Two items appear side by side.', 'Tap Same if they are identical, or Different if they are not.', 'Answer as fast as you can — speed adds to your score.', 'Correct answers build a streak, and a wrong answer breaks it.', 'Keep going to the end of the block.'],
+    howBySlug: {
+      'quick-compare': ['Two numbers appear side by side.', 'Tap Same if they are equal, or Different if they are not.', 'Answer as fast as you can — speed adds to your score.', 'Correct answers build a streak, and a wrong answer breaks it.', 'Keep going to the end of the block.'],
+      'rapid-categorization': ['Two words appear side by side.', 'Decide whether they belong to the same category: fruit, animal, colour or weather.', 'Tap Same for the same category, or Different for two different categories.', 'Answer quickly — speed adds to your score.', 'Keep going to the end of the block.'],
+    },
     demo: 'same-different',
     secondary: ['Thinking Speed', 'Attention'],
   },
@@ -1696,7 +1859,7 @@ export const ENGINE_META = {
     instructions: {
       'Emotion Recognition': 'Read all of it before choosing anything, then pick the feeling or intention that fits the person described best. Later situations are subtler.',
       'Face Facts': 'Read the whole situation before choosing. Pick the feeling or intention that fits the person described. One telling detail usually settles it.',
-      'Social Scenarios': 'Each item describes a moment between people. Pick the response that fits. Later situations are subtler.',
+      'Social Scenarios': 'Each item describes a moment between people. Choose the most helpful or kind response from the four options.',
       'Perspective Taking': 'Read the scene and put yourself in their place. Choose the emotion or intention that matches. Details matter more as you go.',
       'Context Interpretation': 'Read all of it first, then pick the option that best explains how the person feels. Later items hide the clue in a single detail.',
       'Expression Recognition': 'Read the situation through, then pick the feeling that fits. Subtler cues appear later.',
@@ -1704,12 +1867,13 @@ export const ENGINE_META = {
     cards: {
       'Emotion Recognition': 'Read a short situation and pick the emotion or intention that fits.',
       'Face Facts': 'Read a short situation and pick the emotion or intention that fits.',
-      'Social Scenarios': 'Read the situation and choose the emotion that fits best.',
+      'Social Scenarios': 'Read the situation and choose the most helpful response.',
       'Perspective Taking': 'Work out how the person in the situation feels and choose it.',
       'Context Interpretation': 'Choose the emotion or intention that fits the situation.',
       'Expression Recognition': 'Identify the emotion or intention described and choose it.',
     },
-    how: ['A short situation is described on screen.', 'Read all of it before choosing anything.', 'Pick the emotion or intention that fits the person described best.', 'Later situations are subtler — one telling detail usually settles it.', 'Your score comes from correct answers.'],
+    how: ['A short situation is described on screen.', 'Read all of it before choosing anything.', 'Pick the emotion or intention that fits the person described best.', 'One telling detail usually settles it, so read the whole scene.', 'Your score comes from correct answers.'],
+    howBySlug: { 'social-scenarios': ['A short situation between people is described on screen.', 'Read all of it before choosing anything.', 'Pick the most helpful or kind response from the four options.', 'Look for the option that shows understanding and respect.', 'Your score comes from correct answers.'] },
     demo: 'choice',
     secondary: ['Social Cognition', 'Verbal Intelligence'],
   },
@@ -1720,14 +1884,14 @@ export const ENGINE_META = {
       'Go No-Go': 'A green circle means tap GO straight away. A red square means do nothing at all. Tapping on a red square costs more than a slow answer.',
       'Distraction Control': 'A shape appears in the middle. A green circle means tap GO straight away and a red square means do nothing. Tapping on a red square costs more than a slow answer.',
       'Sustained Focus': 'Shapes appear one at a time. Tap GO on every green circle and stay still on every red square. False starts count against you.',
-      'Auditory Attention': 'Each shape is a cue. A green circle means tap GO. A red square means no action at all. Keep it up to the end of the block.',
+      'Auditory Attention': 'Each signal is a visual shape in this version (there is no audio). A green circle means tap GO. A red square means no action at all.',
       'Visual Detection': 'Tap GO when a green circle appears and do nothing when a red square does. Accuracy and speed both feed your score.',
     },
     cards: {
       'Go No-Go': 'Tap GO on green circles and hold still on red squares.',
       'Distraction Control': 'Tap GO on green circles and hold still on red squares.',
       'Sustained Focus': 'React to green circles and ignore red squares for the whole block.',
-      'Auditory Attention': 'Answer the green circles and let the red squares pass.',
+      'Auditory Attention': 'Tap GO on green circles and hold back on red squares. This version shows shapes and has no audio.',
       'Visual Detection': 'Spot the go signal and hold back on the stop signal.',
     },
     how: ['A shape appears in the middle of the screen.', 'A green circle means go: tap GO as soon as you see one.', 'A red square means stop: do nothing at all.', 'Tapping on a red square is a false start and costs you more than a slow answer.', 'Your score comes from fast, correct reactions.'],
@@ -1742,16 +1906,17 @@ export const ENGINE_META = {
       'Number Recall': 'Tiles light up one after another. When the lights stop, tap the same tiles in the same order. Each clean run adds one more tile; a miss shortens the next run.',
       'Letter Recall': 'Tiles light up in a fixed order. When they stop, tap them back in that order. Get it right and the run grows by one tile; get it wrong and the next run is a step shorter.',
       'Spatial Sequence': 'The tiles light up across the grid in a set order. Tap them back in that order once the lights stop. The run lengthens each time you clear it.',
-      'Reverse Sequence': 'Tiles light up one after another. When they stop, tap the same tiles in the same order. Accuracy grows the run; a slip steps it back down.',
+      'Reverse Sequence': 'Tiles light up one after another. When they stop, tap those tiles in the reverse order. Accuracy grows the run; a slip steps it back down.',
     },
     cards: {
       'Sequence Recall': 'Watch tiles light up in order, then tap them back in the same sequence.',
       'Number Recall': 'A run of tiles lights up in order — hold the sequence in mind and tap it back.',
       'Letter Recall': 'Watch a sequence of tiles light up, then reproduce the order from memory.',
       'Spatial Sequence': 'Follow the order tiles light up, then tap the same positions in the same order.',
-      'Reverse Sequence': 'Hold a run of tiles in mind, then tap the sequence back.',
+      'Reverse Sequence': 'Hold a run of tiles in mind, then tap the sequence back in reverse order.',
     },
     how: ["A grid of tiles appears. Watch which tiles light up, and in what order — don't tap anything yet.", 'When the lights stop, tap the same tiles in the order you saw them.', 'Get it right and the next round adds one more tile to remember.', 'Get it wrong and the round restarts a step shorter, so you stay in play.', 'Your score comes from the longest sequence you complete.'],
+    howBySlug: { 'reverse-sequence': ["A grid of tiles appears. Watch which tiles light up, and in what order — don't tap anything yet.", 'When the lights stop, tap those same tiles in the reverse order — last shown first.', 'Get it right and the next round adds one more tile to remember.', 'Get it wrong and the round restarts a step shorter, so you stay in play.', 'Your score comes from the longest sequence you complete.'] },
     demo: 'sequence',
     secondary: ['Working Memory', 'Attention'],
   },
@@ -1829,6 +1994,61 @@ export const ENGINE_META = {
     demo: 'stroop',
     secondary: ['Self-Control & Planning', 'Attention'],
   },
+};
+
+// Plain-language scoring rules per engine. GamePage should show these instead
+// of one shared paragraph, because some engines give speed or step bonuses.
+export const ENGINE_SCORING = {
+  'sequence-recall': ['A session is 8 runs. A run is correct only if every tile is tapped in the right order.', 'Score = your longest correct run multiplied by the points for the highest level you reached.', 'Two correct runs in a row move you up one level; a wrong run resets the streak and shortens the next run by one tile.'],
+  'memory-matrix': ['Each cleared pattern is a correct answer. A single wrong cell ends the session at once.', 'The session ends after 8 patterns or at the first mistake.', 'Score = patterns cleared multiplied by the points for the highest level you reached.'],
+  'memory-match': ['A session is 3 boards. Each matching pair is a correct answer; two correct pairs in a row move you up one level.', 'When a board is cleared: score adds pairs × points for the current level, minus 4 points for each turn beyond the number of pairs.', 'A wrong pair still counts as an incorrect answer and resets the streak.'],
+  'target-tracker': ['A session is 12 attempts. Click the marked target dot; any other click or a click far from a dot is a miss.', 'Score = targets caught multiplied by the points for the highest level you reached.', 'Two correct clicks in a row move you up one level.'],
+  'go-no-go': ['A session is 12 signals. Tap GO on green circles and hold still on red squares.', 'Each correct decision earns points for your current level. A false start on a red square costs points for the current level.', 'Two correct decisions in a row move you up one level.'],
+  stroop: ['A session is 12 trials. Answer with the ink colour, not the word.', 'A correct answer earns points for your current level plus a speed bonus: +4 under 1.5 s, +2 under 3 s.', 'Two correct answers in a row move you up one level.'],
+  'visual-search': ['A session is 12 rounds. Tap the one symbol that differs from the rest.', 'A correct find earns points for your current level plus a speed bonus: +4 under 2 s, +2 under 4 s.', 'Two correct finds in a row move you up one level. The grid grows after each correct find.'],
+  'speed-match': ['A session is 12 trials. Tap Same or Different for the pair shown.', 'A correct answer earns points for your current level plus a speed bonus: +4 under 1.5 s, +2 under 3 s.', 'Two correct answers in a row move you up one level.'],
+  'mental-math': ['A session is 12 questions. Choose the one correct answer.', 'A correct answer earns points for your current level plus a speed bonus: +4 under 1.5 s, +2 under 3 s.', 'Two correct answers in a row move you up one level.'],
+  'rule-switch': ['A session is 12 rounds. Follow the rule shown on the card for that round.', 'Each correct answer earns points for your current level. There is no speed bonus.', 'Two correct answers in a row move you up one level.'],
+  'spatial-rotation': ['A session is 12 rounds. Choose the option that is the reference shape turned, not flipped or altered.', 'Each correct answer earns points for your current level. There is no speed bonus.', 'Two correct answers in a row move you up one level.'],
+  'sequence-logic': ['A session is 12 questions. Some items are number or letter sequences; logic-named items are short reasoning problems.', 'Each correct answer earns points for your current level. There is no speed bonus.', 'Two correct answers in a row move you up one level.'],
+  'word-analogy': ['A session is 12 questions: word analogies, vocabulary or sentence items, or short logic problems, depending on the exercise.', 'Each correct answer earns points for your current level. There is no speed bonus.', 'Two correct answers in a row move you up one level.'],
+  'path-planner': ['A session is 12 grids. Reach the goal cell before you run out of allowed moves.', 'Reaching the goal earns points for your current level minus 4 for each step beyond the shortest path (minimum 0).', 'Running out of moves counts as an incorrect answer. Two correct grids in a row move you up one level.'],
+  'emotion-recognition': ['A session is 12 questions. Choose the feeling, intention or response that fits the short situation.', 'Each correct answer earns points for your current level. There is no speed bonus.', 'Two correct answers in a row move you up one level.'],
+  'n-back': ['A session is 12 letters. Tap MATCH only when the letter equals the one N steps back (N is shown on screen).', 'Each trial is judged on whether you tapped or held correctly. Score = matches caught multiplied by the points for the highest level you reached.', 'Two correct decisions in a row move you up one level.'],
+};
+
+export const ENGINE_SESSION_FORMAT = {
+  'sequence-recall': '8 runs',
+  'memory-matrix': 'up to 8 patterns',
+  'memory-match': '3 boards',
+  'target-tracker': '12 attempts',
+  'go-no-go': '12 signals',
+  stroop: '12 trials',
+  'visual-search': '12 rounds',
+  'speed-match': '12 trials',
+  'mental-math': '12 questions',
+  'rule-switch': '12 rounds',
+  'spatial-rotation': '12 rounds',
+  'sequence-logic': '12 questions',
+  'word-analogy': '12 questions',
+  'path-planner': '12 grids',
+  'emotion-recognition': '12 questions',
+  'n-back': '12 letters',
+};
+
+// Instruction, how-to-play list and scoring lines for one exercise.
+export const instructionFor = (game) => {
+  const meta = ENGINE_META[game.engine] || {};
+  return (meta.instructions && meta.instructions[game.name]) || meta.instruction || game.desc;
+};
+export const howFor = (game) => {
+  const meta = ENGINE_META[game.engine] || {};
+  return (meta.howBySlug && meta.howBySlug[game.slug]) || meta.how || [];
+};
+export const scoringFor = (game) => ENGINE_SCORING[game.engine] || [];
+export const sessionFormatFor = (gameOrEngine) => {
+  const engine = typeof gameOrEngine === 'string' ? gameOrEngine : gameOrEngine && gameOrEngine.engine;
+  return ENGINE_SESSION_FORMAT[engine] || `${SESSION_TRIALS} trials`;
 };
 
 // Card line for an exercise: live card text when we have it, otherwise our placeholder desc.

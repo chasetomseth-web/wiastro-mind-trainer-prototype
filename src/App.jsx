@@ -4,10 +4,11 @@ import { AppProvider, useApp } from './store.jsx';
 import { LoginPage, ForgotPasswordPage } from './AuthPages.jsx';
 import {
   AppLayout, HomePage, TrainPage, GamesLibraryPage, GamePage, CollectionsPage, CollectionPage,
-  WorkoutsPage, MemoryPage, DeckPage, NewDeckPage, ChallengesPage, ProgressPage, ProfilePage,
+  MemoryPage, DeckPage, NewDeckPage, ChallengesPage, ProgressPage, ProfilePage,
   AnalyticsPage, AchievementsPage, RankingsPage, LearnPage, CoursePage, DiscoverPage, TopicsPage,
   ForYouPage, ArticlePage, CoachPage, AccountPage, NotFoundPage,
 } from './pages.jsx';
+import { WorkoutsPage, WorkoutSessionPage, ProgramPage } from './TrainingPages.jsx';
 import {
   WelcomePage, PlanPage, PersonalizePage, PremiumPage, PremiumThanksPage, FitTestPage,
   TrailMakingPage, SpanTestPage, DigitSymbolTestPage, TestsReportPage, TopicDetailPage, ResetPasswordPage, VerifyEmailPage,
@@ -48,6 +49,8 @@ const PAGES = [
   ['collections', <CollectionsPage />],
   ['collections/:id', <CollectionPage />],
   ['workouts', <WorkoutsPage />],
+  ['workout', <WorkoutSessionPage />],
+  ['programs/:programId', <ProgramPage />],
   ['memory', <MemoryPage />],
   ['memory/new', <NewDeckPage />],
   ['memory/:deckId', <DeckPage />],

@@ -127,6 +127,54 @@ function mergeCoach(base, local, remote) {
   return all.sort((a, b) => String(a.date || '').localeCompare(String(b.date || '')));
 }
 
+function later(a, b) {
+  const ta = new Date((a && (a.updatedAt || a.date || a.completedAt)) || 0).getTime() || 0;
+  const tb = new Date((b && (b.updatedAt || b.date || b.completedAt)) || 0).getTime() || 0;
+  return tb > ta ? b : a;
+}
+
+function mergeWorkouts(base, local, remote) {
+  return unionList(base, local, remote, (w) => (w && w.id ? 'id:' + w.id : 'w:' + JSON.stringify(w)), (a, b) => String(b && (b.completedAt || b.startedAt) || '').localeCompare(String(a && (a.completedAt || a.startedAt) || '')));
+}
+
+function mergeAssessment(bv, lv, rv) {
+  if (!isObj(lv) && !isObj(rv)) return pick(bv, lv, rv);
+  if (!isObj(lv)) return clone(rv);
+  if (!isObj(rv)) return clone(lv);
+  if (!isObj(bv) || same(lv, bv)) return clone(rv);
+  if (same(rv, bv)) return clone(lv);
+  return clone(later(lv, rv));
+}
+
+function mergePrograms(base, local, remote) {
+  return mergeMap(base, local, remote, (bv, lv, rv) => {
+    if (!isObj(lv) && !isObj(rv)) return pick(bv, lv, rv);
+    const b = obj(bv), l = obj(lv), r = obj(rv);
+    const keys = new Set([...Object.keys(b), ...Object.keys(l), ...Object.keys(r)]);
+    const out = {};
+    for (const k of keys) out[k] = pick(b[k], l[k], r[k]);
+    out.difficulty = pick(b.difficulty, l.difficulty, r.difficulty);
+    out.completedSessions = [...new Set([...arr(b.completedSessions), ...arr(l.completedSessions), ...arr(r.completedSessions)])].sort((x, y) => x - y);
+    out.baseline = mergeAssessment(b.baseline, l.baseline, r.baseline);
+    out.final = mergeAssessment(b.final, l.final, r.final);
+    const stamps = [b, l, r].map((x) => x.completedAt).filter(Boolean).sort();
+    out.completedAt = stamps.length ? stamps[stamps.length - 1] : pick(b.completedAt, l.completedAt, r.completedAt);
+    const enrolled = [b.enrolledAt, l.enrolledAt, r.enrolledAt].filter(Boolean).sort();
+    if (enrolled.length) out.enrolledAt = enrolled[0];
+    const updated = [b.updatedAt, l.updatedAt, r.updatedAt].filter(Boolean).sort();
+    if (updated.length) out.updatedAt = updated[updated.length - 1];
+    return out;
+  });
+}
+
+function mergeActiveWorkout(bv, lv, rv) {
+  if (same(lv, bv)) return clone(rv === undefined ? null : rv);
+  if (same(rv, bv)) return clone(lv === undefined ? null : lv);
+  if (!isObj(lv)) return clone(rv === undefined ? null : rv);
+  if (!isObj(rv)) return clone(lv);
+  return clone(later(lv, rv));
+}
+
 function mergeTests(base, local, remote) {
   return mergeMap(base, local, remote, (bv, lv, rv) => {
     const union = unionList(bv, lv, rv, (e) => JSON.stringify(e));
@@ -154,7 +202,7 @@ export function mergeProgress(base, local, remote) {
   const special = new Set([
     'sessions', 'gameStats', 'trophies', 'records', 'lessonsDone', 'articlesRead', 'cards',
     'reviews', 'customDecks', 'coach', 'tests', 'fitTest', 'plan', 'settings', 'focus',
-    'setup', 'personalize', 'profile', 'brainProfile',
+    'setup', 'personalize', 'profile', 'brainProfile', 'workouts', 'programs', 'activeWorkout',
   ]);
 
   for (const k of keys) {
@@ -174,6 +222,9 @@ export function mergeProgress(base, local, remote) {
   out.customDecks = mergeCustomDecks(b.customDecks, l.customDecks, r.customDecks);
   out.coach = mergeCoach(b.coach, l.coach, r.coach);
   out.tests = mergeTests(b.tests, l.tests, r.tests);
+  out.workouts = mergeWorkouts(b.workouts, l.workouts, r.workouts);
+  out.programs = mergePrograms(b.programs, l.programs, r.programs);
+  out.activeWorkout = mergeActiveWorkout(b.activeWorkout, l.activeWorkout, r.activeWorkout);
 
   // Preferences and profile: three-way pick per field.
   out.settings = pickFields(b.settings, l.settings, r.settings);

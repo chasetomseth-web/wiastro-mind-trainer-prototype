@@ -5,3 +5,6 @@ dev.pid
 shots
 .wrangler
 .dev.vars
+test-results
+playwright-report
+blob-report

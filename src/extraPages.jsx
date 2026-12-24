@@ -153,10 +153,10 @@ export function WelcomePage() {
 
         {step === 0 && (
           <>
-            <h2>Your birthdate is required to create your account.</h2>
-            <p className="muted">We use your age to pitch your training at the right level and to compare your scores with people at the same stage of life. It is private and never shown to anyone else.</p>
-            <label className="field"><span>Date of birth</span><input type="date" value={form.birthdate} onChange={(e) => set({ birthdate: e.target.value })} placeholder="Choose your date of birth" aria-label="Date of birth" /></label>
-            <p className="muted small">You can change this at any time in Settings.</p>
+            <h2>When were you born?</h2>
+            <p className="muted">This step is optional. Your birthdate is saved with your profile and is never shown to anyone else. The setup questions below set your starting level; age does not change your scores.</p>
+            <label className="field"><span>Date of birth (optional)</span><input type="date" value={form.birthdate} onChange={(e) => set({ birthdate: e.target.value })} placeholder="Choose your date of birth" aria-label="Date of birth" /></label>
+            <p className="muted small">Skip it if you prefer. You can continue with Next.</p>
             {age !== null && <p className="pill">That makes you {age} years old.</p>}
           </>
         )}
@@ -342,7 +342,7 @@ export function PlanPage() {
           })}
         </ol>
       </div>
-      <p className="muted small">Plan logic is ours: five drills from your focus areas and weakest skills, plus your next unread lesson. Wording of reasons is written for this prototype.</p>
+      <p className="muted small">Plan logic: five drills from your focus areas and weakest skills, plus your next unread lesson. Each reason uses your saved numbers from when today’s plan was built.</p>
     </div>
   );
 }
@@ -510,8 +510,6 @@ const PREMIUM_PROMISES = [
 
 export function PremiumPage() {
   const { isPremium, user } = useApp();
-  const [checkoutError, setCheckoutError] = useState(false);
-  const choosePlan = () => setCheckoutError(true);
   return (
     <div className="page">
       <Head kicker="Premium" title="Your own coach, on tap" sub="The one part of WIASTRO that thinks on your behalf. It reads your record the moment you ask, then tells you what to do next." />
@@ -527,7 +525,7 @@ export function PremiumPage() {
       {isPremium ? (
         <div className="card">
           <div className="row between wrap"><h2>You are a Premium member</h2><span className="pill">{user.role === 'admin' ? 'Admin · Premium' : 'Premium'}</span></div>
-          <p className="muted">The coach is unlocked on your account. Change your card or cancel any time from your account page.</p>
+          <p className="muted">The rule-based coach is unlocked on your account. Card payments and subscriptions are not open yet.</p>
           <div className="row gap wrap"><Link className="btn primary" to="/app/coach">Open the coach</Link><Link className="btn ghost" to="/app">Back to Home</Link></div>
         </div>
       ) : (
@@ -537,23 +535,21 @@ export function PremiumPage() {
               <div className="kicker">Monthly</div>
               <h2>$7.99</h2>
               <p className="muted">per month</p>
-              <p className="muted small">Billed every month. Cancel whenever you like.</p>
-              <button className="btn primary" onClick={choosePlan}>Choose Monthly</button>
+              <p className="muted small">Planned monthly price. Payments are not open yet, so you cannot be charged.</p>
+              <button className="btn primary" type="button" disabled>Payments not open yet</button>
             </div>
             <div className="card levelcard">
               <div className="row between wrap"><div className="kicker">Yearly</div><span className="pill">Best value</span></div>
               <h2>$59</h2>
               <p className="muted">per year</p>
-              <p className="muted small">Works out at $4.92 a month — you save $36.88 over paying monthly.</p>
-              <button className="btn primary" onClick={choosePlan}>Choose Yearly</button>
+              <p className="muted small">Works out at $4.92 a month — a planned saving of $36.88 over paying monthly.</p>
+              <button className="btn primary" type="button" disabled>Payments not open yet</button>
             </div>
           </div>
-          {checkoutError && (
-            <div className="notice">
-              <b>Card payments are not open yet</b>
-              <p style={{ margin: '6px 0' }}>WIASTRO is still setting up card payments. Premium is switched on by the WIASTRO team for now. No card details are asked for, and you are not charged.</p>
-            </div>
-          )}
+          <div className="notice">
+            <b>Card payments are not open yet</b>
+            <p style={{ margin: '6px 0' }}>WIASTRO is still setting up card payments. Premium is switched on by the WIASTRO team for selected accounts. No card details are asked for, and you are not charged.</p>
+          </div>
         </>
       )}
 
@@ -561,7 +557,7 @@ export function PremiumPage() {
         <h2>Everything else stays free</h2>
         <p className="muted">All sixteen training modes, your memory decks, learning paths, challenges, trophies, workouts and every number on your progress screens. Premium adds the coach — it takes nothing away.</p>
       </div>
-      <p className="muted small">Prices in US dollars. Card payments are handled by Stripe, so WIASTRO never sees or stores your card details. You can cancel any time from your account page and keep Premium until the end of the period you have paid for.</p>
+      <p className="muted small">Prices are shown in US dollars as planned launch prices. Card payments are not open yet, so no one is charged and no card details are collected.</p>
     </div>
   );
 }
@@ -577,13 +573,13 @@ export function PremiumThanksPage() {
         {isPremium ? (
           <>
             <h2>Welcome to Premium{user?.name ? `, ${user.name}` : ''}.</h2>
-            <p className="muted">The AI coach is now open for your account. Everything else stays free.</p>
+            <p className="muted">The coach is open for your account. It is a rule-based coach for now; an AI coach is not built yet.</p>
             <div className="row gap wrap"><Link className="btn primary" to="/app/coach">Open the coach</Link><Link className="btn ghost" to="/app">Back to Home</Link></div>
           </>
         ) : (
           <>
             <h2>Premium is not active yet</h2>
-            <p className="muted">Card payments are not open yet. Premium is switched on by the WIASTRO team for now. You have not been charged.</p>
+            <p className="muted">Card payments are not open yet. Premium is switched on by the WIASTRO team for selected accounts. You have not been charged.</p>
             <div className="row gap wrap"><Link className="btn primary" to="/premium">Back to Premium</Link><button className="btn ghost" onClick={() => nav('/app')}>Back to Home</button></div>
           </>
         )}

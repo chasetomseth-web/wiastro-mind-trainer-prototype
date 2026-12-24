@@ -6,7 +6,7 @@ import {
   COURSES, ALL_LESSONS, ARTICLES, ARTICLE_MAP, TOPICS, ACHIEVEMENTS,
   PROFILE_CARDS, COACH_SUGGESTIONS, CHALLENGES,
 } from './data.js';
-import { ENGINES, ENGINE_LABELS, ENGINE_META, gameCardText, DemoAnimation, START_LEVEL, MAX_LEVEL, SESSION_TRIALS, pointsForLevel } from './games.jsx';
+import { ENGINES, ENGINE_LABELS, ENGINE_META, gameCardText, DemoAnimation, START_LEVEL, MAX_LEVEL, SESSION_TRIALS, pointsForLevel, instructionFor, howFor, scoringFor, sessionFormatFor } from './games.jsx';
 
 const dayKey = (d) => { const x = new Date(d); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`; };
 const fmt = (iso) => new Date(iso).toLocaleString('en-GB', { day: '2-digit', month: '2-digit', year: '2-digit', hour: 'numeric', minute: '2-digit' });
@@ -195,9 +195,11 @@ export function HomePage() {
               <h2>{upNext.label}</h2>
               <p className="muted">{upNext.reason}</p>
               <div className="row gap wrap">
-                <Link className="btn primary" to={upNextPath}>Begin workout ▸</Link>
+                <Link className="btn primary" to="/app/workout?source=plan">Begin workout ▸</Link>
+                <Link className="btn ghost" to={upNextPath}>{upNext.type === 'learn' ? 'Read today’s lesson' : `Open ${upNext.label}`}</Link>
                 {upNextGame ? <span className="muted small">You start at level {GAME_LEVEL(data, upNextGame.slug)}</span> : null}
               </div>
+              <p className="muted small">Begin workout runs today’s remaining drills one after another, with a progress bar and a summary at the end.</p>
             </>
           ) : (
             <>
@@ -341,7 +343,7 @@ export function TrainPage() {
       <PageHead kicker="TRAIN" title="Train your brain" sub="Choose how you want to train today. Everything you can play lives here." />
       <div className="card">
         <div className="cardhead"><h2>Recommended for you today</h2></div>
-        <p className="muted small">Built from your plan, your answers and your last two weeks of play.</p>
+        <p className="muted small">Built from your daily plan, your Personalize answers and your focus areas.</p>
         <div className="row gap wrap"><span className="pill">Standard plan</span>{data.personalize && data.personalize.done ? <span className="pill">Personalized</span> : null}{(data.focus || []).length === 0 ? <span className="pill">No focus areas yet</span> : (data.focus || []).map((id) => <span key={id} className="pill">Focus: {SKILL_MAP[id]?.name}</span>)}<Link to="/app/personalize" className="link">Personalize ›</Link></div>
         <div className="gamestrip">
           {recommended.map((g) => {
@@ -362,7 +364,7 @@ export function TrainPage() {
         <Link to="/app/workouts" className="menucard"><span>🗓️</span><h3>Daily training</h3><p className="muted small">Your coach's plan for today, built from what you did last time.</p></Link>
         <Link to="/app/games" className="menucard"><span>🎮</span><h3>Exercises</h3><p className="muted small">Browse and play single exercises, grouped by the brain skill they train.</p></Link>
         <Link to="/app/memory" className="menucard"><span>🃏</span><h3>Memory practice</h3><p className="muted small">Review the flashcards that are due, and keep what you have learned.</p></Link>
-        <Link to="/app/challenges" className="menucard"><span>🏆</span><h3>Challenges</h3><p className="muted small">Today's target, personal bests and the leaderboard.</p></Link>
+        <Link to="/app/challenges" className="menucard"><span>🏆</span><h3>Challenges</h3><p className="muted small">Today's target and your own best scores.</p></Link>
       </div>
       <div className="card row between wrap">
         <p className="muted">Not sure what to work on? Your coach can read your results and tell you.</p>
@@ -434,7 +436,7 @@ export function GamePage() {
       {phase === 'intro' && (
         <div className="card">
           <div className="kicker">BEFORE YOU START</div>
-          <h2>{game.minutes} MIN · {ENGINE_LABELS[game.engine]} · LEVEL {level} · {SESSION_TRIALS} TRIALS</h2>
+          <h2>{game.minutes} MIN · {ENGINE_LABELS[game.engine]} · LEVEL {level} · {sessionFormatFor(game).toUpperCase()}</h2>
           {meta.demo && (
             <div className="demobox">
               <DemoAnimation type={meta.demo} />
@@ -442,29 +444,32 @@ export function GamePage() {
             </div>
           )}
           <h3>How this drill works</h3>
-          <p className="muted">{(meta.instructions && meta.instructions[game.name]) || meta.instruction || game.desc}</p>
+          <p className="muted">{instructionFor(game)}</p>
           <h3>How to play</h3>
-          <ol className="howlist">{(meta.how || []).map((step, i) => <li key={i}>{step}</li>)}</ol>
+          <ol className="howlist">{(howFor(game).length ? howFor(game) : meta.how || []).map((step, i) => <li key={i}>{step}</li>)}</ol>
           <h3>How scoring works</h3>
           <ol className="howlist">
-            <li>Each correct answer scores <b>{pointsForLevel(level)} points</b> — 10 points plus 2 per difficulty level.</li>
-            <li>Game levels run from 1 to 10. Every player starts at level {START_LEVEL}, and this drill starts at your level {level}.</li>
-            <li>Two correct answers in a row move you up one level. A wrong answer starts the streak again.</li>
-            <li>A session is {SESSION_TRIALS} trials. Your session score is the total points from your correct answers.</li>
-            <li>Game points do not raise your Player Level on Home. That level comes from training days, skills covered and personal bests.</li>
+            {(scoringFor(game).length ? scoringFor(game) : [`Each correct answer scores ${pointsForLevel(level)} points — 10 points plus 2 per difficulty level.`, `A session is ${SESSION_TRIALS} trials. Your session score is the total points from your correct answers.`]).map((step, i) => <li key={i}>{step}</li>)}
+            <li>Game levels run from 1 to 10. Every player starts at level {START_LEVEL}, and this drill starts at your level {level}. Two correct answers in a row move you up one level; a wrong answer starts the streak again.</li>
+            <li>Game points do not raise your Player Level on Home. That level comes from training days, skills covered and personal bests beaten.</li>
           </ol>
           <h3>Skills trained</h3>
           <div className="row gap wrap"><span className="tag">{skill.name}</span>{secondary.map((s) => <span key={s} className="tag soft">{s}</span>)}</div>
           <p className="muted small">The first skill is this task's primary target. The others are engaged but measured less directly.</p>
           <button className="btn primary big" onClick={begin}>Start drill</button>
-          <p className="muted small">About {game.minutes} minutes · {SESSION_TRIALS} trials. Your level is kept for the next session.</p>
-          <p className="muted small">Prototype note: this copy opens a drill at its own best level once one is set. The live app opens every drill at the setup starting level, capped at that game's maximum, and the level adapts during the session.</p>
-          {!meta.live && <p className="muted small">Prototype note: the instruction text and how-to-play list above are written by us. They are not the live app's wording. The live app has its own instruction text and demo for each exercise.</p>}
+          <p className="muted small">About {game.minutes} minutes · {sessionFormatFor(game)}. Your level is kept for the next session, and it adapts while you play.</p>
         </div>
       )}
 
       {phase === 'play' && (
         <div className="card">
+          <div className="row between wrap" style={{ marginBottom: 10 }}>
+            <span className="muted small">{sessionFormatFor(game)} · this attempt is saved when you finish</span>
+            <div className="row gap wrap">
+              <button className="btn ghost sm" type="button" onClick={() => setRoundKey((k) => k + 1)}>Restart drill</button>
+              <button className="btn ghost sm" type="button" onClick={() => { setResult(null); setPhase('intro'); setRoundKey((k) => k + 1); }}>Exit drill</button>
+            </div>
+          </div>
           <Engine key={roundKey} game={game} level={level} onFinish={onFinish} />
         </div>
       )}
@@ -532,7 +537,7 @@ export function CollectionsPage() {
         <Link to="/app/games" className="card linkcard">
           <div className="kicker">Everything</div>
           <h2>All exercises</h2>
-          <p className="muted">The full library of 126 exercises across 12 brain skills.</p>
+          <p className="muted">The full library of 126 exercises across 12 brain skills. Some exercises share an engine with a different task or content set; the library audit says which ones.</p>
           <span className="pill">Browse library ›</span>
         </Link>
       </div>
@@ -555,46 +560,6 @@ export function CollectionPage() {
         <div className="card empty"><p>Nothing here yet. Tap the heart on a game to save it to Favorites.</p><Link className="btn primary" to="/app/games">Browse exercises</Link></div>
       ) : (
         <div className="gamegrid">{list.map((g) => <GameCard key={g.slug} game={g} />)}</div>
-      )}
-    </div>
-  );
-}
-
-/* ================= Workouts ================= */
-export function WorkoutsPage() {
-  const { data, derived } = useApp();
-  const { summary } = derived;
-  const [tab, setTab] = useState('programs');
-  const set = [
-    GAMES.find((g) => g.slug === 'selective-attention'),
-    GAMES.find((g) => g.slug === 'number-recall'),
-    GAMES.find((g) => g.slug === 'mental-math'),
-  ];
-  const history = data.sessions.slice(0, 20);
-  return (
-    <div className="page">
-      <PageHead kicker="WORKOUTS" title="Structured training" sub="A set is built for you each day from what you have actually trained — the drills you have neglected come first, so no domain quietly falls behind." />
-      <div className="card">
-        <div className="kicker">TODAY'S BALANCED SET</div>
-        <div className="setlist">
-          {set.map((g, i) => (
-            <Link key={g.slug} to={`/app/games/${g.slug}`} className="setitem">
-              <span className="plannum">{i + 1}</span>
-              <div><strong>{g.name}</strong><div className="muted small">{SKILL_MAP[g.skill].name} · {g.minutes} min</div></div>
-              <span className="muted">›</span>
-            </Link>
-          ))}
-        </div>
-        <Link to="/app/games/selective-attention" className="btn primary">Begin today's set</Link>
-        <p className="muted small">Starts the workout and records it as you go.</p>
-      </div>
-      <div className="tabs"><button className={tab === 'programs' ? 'on' : ''} onClick={() => setTab('programs')}>Programs</button><button className={tab === 'history' ? 'on' : ''} onClick={() => setTab('history')}>Workout history</button></div>
-      {tab === 'programs' ? (
-        <div className="card"><p className="muted">Sets are generated from your own session history, not from a fixed script. Every drill inside a set is a normal scored session, so its answers and rating count exactly as they would in the library.</p><p className="muted small">{summary.sessions} scored sessions so far · {summary.minutes} minutes trained.</p></div>
-      ) : history.length === 0 ? (
-        <div className="card empty"><p>No sessions yet.</p><Link className="btn primary" to="/app/train">Train today</Link></div>
-      ) : (
-        <div className="card">{history.map((s) => (<div key={s.id} className="historyrow"><span>{s.gameName || GAME_MAP[s.gameSlug]?.name || s.gameSlug}</span><span className="muted small">{fmt(s.completedAt || s.date)} · {pct(s.accuracy)}</span><strong>{s.rawScore ?? s.score}</strong></div>))}</div>
       )}
     </div>
   );
@@ -810,7 +775,7 @@ export function ProgressPage() {
     ['/app/profile', 'Brain profile', 'See how you are performing across 12 brain skills, and where your strengths are.'],
     ['/app/analytics', 'Performance analytics', 'Your training history, trends, and how your scores change over time.'],
     ['/app/achievements', 'Trophies', 'The fifteen trophies, and which ones you have earned from real training.'],
-    ['/app/rankings', 'Skill rating & rankings', 'Your skill rating, and how you compare on the challenge leaderboards.'],
+    ['/app/rankings', 'Challenges', 'Your personal challenge scores, targets and best results. Global leaderboards are not built yet.'],
   ];
   return (
     <div className="page">
@@ -984,19 +949,18 @@ export function RankingsPage() {
   const challenges = derived.summary.challenges;
   const entries = data.sessions.filter((s) => challenges.some((c) => c.slug === s.gameSlug));
   const best = challenges.reduce((a, c) => Math.max(a, c.best), 0);
-  const categories = new Set(data.sessions.map((s) => SESSION_DOMAIN_SKILL[s.primaryDomain] || s.primaryDomain || s.skill)).size;
-  const podium = derived.summary.podiumPosition;
+  const met = challenges.filter((c) => c.met).length;
   return (
     <div className="page">
       <Link to="/app/progress" className="backlink">← Back to Progress</Link>
-      <PageHead kicker="PROGRESS" title="Skill rating & rankings" sub="How your rating is doing, and where you stand on the challenge boards." />
+      <PageHead kicker="PROGRESS" title="Challenges" sub="Your own challenge scores and targets, from your saved sessions." />
       <div className="statgrid three">
         <div className="stat"><span>BEST CHALLENGE SCORE</span><b>{best}</b><em>points, your best score in an active window</em></div>
         <div className="stat"><span>CHALLENGE ENTRIES</span><b>{entries.length}</b><em>rounds you have completed</em></div>
-        <div className="stat"><span>PODIUM POSITION</span><b>{podium ? `#${podium}` : '—'}</b><em>{podium ? 'top three reached' : 'meet a challenge target to place'}</em></div>
+        <div className="stat"><span>TARGETS MET</span><b>{met}</b><em>of {challenges.length} active challenges</em></div>
       </div>
       <div className="card">
-        <div className="cardhead"><h2>Challenge boards</h2><span className="pill">Rolling windows</span></div>
+        <div className="cardhead"><h2>Your challenge record</h2><span className="pill">Rolling windows</span></div>
         <table className="table">
           <thead><tr><th>CHALLENGE</th><th>GAME</th><th>WINDOW</th><th>YOUR BEST</th><th>TARGET</th><th>STATUS</th></tr></thead>
           <tbody>
@@ -1012,8 +976,8 @@ export function RankingsPage() {
             ))}
           </tbody>
         </table>
-        <p className="muted small">Daily challenges use rounds from today. Weekly challenges use rounds from the last 7 days. The best score from the challenge game is compared with the target. Meeting a target puts you in the top three of that board (position #1 here).</p>
-        <p className="muted small">This board shows only your own entries. A live leaderboard needs a server that stores every player's scores, and it is not part of this local prototype. No made-up players are shown.</p>
+        <p className="muted small">Daily challenges use rounds from today. Weekly challenges use rounds from the last 7 days. The best score from the challenge game is compared with the target. Meeting a target earns the Challenge Met trophy.</p>
+        <p className="muted small">This page shows only your own results. Global leaderboards, friends and ranking against other players are not built yet. No made-up players or positions are shown.</p>
       </div>
     </div>
   );
@@ -1107,7 +1071,7 @@ export function LearnPage() {
         </div>
       )}
       <div className="card">
-        <p className="muted small">Path names and lesson titles match the live data. {ALL_LESSONS.filter((l) => l.live).length} of {ALL_LESSONS.length} lessons have the live body text and exercise.{ALL_LESSONS.some((l) => !l.live) ? ' The rest are placeholders written by us until the live wording is added.' : ''}</p>
+        <p className="muted small">{ALL_LESSONS.length} lessons. Each one has the full text and a short exercise to check your understanding.</p>
         <p className="muted">Read a lesson, then put it into practice with a drill.</p>
         <Link to="/app/train" className="btn primary">Go to Train</Link>
       </div>
@@ -1322,7 +1286,7 @@ export function CoachPage() {
   return (
     <div className="page">
       <PageHead kicker="Coach" title="Ask about your training" sub="Your coach reads your real sessions before answering, so the advice points at your numbers rather than at a generic plan. It is included with Premium." />
-      <div className="notice">This prototype uses a rule-based preview coach, not the AI coach from the live app. A real AI coach needs a server and an AI service key.</div>
+      <div className="notice">This is a rule-based coach. It reads your saved training numbers and answers from fixed rules. An AI coach is not built yet.</div>
       {!isPremium ? (
         <div className="card">
           <h2>The coach is part of Premium</h2>
@@ -1334,13 +1298,13 @@ export function CoachPage() {
             </div>
           ))}
           <div className="row gap wrap"><Link to="/premium" className="btn primary">See Premium</Link></div>
-          <p className="muted small" style={{ marginTop: 10 }}>Premium is $7.99 a month or $59 a year, and it unlocks the coach as soon as the payment goes through.</p>
+          <p className="muted small" style={{ marginTop: 10 }}>Card payments are not open yet. Premium is switched on by the WIASTRO team for selected accounts. You are not charged.</p>
         </div>
       ) : (
         <div className="coachtwocol">
           <div className="card coachchat">
             <div className="row between">
-            <span className="pill">Preview coach</span><span className="muted small">Rule-based · reads your own numbers. The live app uses an AI model</span></div>
+            <span className="pill">Rule-based coach</span><span className="muted small">Reads your own numbers · AI coach not built yet</span></div>
             <div className="chatlist" ref={listRef}>
               {data.coach.length === 0 && !busy && (
                 <div>

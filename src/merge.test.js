@@ -135,4 +135,50 @@ describe('mergeProgress', () => {
     expect(mergeCounter(undefined, 2, 3)).toBe(3);
     expect(mergeCounter(5, 1, 2)).toBe(2);
   });
+
+  it('joins workout history and keeps the latest program progress from both devices', () => {
+    const base = {
+      ...baseDoc(),
+      workouts: [{ id: 'w1', date: '2026-12-01', completedAt: stamp(1), totalScore: 40, steps: [] }],
+      activeWorkout: null,
+      programs: {},
+    };
+    const local = {
+      ...base,
+      workouts: [{ id: 'w2', date: '2026-12-02', completedAt: stamp(2), totalScore: 55, steps: [] }, ...base.workouts],
+      activeWorkout: { id: 'aw1', updatedAt: stamp(2), source: 'daily', steps: [{ slug: 'mental-math', status: 'pending' }] },
+      programs: { 'memory-boost': { programId: 'memory-boost', difficulty: 'standard', baseline: { date: stamp(1), score: 30 }, final: null, completedSessions: [0], updatedAt: stamp(2) } },
+    };
+    const remote = {
+      ...base,
+      workouts: [{ id: 'w3', date: '2026-12-03', completedAt: stamp(3), totalScore: 61, steps: [] }, ...base.workouts],
+      activeWorkout: null,
+      programs: {
+        'memory-boost': { programId: 'memory-boost', difficulty: 'standard', baseline: { date: stamp(1), score: 30 }, final: { date: stamp(4), score: 70 }, completedSessions: [1], completedAt: stamp(4), updatedAt: stamp(4) },
+        'focus-reset': { programId: 'focus-reset', difficulty: 'foundation', baseline: { date: stamp(2), score: 20 }, final: null, completedSessions: [], updatedAt: stamp(2) },
+      },
+    };
+    const m = mergeProgress(base, local, remote);
+    expect(m.workouts.map((w) => w.id)).toEqual(['w3', 'w2', 'w1']);
+    // Local started a workout while remote did not change the base: keep it.
+    expect(m.activeWorkout).toMatchObject({ id: 'aw1', source: 'daily' });
+    expect(m.programs['memory-boost'].completedSessions).toEqual([0, 1]);
+    expect(m.programs['memory-boost'].baseline).toMatchObject({ score: 30 });
+    expect(m.programs['memory-boost'].final).toMatchObject({ score: 70 });
+    expect(m.programs['memory-boost'].completedAt).toBe(stamp(4));
+    expect(m.programs['focus-reset'].difficulty).toBe('foundation');
+  });
+
+  it('keeps a newer active workout and lets a deliberate discard win over an unchanged remote', () => {
+    const base = { ...baseDoc(), activeWorkout: { id: 'aw-old', updatedAt: stamp(1), steps: [] } };
+    const newer = { ...baseDoc(), activeWorkout: { id: 'aw-new', updatedAt: stamp(3), steps: [] } };
+    expect(mergeProgress(base, base, newer).activeWorkout.id).toBe('aw-new');
+    expect(mergeProgress(base, newer, base).activeWorkout.id).toBe('aw-new');
+    const localActive = { ...base, activeWorkout: { id: 'aw-local', updatedAt: stamp(2), steps: [] } };
+    const remoteActive = { ...base, activeWorkout: { id: 'aw-remote', updatedAt: stamp(4), steps: [] } };
+    expect(mergeProgress(base, localActive, remoteActive).activeWorkout.id).toBe('aw-remote');
+    // Discard on this browser (base had a workout, local cleared it, remote unchanged).
+    const discarded = { ...base, activeWorkout: null };
+    expect(mergeProgress(base, discarded, base).activeWorkout).toBeNull();
+  });
 });

@@ -816,11 +816,11 @@ export const ACHIEVEMENTS = [
   { id: 'week-strong', name: 'Week Strong', desc: 'Train seven days in a row.', threshold: 'streak ≥ 7', icon: 'Flame', check: (s) => s.currentStreak >= 7 },
   { id: 'habit-formed', name: 'Habit Formed', desc: 'Train thirty days in a row.', threshold: 'streak ≥ 30', icon: 'Trophy', check: (s) => s.currentStreak >= 30 },
   { id: 'precision', name: 'Precision', desc: 'Finish a session with 90 percent accuracy or better.', threshold: 'accuracy ≥ 90', icon: 'Target', check: (s) => s.bestAccuracy >= 0.9 },
-  { id: 'quick-thinker', name: 'Quick Thinker', desc: 'Answer correctly in under 500 milliseconds in a reaction game.', threshold: 'reaction ≤ 500', icon: 'Zap', check: (s) => s.reactionMs <= 500 },
-  { id: 'domain-master', name: 'Domain Master', desc: 'Reach a brain skill score of 80 with at least five sessions.', threshold: 'domain score ≥ 80, 5+ sessions', icon: 'Award', check: (s) => s.domainMastery },
+  { id: 'quick-thinker', name: 'Quick Thinker', desc: 'Finish a session with a median answer time under 500 milliseconds.', threshold: 'median reaction ≤ 500 ms', icon: 'Zap', check: (s) => s.reactionMs <= 500 },
+  { id: 'domain-master', name: 'Domain Master', desc: 'Reach 80% accuracy in one brain skill over at least five sessions.', threshold: 'skill accuracy ≥ 80% over 5+ sessions', icon: 'Award', check: (s) => s.domainMastery },
   { id: 'retentive', name: 'Retentive', desc: 'Complete 100 flashcard reviews.', threshold: 'reviews ≥ 100', icon: 'Layers', check: (s) => s.reviews >= 100 },
   { id: 'scholar', name: 'Scholar', desc: 'Complete five lessons in Learn.', threshold: 'lessons ≥ 5', icon: 'BookOpen', check: (s) => s.lessonsDone >= 5 },
-  { id: 'podium', name: 'Podium', desc: 'Place in the top three of a challenge leaderboard.', threshold: 'podium position ≤ 3', icon: 'Medal', check: (s) => s.podiumPosition != null && s.podiumPosition <= 3 },
+  { id: 'challenge-met', name: 'Challenge Met', desc: 'Reach the target score in a daily or weekly challenge.', threshold: 'challenge target met', icon: 'Medal', check: (s) => Array.isArray(s.challenges) && s.challenges.some((c) => c && c.met) },
   { id: 'quick-hands', name: 'Quick Hands', desc: 'Hold 80% accuracy with a median answer under 700 milliseconds.', threshold: 'median ≤ 700, accuracy ≥ 80', icon: 'Zap', check: (s) => s.quickHands },
   { id: 'sharp', name: 'Sharp', desc: 'Hold 80% accuracy with a median answer under 600 milliseconds.', threshold: 'median ≤ 600, accuracy ≥ 80', icon: 'Zap', check: (s) => s.sharpSession },
   { id: 'record-breaker', name: 'Record Breaker', desc: 'Beat your own best score five times.', threshold: 'personal bests ≥ 5', icon: 'Award', check: (s) => s.records >= 5 },
@@ -853,7 +853,7 @@ export const PROFILE_CARDS = [
   { cat: 'Myths & Facts', title: 'Myth: we only use 10% of our brain', body: 'Imaging shows activity across the whole brain over a day; the 10% figure has no basis. Different tasks recruit different networks, but nothing sits idle.' },
   { cat: 'Myths & Facts', title: 'Myth: brain training makes you a genius', body: 'Training reliably improves the tasks you train and the skills closest to them. The honest promise is sharper specific skills, not a higher IQ.' },
   { cat: 'Myths & Facts', title: 'Fact: the brain keeps changing at any age', body: 'Plasticity slows but never stops: new connections form whenever you practise something demanding, at 20 and at 80.' },
-  { cat: 'Myths & Facts', title: 'Myth: memory loss is inevitable', body: 'Some slowing is normal with age, but sleep, movement, social contact and learning new skills all measurably change the trajectory.' },
+  { cat: 'Myths & Facts', title: 'Myth: memory loss is inevitable', body: 'Some slowing is normal with age. Sleep, movement, social contact and learning new skills are linked to better cognitive health, but no single habit guarantees how memory changes.' },
 ];
 
 // Unlock rule for each profile card, from the live rules. The skill keys are the live

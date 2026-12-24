@@ -35,18 +35,32 @@ that link in the UI in development mode only (`ENVIRONMENT=dev`).
 ## Tests
 
 ```sh
-npm test          # both suites
+npm test          # API + web unit and integration suites
 npm run test:api  # 37 tests: real Worker + D1 in workerd, including concurrent saves and Resend calls
-npm run test:web  # 26 tests: API client, email sender, local-progress migration, conflict merge
+npm run test:web  # 80 tests: API client, email, migration, conflict merge, game audit, science claims, workouts, programs
+npm run test:e2e  # 36 Playwright tests (desktop + mobile) against the local Worker, D1 and Vite
+npm run test:all  # npm test + npm run test:e2e
 npm run build     # production frontend build
 ```
+
+Playwright setup: `npx playwright install --with-deps chromium` once per machine. The E2E suite
+starts its own local API and Vite servers, covers accounts, progress saving, all 16 game engines,
+workouts (start, auto-advance, exit, resume, partial summary, history), programs (enroll, initial
+assessment, first session) and layout on 1440×900 and 390×844. See `e2e/README.md`.
+
+GitHub Actions (`.github/workflows/deploy.yml` and `ci.yml`) runs the unit, API and E2E tests
+before the GitHub Pages mirror deploys. Cloudflare Pages and Workers are deployed from this
+workspace by Wrangler, so the release rule below is mandatory there.
 
 ## Push and release routine (keep GitHub and Cloudflare in step)
 
 After a change is implemented and tested:
 
 ```sh
-# 1. Push to GitHub. This also runs the GitHub Pages mirror workflow.
+# 0. All checks must pass before anything goes live. Do not deploy on a failure.
+npm run test:all && npm run build
+
+# 1. Push to GitHub. This runs the test gate, then the GitHub Pages mirror workflow.
 git push origin HEAD:main
 
 # 2. Dev API and preview site (remote dev environment)
@@ -69,12 +83,12 @@ Then check the live site (see "Verify a deployment").
 
 | Piece | Live value |
 |---|---|
-| Production Worker | `wiastro-api-prod` version `892b7e63-c31a-4fbb-892d-50bcba8aa9fe` (commit `496f720` plus the API `emailConfigured` fix) |
-| Production Pages | `app.wiastro.com`, deployment `383a16c7` (branch `main`, commit `496f720`) |
+| Production Worker | `wiastro-api-prod` version `892b7e63-c31a-4fbb-892d-50bcba8aa9fe` plus the `RESEND_API_KEY` secret (health shows `emailConfigured: true`) |
+| Production Pages | `app.wiastro.com` — latest `main` deployment after the Phase 2 release (see checklist for the build id) |
 | Dev Worker | `wiastro-api` version `f5425c20-0ea3-4d56-a73a-207eeeeee3e0` |
-| Preview Pages | `preview.wiastro-mind-trainer.pages.dev`, deployment `d88c9ca5` |
-| Production D1 | `0001_init.sql` applied; 0 users after the test run |
-| Dev D1 | `0001_init.sql` applied; 0 users after the test run |
+| Preview Pages | `preview.wiastro-mind-trainer.pages.dev` — latest `preview` deployment after the Phase 2 release |
+| Production D1 | `0001_init.sql` applied; 0 users after the mail test |
+| Dev D1 | `0001_init.sql` applied; local E2E accounts only live in this workspace's `.wrangler/state` |
 
 New commits after these builds can be docs-only; if a commit changes frontend or Worker code,
 rebuild and redeploy so the live site matches the commit.
@@ -97,7 +111,15 @@ an empty local app until the frontend is restored.
 ## Email setup with Resend (production)
 
 The API sends verification and password reset emails through Resend
-(`https://api.resend.com/emails`). Until `RESEND_API_KEY` is set on the production Worker:
+(`https://api.resend.com/emails`).
+
+**Status 24 December 2026: configured and verified.** `RESEND_API_KEY` is set on the
+production Worker (`wiastro-api-prod`), `/api/health` returns `"emailConfigured": true`, and a
+real test mailbox received both emails from `WIASTRO <support@wiastro.com>`. The verification
+link set `email_verified = 1`; the reset link changed the password (old password 401, new
+password 200). The test account was deleted.
+
+If `RESEND_API_KEY` is removed or missing on the production Worker, the app degrades safely:
 
 - The app does **not** show the "Verify your email" banner or the reset form.
 - `POST /api/auth/forgot-password` and `POST /api/auth/resend-verification` reply `503`

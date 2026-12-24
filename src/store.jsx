@@ -4,6 +4,8 @@ import { START_LEVEL, MAX_LEVEL } from './games.jsx';
 import { api, apiFetch, setAuthToken } from './api.js';
 import { readLocalProgress, clearLocalProgress } from './migrate.js';
 import { mergeProgress, cloneProgress } from './merge.js';
+import { buildDailyWorkout, buildPlanWorkout, buildProgramWorkout, buildProgramAssessmentSteps, makeActiveWorkout, makeHistoryRecord, summarizeAssessment, currentDateKey } from './workouts.js';
+import { PROGRAM_MAP, getDifficulty, programProgress } from './programs.js';
 
 const dayKey = (d) => {
   const x = new Date(d);
@@ -176,6 +178,9 @@ const emptyData = () => ({
   tests: {},
   profile: null,
   brainProfile: null,
+  workouts: [],
+  activeWorkout: null,
+  programs: {},
 });
 
 
@@ -183,6 +188,10 @@ function normalizeData(raw) {
   const base = emptyData();
   const d = { ...base, ...(raw || {}) };
   d.settings = { ...DEFAULT_SETTINGS, ...((raw && raw.settings) || {}) };
+  d.workouts = Array.isArray(raw && raw.workouts) ? raw.workouts : [];
+  const aw = raw && raw.activeWorkout;
+  d.activeWorkout = aw && typeof aw === 'object' && Array.isArray(aw.steps) && aw.steps.length ? aw : null;
+  d.programs = raw && raw.programs && typeof raw.programs === 'object' && !Array.isArray(raw.programs) ? raw.programs : {};
   return d;
 }
 
@@ -444,7 +453,6 @@ function computeMetrics(data) {
     memoryDue,
     sessionDates: daySet,
     challenges,
-    podiumPosition: challenges.some((c) => c.met) ? 1 : null,
   };
   // Earned trophies are read from saved data so each one is shown once it is awarded.
   const earned = ACHIEVEMENTS.filter((a) => data.trophies && data.trophies[a.id]).map((a) => a.id);
@@ -926,6 +934,240 @@ export function AppProvider({ children }) {
     });
   };
 
+  /* ================= Workouts and programs =================
+     Workouts run through the real engines. Each finished exercise is saved with
+     recordSession (for normal workouts) or into the program's own assessment
+     record, so stats, trophies and cloud sync stay in step. */
+
+  const programStateOf = (id) => ((dataRef.current.programs || {})[id] || null);
+
+  const startWorkout = (spec) => {
+    const d = dataRef.current;
+    const active = makeActiveWorkout({
+      ...spec,
+      date: spec.date || currentDateKey(new Date(), d.setup && d.setup.timezone),
+    });
+    saveData((cur) => ({ ...cur, activeWorkout: active }));
+    return active;
+  };
+
+  const startDailyWorkout = () => {
+    const w = buildDailyWorkout(dataRef.current);
+    return startWorkout({ kind: 'workout', source: 'daily', title: w.title, steps: w.steps, date: w.date });
+  };
+
+  const startPlanWorkout = () => {
+    const w = buildPlanWorkout(dataRef.current);
+    return startWorkout({ kind: 'workout', source: 'plan', title: w.title, steps: w.steps, date: w.date });
+  };
+
+  // Write the finished workout to history and update any program it belongs to.
+  const finishActiveWorkout = (active, status) => {
+    const stamp = new Date();
+    const stampIso = stamp.toISOString();
+    const record = makeHistoryRecord(active, status, stamp);
+    const allDone = active.steps.every((s) => s.status === 'done');
+    saveData((d) => {
+      let programs = d.programs || {};
+      if (active.kind === 'workout' && active.programId && allDone && Number.isInteger(active.programSession)) {
+        const st = programs[active.programId];
+        if (PROGRAM_MAP[active.programId] && st && !(st.completedSessions || []).includes(active.programSession)) {
+          programs = {
+            ...programs,
+            [active.programId]: {
+              ...st,
+              completedSessions: [...(st.completedSessions || []), active.programSession].sort((a, b) => a - b),
+              updatedAt: stampIso,
+            },
+          };
+        }
+      }
+      if (active.kind === 'assessment' && active.programId && allDone) {
+        const program = PROGRAM_MAP[active.programId];
+        const st = programs[active.programId];
+        if (program && st) {
+          const nextState = {
+            ...st,
+            [active.programSession === 'post' ? 'final' : 'baseline']: summarizeAssessment(active.steps, stamp),
+            updatedAt: stampIso,
+          };
+          const prog = programProgress(program, nextState);
+          if (active.programSession === 'post' && prog.completed) nextState.completedAt = stampIso;
+          programs = { ...programs, [active.programId]: nextState };
+        }
+      }
+      // Assessments live in the program state, not in the workout history list.
+      const history = active.kind === 'assessment' ? (d.workouts || []) : [record, ...(d.workouts || [])].slice(0, 100);
+      return { ...d, activeWorkout: null, workouts: history, programs };
+    });
+    return record;
+  };
+
+  // Finish the current exercise. Returns the workout record when this was the last step.
+  const completeWorkoutStep = (result) => {
+    const active = dataRef.current.activeWorkout;
+    if (!active || !Array.isArray(active.steps) || !active.steps.length) return null;
+    const idx = active.currentIndex;
+    const step = active.steps[idx];
+    if (!step || step.status !== 'pending') return null;
+    const r = result || {};
+    // Normal workout steps count as real game sessions (stats, bests, trophies).
+    if (active.kind !== 'assessment' && GAME_MAP[step.slug]) {
+      recordSession({ gameSlug: step.slug, ...r });
+    }
+    const stored = {
+      score: Number(r.score) || 0,
+      accuracy: Number(r.accuracy) || 0,
+      correct: Number(r.correct) || 0,
+      total: Number(r.total) || 0,
+      level: Number(r.level) || 0,
+      finalLevel: Number(r.finalLevel) || Number(r.level) || 0,
+      medianMs: Number(r.medianMs) || 0,
+      minutes: Number(r.minutes) || step.minutes || 2,
+    };
+    const steps = active.steps.map((s, i) => (i === idx ? { ...s, status: 'done', result: stored } : s));
+    const nextIndex = steps.findIndex((s) => s.status === 'pending');
+    const updated = { ...active, steps, currentIndex: nextIndex === -1 ? steps.length : nextIndex, updatedAt: new Date().toISOString() };
+    if (nextIndex !== -1) {
+      saveData((d) => ({ ...d, activeWorkout: updated }));
+      return null;
+    }
+    return finishActiveWorkout(updated, steps.every((s) => s.status === 'done') ? 'completed' : 'partial');
+  };
+
+  // Skip one exercise. Assessments cannot be skipped.
+  const skipWorkoutStep = () => {
+    const active = dataRef.current.activeWorkout;
+    if (!active || !Array.isArray(active.steps) || active.kind === 'assessment') return null;
+    const idx = active.currentIndex;
+    const step = active.steps[idx];
+    if (!step || step.status !== 'pending') return null;
+    const steps = active.steps.map((s, i) => (i === idx ? { ...s, status: 'skipped', result: null } : s));
+    const nextIndex = steps.findIndex((s) => s.status === 'pending');
+    const updated = { ...active, steps, currentIndex: nextIndex === -1 ? steps.length : nextIndex, updatedAt: new Date().toISOString() };
+    if (nextIndex !== -1) {
+      saveData((d) => ({ ...d, activeWorkout: updated }));
+      return null;
+    }
+    return finishActiveWorkout(updated, steps.every((s) => s.status === 'done') ? 'completed' : 'partial');
+  };
+
+  // End the current workout. Work already finished is kept as a partial record.
+  const discardWorkout = () => {
+    const active = dataRef.current.activeWorkout;
+    if (!active) return null;
+    const hasWork = (active.steps || []).some((s) => s.status === 'done');
+    const record = hasWork && active.kind !== 'assessment' ? makeHistoryRecord(active, 'partial') : null;
+    saveData((d) => ({
+      ...d,
+      activeWorkout: null,
+      workouts: record ? [record, ...(d.workouts || [])].slice(0, 100) : (d.workouts || []),
+    }));
+    return record;
+  };
+
+  const repeatWorkout = (record) => {
+    if (!record || !Array.isArray(record.steps)) return null;
+    const steps = record.steps.filter((s) => GAME_MAP[s.slug]).map((s) => ({
+      slug: s.slug,
+      name: s.name,
+      skill: s.skill,
+      skillName: s.skillName,
+      engine: GAME_MAP[s.slug].engine,
+      minutes: s.minutes,
+      level: s.level,
+      reason: 'Repeat of an earlier workout.',
+    }));
+    if (!steps.length) return null;
+    return startWorkout({ kind: 'workout', source: 'repeat', title: `Repeat: ${record.title}`, steps });
+  };
+
+  /* ---------- Programs ---------- */
+
+  const enrollProgram = (programId, difficulty = 'standard') => {
+    if (!PROGRAM_MAP[programId]) return 'That program does not exist.';
+    const diff = getDifficulty(difficulty, false);
+    if (!diff) return 'Pick Foundation, Standard or Advanced.';
+    if (programStateOf(programId)) return null;
+    const stamp = new Date().toISOString();
+    const state = { programId, difficulty: diff.key, enrolledAt: stamp, updatedAt: stamp, baseline: null, final: null, completedSessions: [], completedAt: null };
+    saveData((d) => ({ ...d, programs: { ...(d.programs || {}), [programId]: state } }));
+    return null;
+  };
+
+  const setProgramDifficulty = (programId, difficulty) => {
+    if (!PROGRAM_MAP[programId]) return 'That program does not exist.';
+    const diff = getDifficulty(difficulty, false);
+    if (!diff) return 'Pick Foundation, Standard or Advanced.';
+    const st = programStateOf(programId);
+    if (!st) return enrollProgram(programId, diff.key);
+    if (st.baseline || st.final || (st.completedSessions || []).length) return 'Reset the program before you change its level.';
+    saveData((d) => ({ ...d, programs: { ...(d.programs || {}), [programId]: { ...st, difficulty: diff.key, updatedAt: new Date().toISOString() } } }));
+    return null;
+  };
+
+  const resetProgram = (programId) => {
+    const st = programStateOf(programId);
+    if (!st) return null;
+    const stamp = new Date().toISOString();
+    saveData((d) => {
+      const active = d.activeWorkout;
+      const clearActive = !!(active && active.programId === programId);
+      return {
+        ...d,
+        activeWorkout: clearActive ? null : active,
+        programs: {
+          ...(d.programs || {}),
+          [programId]: { programId, difficulty: st.difficulty, enrolledAt: st.enrolledAt, baseline: null, final: null, completedSessions: [], completedAt: null, updatedAt: stamp, restartedAt: stamp },
+        },
+      };
+    });
+    return null;
+  };
+
+  const startProgramAssessment = (programId, phase) => {
+    const program = PROGRAM_MAP[programId];
+    if (!program) return 'That program does not exist.';
+    const st = programStateOf(programId);
+    if (!st) return 'Join the program first.';
+    if (phase !== 'pre' && phase !== 'post') return 'Unknown assessment.';
+    const prog = programProgress(program, st);
+    if (phase === 'pre' && st.baseline) return 'The initial assessment is already done. Reset the program to take it again.';
+    if (phase === 'post' && st.final) return 'The final assessment is already done.';
+    if (phase === 'post' && !prog.finalUnlocked) return `Finish the initial assessment and all ${prog.required} sessions first.`;
+    const steps = buildProgramAssessmentSteps(program, phase, st.difficulty, dataRef.current);
+    if (!steps.length) return 'This program has no assessment drills.';
+    startWorkout({
+      kind: 'assessment',
+      source: phase === 'post' ? 'program-post' : 'program-pre',
+      title: `${phase === 'post' ? 'Final' : 'Initial'} assessment · ${program.name}`,
+      programId,
+      programSession: phase,
+      difficulty: st.difficulty,
+      steps,
+    });
+    return null;
+  };
+
+  const startProgramSession = (programId, sessionIndex) => {
+    const program = PROGRAM_MAP[programId];
+    if (!program) return 'That program does not exist.';
+    const st = programStateOf(programId);
+    if (!st) return 'Join the program first.';
+    const index = Number(sessionIndex);
+    if (!Number.isInteger(index) || index < 0 || index >= program.sessions.length) return 'That session does not exist.';
+    const prog = programProgress(program, st);
+    if (prog.completed) return 'This program is complete. Reset it to train again.';
+    if (index >= prog.required) return 'That session is not part of this difficulty level.';
+    if (!prog.baselineDone) return 'Take the initial assessment first.';
+    if (prog.completedSessions.includes(index)) return 'This session is already complete.';
+    if (index !== prog.nextSession) return 'Finish the earlier sessions first.';
+    const w = buildProgramWorkout(program, index, st.difficulty, dataRef.current);
+    if (!w.steps.length) return 'This session has no exercises.';
+    startWorkout({ kind: 'workout', source: 'program', title: w.title, programId, programSession: index, difficulty: w.difficulty, steps: w.steps, date: w.date });
+    return null;
+  };
+
   const allDecks = useMemo(() => [...DECKS, ...(data.customDecks || [])], [data.customDecks]);
 
   const derived = useMemo(() => {
@@ -951,6 +1193,8 @@ export function AppProvider({ children }) {
     updateName, changePassword, deleteAccount, exportData,
     recordSession, recordFitSession, toggleFavorite, markLesson, markArticle, reviewCard, addCoach, addDeck, updateSettings,
     saveSetup, savePersonalize, setFocus, saveFitTest, saveFitBaseline, saveTest,
+    startWorkout, startDailyWorkout, startPlanWorkout, completeWorkoutStep, skipWorkoutStep, discardWorkout, repeatWorkout,
+    enrollProgram, setProgramDifficulty, resetProgram, startProgramSession, startProgramAssessment,
   };
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

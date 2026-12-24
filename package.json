@@ -12,6 +12,8 @@
     "test": "npm run test:api && npm run test:web",
     "test:api": "vitest run -c vitest.worker.config.js",
     "test:web": "vitest run -c vitest.web.config.js",
+    "test:e2e": "node e2e/run.mjs",
+    "test:all": "npm test && npm run test:e2e",
     "api:dev": "wrangler dev -c worker/wrangler.toml",
     "db:migrate:dev": "wrangler d1 migrations apply wiastro-dev -c worker/wrangler.toml --local",
     "db:migrate:dev:remote": "wrangler d1 migrations apply wiastro-dev -c worker/wrangler.toml --remote",
@@ -26,6 +28,7 @@
   },
   "devDependencies": {
     "@cloudflare/vitest-plugin": "^1.13.2",
+    "@playwright/test": "^1.66.1",
     "@vitejs/plugin-react": "^4.3.1",
     "vite": "^5.4.8",
     "vitest": "^4.1.12",
