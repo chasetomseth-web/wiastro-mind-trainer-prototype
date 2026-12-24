@@ -24,7 +24,7 @@ export function AuthShell({ children }) {
 }
 
 export function LoginPage() {
-  const { login, register, user } = useApp();
+  const { login, register, user, status } = useApp();
   const nav = useNavigate();
   const [mode, setMode] = useState('login');
   const [name, setName] = useState('');
@@ -36,11 +36,16 @@ export function LoginPage() {
 
   useEffect(() => { if (user) nav('/app', { replace: true }); }, [user]);
 
-  const submit = (e) => {
+  const submit = async (e) => {
     e.preventDefault();
     setError('');
     setBusy(true);
-    const err = mode === 'login' ? login(email, pass) : register(name, email, pass);
+    let err;
+    try {
+      err = mode === 'login' ? await login(email, pass) : await register(name, email, pass);
+    } catch (ex) {
+      err = 'Something went wrong. Try again.';
+    }
     setBusy(false);
     if (err) setError(err);
     else nav('/app', { replace: true });
@@ -71,7 +76,7 @@ export function LoginPage() {
             </div>
           </label>
           {error && <div className="error">{error}</div>}
-          <button type="submit" className="btn primary full" disabled={busy}>{busy ? 'Please wait…' : mode === 'login' ? 'Log in' : 'Create account'}</button>
+          <button type="submit" className="btn primary full" disabled={busy || status === 'loading'}>{busy ? 'Please wait…' : mode === 'login' ? 'Log in' : 'Create account'}</button>
         </form>
         <p className="switchline">
           {mode === 'login' ? "Don't have an account? " : 'Already have an account? '}
@@ -83,14 +88,32 @@ export function LoginPage() {
       <div className="authfoot">
         <Link to="/forgot-password">Forgotten your password?</Link>
       </div>
-      <p className="muted small">Local prototype: accounts are stored in this browser only. They are not connected to the live WIASTRO service.</p>
+      <p className="muted small">Your account is stored on the WIASTRO server, so your progress follows you to any device.</p>
     </AuthShell>
   );
 }
 
 export function ForgotPasswordPage() {
+  const { requestPasswordReset } = useApp();
   const [email, setEmail] = useState('');
   const [sent, setSent] = useState(false);
+  const [message, setMessage] = useState('');
+  const [devLink, setDevLink] = useState(null);
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  const submit = async (e) => {
+    e.preventDefault();
+    setError('');
+    setBusy(true);
+    const res = await requestPasswordReset(email);
+    setBusy(false);
+    if (res.error) { setError(res.error); return; }
+    setMessage(res.message || 'If an account exists for that email, a reset link has been sent.');
+    setDevLink(res.devResetLink || null);
+    setSent(true);
+  };
+
   return (
     <AuthShell>
       <div className="authcard">
@@ -99,19 +122,22 @@ export function ForgotPasswordPage() {
         <p className="muted">Enter the email address you signed up with. We will send you a link that lets you choose a new password.</p>
         {sent ? (
           <div className="notice">
-            If an account exists for <b>{email}</b>, a reset link has been prepared. Email delivery is not connected in this local copy, so no message is sent.
+            {message}
+            {devLink && (
+              <p className="small" style={{ margin: '8px 0 0' }}>Development mode (no email provider is set): <a href={devLink}>open the reset link</a>.</p>
+            )}
           </div>
         ) : (
-          <form onSubmit={(e) => { e.preventDefault(); setSent(true); }}>
+          <form onSubmit={submit}>
             <label className="field">
               <span>Email address <b>*</b></span>
               <input type="email" placeholder="Enter your email" value={email} onChange={(e) => setEmail(e.target.value)} required />
             </label>
-            <button type="submit" className="btn primary full">Send reset link</button>
+            {error && <div className="error">{error}</div>}
+            <button type="submit" className="btn primary full" disabled={busy}>{busy ? 'Please wait…' : 'Send reset link'}</button>
           </form>
         )}
-        <p className="muted small">The link expires after an hour. If it does not arrive, check your spam folder, then try again.</p>
-        <p className="muted small"><Link to="/reset-password">Open the reset page directly (local copy only) ›</Link></p>
+        <p className="muted small">The link works for 30 minutes and can be used once. If it does not arrive, check your spam folder, then try again.</p>
       </div>
     </AuthShell>
   );

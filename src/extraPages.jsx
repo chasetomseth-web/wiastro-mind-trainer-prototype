@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useApp } from './store.jsx';
 import { SKILLS, SKILL_MAP, GAME_MAP, ARTICLES } from './data.js';
 import { ENGINES, START_LEVEL, SESSION_TRIALS, shuffle } from './games.jsx';
@@ -509,15 +509,9 @@ const PREMIUM_PROMISES = [
 ];
 
 export function PremiumPage() {
-  const { isPremium, user, setPlan } = useApp();
-  const nav = useNavigate();
+  const { isPremium, user } = useApp();
   const [checkoutError, setCheckoutError] = useState(false);
   const choosePlan = () => setCheckoutError(true);
-  const activate = () => {
-    if (user.role === 'admin') { nav('/premium/thank-you'); return; }
-    setPlan('premium');
-    nav('/premium/thank-you');
-  };
   return (
     <div className="page">
       <Head kicker="Premium" title="Your own coach, on tap" sub="The one part of WIASTRO that thinks on your behalf. It reads your record the moment you ask, then tells you what to do next." />
@@ -556,9 +550,8 @@ export function PremiumPage() {
           </div>
           {checkoutError && (
             <div className="notice">
-              <b>We could not open the card page</b>
-              <p style={{ margin: '6px 0' }}>Payments are not connected in this local copy. You can turn Premium on here to test the coach.</p>
-              <button className="btn primary" onClick={activate}>Turn on Premium in this copy</button>
+              <b>Card payments are not open yet</b>
+              <p style={{ margin: '6px 0' }}>WIASTRO is still setting up card payments. Premium is switched on by the WIASTRO team for now. No card details are asked for, and you are not charged.</p>
             </div>
           )}
         </>
@@ -574,7 +567,7 @@ export function PremiumPage() {
 }
 
 export function PremiumThanksPage() {
-  const { isPremium, user, setPlan } = useApp();
+  const { isPremium, user } = useApp();
   const nav = useNavigate();
   return (
     <div className="page">
@@ -590,8 +583,8 @@ export function PremiumThanksPage() {
         ) : (
           <>
             <h2>Premium is not active yet</h2>
-            <p className="muted">Payments are not connected in this local copy. Turn on Premium to test the coach.</p>
-            <div className="row gap wrap"><button className="btn primary" onClick={() => { setPlan('premium'); }}>Turn on Premium in this copy</button><button className="btn ghost" onClick={() => nav('/app')}>Back to Home</button></div>
+            <p className="muted">Card payments are not open yet. Premium is switched on by the WIASTRO team for now. You have not been charged.</p>
+            <div className="row gap wrap"><Link className="btn primary" to="/premium">Back to Premium</Link><button className="btn ghost" onClick={() => nav('/app')}>Back to Home</button></div>
           </>
         )}
       </div>
@@ -1407,46 +1400,109 @@ export function TopicDetailPage() {
   );
 }
 
-/* ================= /reset-password ================= */
-export function ResetPasswordPage() {
-  const { resetPassword } = useApp();
-  const [email, setEmail] = useState('');
-  const [pass, setPass] = useState('');
-  const [pass2, setPass2] = useState('');
-  const [error, setError] = useState('');
-  const [done, setDone] = useState(false);
-  const submit = (e) => {
-    e.preventDefault();
-    setError('');
-    if (pass !== pass2) { setError('The two passwords do not match.'); return; }
-    const err = resetPassword(email, pass);
-    if (err) setError(err); else setDone(true);
-  };
+/* ================= /reset-password and /verify-email ================= */
+function SimpleAuthShell({ title, lead, children }) {
   return (
     <div className="authpage">
       <div className="authhero">
         <div className="brandline"><img className="logoimg big" src={`${import.meta.env.BASE_URL}logo.png`} alt="Wiastro Mind Trainer logo" /><span className="brandcaps">MIND TRAINER</span></div>
-        <h1>Choose a new password.</h1>
-        <p className="hero-lead">This local prototype has no email delivery. Enter the account email and a new password to reset it in this browser.</p>
+        <h1>{title}</h1>
+        <p className="hero-lead">{lead}</p>
       </div>
       <div className="authpanel">
-        <div className="authcard">
-          <Link to="/login" className="backlink">← Back to sign in</Link>
-          <h2>Reset your password</h2>
-          {done ? (
-            <div className="notice">Your password has been changed in this browser. <Link to="/login">Log in with the new password ›</Link></div>
-          ) : (
-            <form onSubmit={submit}>
-              <label className="field"><span>Email address <b>*</b></span><input type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="Enter your email" required /></label>
-              <label className="field"><span>New password <b>*</b></span><input type="password" value={pass} onChange={(e) => setPass(e.target.value)} placeholder="At least 8 characters" required autoComplete="new-password" /></label>
-              <label className="field"><span>Repeat new password <b>*</b></span><input type="password" value={pass2} onChange={(e) => setPass2(e.target.value)} placeholder="Repeat the password" required autoComplete="new-password" /></label>
-              {error && <div className="error">{error}</div>}
-              <button className="btn primary full" type="submit">Change password</button>
-            </form>
-          )}
-        </div>
+        <div className="authcard">{children}</div>
       </div>
     </div>
+  );
+}
+
+export function ResetPasswordPage() {
+  const { resetPassword } = useApp();
+  const [params] = useSearchParams();
+  const token = params.get('token') || '';
+  const [pass, setPass] = useState('');
+  const [pass2, setPass2] = useState('');
+  const [error, setError] = useState('');
+  const [done, setDone] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const submit = async (e) => {
+    e.preventDefault();
+    setError('');
+    if (pass !== pass2) { setError('The two passwords do not match.'); return; }
+    setBusy(true);
+    const err = await resetPassword(token, pass);
+    setBusy(false);
+    if (err) setError(err); else setDone(true);
+  };
+  return (
+    <SimpleAuthShell title="Choose a new password." lead="Pick a new password for your WIASTRO account. All other devices are signed out.">
+      <Link to="/login" className="backlink">← Back to sign in</Link>
+      <h2>Reset your password</h2>
+      {done ? (
+        <div className="notice">Your password has been changed. <Link to="/login">Log in with the new password ›</Link></div>
+      ) : !token ? (
+        <div className="notice">This page needs a reset link. <Link to="/forgot-password">Ask for a new link ›</Link></div>
+      ) : (
+        <form onSubmit={submit}>
+          <label className="field"><span>New password <b>*</b></span><input type="password" value={pass} onChange={(e) => setPass(e.target.value)} placeholder="At least 8 characters" required autoComplete="new-password" /></label>
+          <label className="field"><span>Repeat new password <b>*</b></span><input type="password" value={pass2} onChange={(e) => setPass2(e.target.value)} placeholder="Repeat the password" required autoComplete="new-password" /></label>
+          {error && <div className="error">{error}</div>}
+          <button className="btn primary full" type="submit" disabled={busy}>{busy ? 'Please wait…' : 'Change password'}</button>
+        </form>
+      )}
+    </SimpleAuthShell>
+  );
+}
+
+export function VerifyEmailPage() {
+  const { verifyEmail, user, resendVerification } = useApp();
+  const [params] = useSearchParams();
+  const token = params.get('token') || '';
+  const [state, setState] = useState('working');
+  const [error, setError] = useState('');
+  const [resent, setResent] = useState('');
+
+  useEffect(() => {
+    if (!token) { setState('missing'); return; }
+    let live = true;
+    verifyEmail(token).then((err) => {
+      if (!live) return;
+      if (err) { setError(err); setState('failed'); } else setState('done');
+    });
+    return () => { live = false; };
+  }, [token]);
+
+  const resend = async () => {
+    const res = await resendVerification();
+    if (res.error) setResent(res.error);
+    else if (res.devVerifyLink) setResent(`Email delivery is in development mode. Open this link: ${res.devVerifyLink}`);
+    else setResent('A new link is on its way. Check your inbox.');
+  };
+
+  return (
+    <SimpleAuthShell title="Verify your email." lead="A verified email keeps your account safe and lets you reset your password.">
+      {state === 'working' && <p className="muted">Checking your link…</p>}
+      {state === 'done' && (
+        <div className="notice">
+          Your email address is verified. {user ? <Link to="/app">Back to the app ›</Link> : <Link to="/login">Log in ›</Link>}
+        </div>
+      )}
+      {state === 'failed' && (
+        <div className="notice">
+          {error}
+          {user && <div style={{ marginTop: 8 }}><button className="btn primary" onClick={resend}>Send a new link</button></div>}
+          {resent && <p className="small" style={{ margin: '8px 0 0' }}>{resent}</p>}
+        </div>
+      )}
+      {state === 'missing' && (
+        <div className="notice">
+          This page needs the link from your verification email.
+          {user && <div style={{ marginTop: 8 }}><button className="btn primary" onClick={resend}>Send a new link</button></div>}
+          {resent && <p className="small" style={{ margin: '8px 0 0' }}>{resent}</p>}
+          {!user && <p><Link to="/login">Back to sign in ›</Link></p>}
+        </div>
+      )}
+    </SimpleAuthShell>
   );
 }
 

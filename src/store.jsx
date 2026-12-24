@@ -1,16 +1,8 @@
 import React, { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { GAMES, GAME_MAP, SKILLS, SKILL_MAP, COURSES, ALL_LESSONS, ARTICLES, DECKS, ACHIEVEMENTS, CHALLENGES } from './data.js';
 import { START_LEVEL, MAX_LEVEL } from './games.jsx';
-
-const KEY_USERS = 'wiastro_users_v1';
-const KEY_SESSION = 'wiastro_session_v1';
-const KEY_DATA = 'wiastro_data_v1';
-
-function hash(text) {
-  let h = 5381;
-  for (let i = 0; i < text.length; i++) h = ((h << 5) + h + text.charCodeAt(i)) >>> 0;
-  return 's1_' + h.toString(16);
-}
+import { api, apiFetch, setAuthToken } from './api.js';
+import { readLocalProgress, clearLocalProgress } from './migrate.js';
 
 const dayKey = (d) => {
   const x = new Date(d);
@@ -185,64 +177,11 @@ const emptyData = () => ({
   brainProfile: null,
 });
 
-function seedData(email) {
-  const data = emptyData();
-  if (email === 'qa.wiastro.new1@example.com') {
-    const seed = [
-      { gameSlug: 'target-tracker', score: 12, accuracy: 0.08, minutes: 19, date: daysAgo(14), correct: 1, total: 12, level: 3 },
-      { gameSlug: 'target-tracker', score: 62, accuracy: 0.42, minutes: 1, date: daysAgo(12), correct: 5, total: 12, level: 4 },
-      { gameSlug: 'target-tracker', score: 26, accuracy: 0.17, minutes: 0, date: daysAgo(12), correct: 2, total: 12, level: 4 },
-      { gameSlug: 'mental-math', score: 12, accuracy: 0.08, minutes: 8, date: daysAgo(11), correct: 1, total: 12, level: 3 },
-    ];
-    data.sessions = seed.map((s, i) => ({ ...s, id: 'seed-' + i, skill: GAME_MAP[s.gameSlug].skill, date: s.date }));
-    data.gameStats = {
-      'target-tracker': { best: 62, sessions: 3, bestLevel: 4 },
-      'mental-math': { best: 12, sessions: 1, bestLevel: 3 },
-    };
-    data.lessonsDone = {
-      'logic-foundations:0': daysAgo(13),
-      'logic-foundations:1': daysAgo(12),
-    };
-    data.reviews = [
-      { deckId: '8', cardIndex: 0, rating: 'good', before: 0, after: 1, date: daysAgo(11) },
-      { deckId: '8', cardIndex: 1, rating: 'again', before: 0, after: 0, date: daysAgo(13) },
-      { deckId: '8', cardIndex: 0, rating: 'again', before: 0, after: 0, date: daysAgo(13) },
-    ];
-    data.cards = { '8': { 0: { reps: 2, interval: 2, ease: 2.5, due: daysAgo(-1), last: 'good' } } };
-  }
-  // The player profile exists from the start; the fit test marks it set up.
-  data.profile = { createdAt: new Date().toISOString(), setUp: false };
-  return data;
-}
-
-function loadUsers() {
-  try {
-    const raw = localStorage.getItem(KEY_USERS);
-    if (raw) return JSON.parse(raw);
-  } catch (e) { /* ignore */ }
-  const now = new Date().toISOString();
-  const users = [
-    { id: 'u1', name: 'New Player One', email: 'qa.wiastro.new1@example.com', pass: hash('Wq7-Lm3!vZ9x_Rt5bK8n'), role: 'admin', plan: 'premium', created: now },
-    { id: 'u2', name: 'New Player Two', email: 'qa.wiastro.new2@example.com', pass: hash('Zt4-Rk9!wQm2_vLb7nHs3'), role: 'user', plan: 'free', created: now },
-  ];
-  localStorage.setItem(KEY_USERS, JSON.stringify(users));
-  return users;
-}
 
 function normalizeData(raw) {
   const base = emptyData();
-  const d = { ...base, ...raw };
-  d.settings = { ...DEFAULT_SETTINGS, ...(raw.settings || {}) };
-  return d;
-}
-
-function loadData(email) {
-  try {
-    const raw = localStorage.getItem(KEY_DATA + ':' + email);
-    if (raw) return normalizeData(JSON.parse(raw));
-  } catch (e) { /* ignore */ }
-  const d = seedData(email);
-  localStorage.setItem(KEY_DATA + ':' + email, JSON.stringify(d));
+  const d = { ...base, ...(raw || {}) };
+  d.settings = { ...DEFAULT_SETTINGS, ...((raw && raw.settings) || {}) };
   return d;
 }
 
@@ -542,55 +481,220 @@ function awardTrophies(data) {
 
 const Ctx = createContext(null);
 
+/* ================= Accounts and cloud progress =================
+   Accounts, sessions and progress live in the WIASTRO API (Cloudflare Worker + D1).
+   The browser keeps only a short-lived copy for speed. Every save is sent to the
+   server with a version number. If another browser saved first, the server answers
+   409 and this copy saves again on top of the server version, so no work is lost. */
+
 export function AppProvider({ children }) {
-  const [users, setUsers] = useState(() => loadUsers());
-  const [email, setEmail] = useState(() => localStorage.getItem(KEY_SESSION));
-  const [data, setData] = useState(() => (localStorage.getItem(KEY_SESSION) ? loadData(localStorage.getItem(KEY_SESSION)) : emptyData()));
-
-  const user = useMemo(() => users.find((u) => u.email === email) || null, [users, email]);
-
-  // dataRef keeps the latest saved data so two saves in one action do not drop each other.
+  const [status, setStatus] = useState('loading');
+  const [user, setUser] = useState(null);
+  const [data, setData] = useState(() => emptyData());
+  const [sync, setSync] = useState({ state: 'idle', error: null, notice: null });
   const dataRef = useRef(null);
+  const userRef = useRef(null);
+  const versionRef = useRef(0);
+  const pendingRef = useRef(false);
+  const timerRef = useRef(null);
+  const noticeRef = useRef(null);
+
   if (dataRef.current === null) dataRef.current = data;
-  const setLoadedData = (d) => { dataRef.current = d; setData(d); };
+
+  const patchSync = (patch) => setSync((s) => ({ ...s, ...patch }));
+
+  const applyUser = (u) => { userRef.current = u; setUser(u); };
+
+  const resetAll = () => {
+    applyUser(null);
+    dataRef.current = emptyData();
+    setData(dataRef.current);
+    versionRef.current = 0;
+    pendingRef.current = false;
+    noticeRef.current = null;
+    if (timerRef.current) clearTimeout(timerRef.current);
+    setSync({ state: 'idle', error: null, notice: null });
+  };
+
+  // Upload progress saved by the old browser-only copy, once, when the account has no cloud data.
+  const loadProgress = async (u) => {
+    const res = await api('/api/data');
+    if (!res.ok) throw new Error(res.data.error || 'Could not load your progress.');
+    let d = res.data.data;
+    let v = res.data.version || 0;
+    if (!d) {
+      const local = readLocalProgress(u.email);
+      if (local) {
+        const imp = await api('/api/data/import-local', { method: 'POST', body: { data: local } });
+        if (imp.ok && imp.data.imported) {
+          clearLocalProgress(u.email);
+          d = local;
+          v = imp.data.version;
+          noticeRef.current = 'Your progress from this browser was moved to your account.';
+        }
+      }
+    }
+    versionRef.current = v;
+    dataRef.current = normalizeData(d || {});
+    setData(dataRef.current);
+  };
+
+  const flush = async () => {
+    if (timerRef.current) { clearTimeout(timerRef.current); timerRef.current = null; }
+    if (!pendingRef.current || !userRef.current) return;
+    pendingRef.current = false;
+    patchSync({ state: 'saving', error: null });
+    let res = await api('/api/data', { method: 'PUT', body: { data: dataRef.current, version: versionRef.current } });
+    if (res.status === 409 && res.data && res.data.conflict) {
+      // Another browser saved between our last load and this save. Keep this browser's
+      // newest work by saving again against the server version.
+      versionRef.current = res.data.version;
+      res = await api('/api/data', { method: 'PUT', body: { data: dataRef.current, version: versionRef.current } });
+      if (res.ok) noticeRef.current = 'Your progress was open in another browser too. This browser saved its newest changes last.';
+    }
+    if (res.ok) {
+      versionRef.current = res.data.version;
+      patchSync({ state: 'idle', error: null, notice: noticeRef.current });
+    } else {
+      pendingRef.current = true;
+      patchSync({ state: 'error', error: res.data.error || 'Could not save your progress. Check your connection.' });
+    }
+  };
+
+  const scheduleSave = () => {
+    if (timerRef.current) clearTimeout(timerRef.current);
+    timerRef.current = setTimeout(() => { flush(); }, 400);
+  };
+
   const saveData = (nextOrFn) => {
     const prev = dataRef.current;
     const next = typeof nextOrFn === 'function' ? nextOrFn(prev) : nextOrFn;
     dataRef.current = next;
     setData(next);
-    if (email) localStorage.setItem(KEY_DATA + ':' + email, JSON.stringify(next));
+    if (userRef.current) {
+      pendingRef.current = true;
+      scheduleSave();
+    }
   };
 
-  const login = (mail, pass) => {
-    const u = users.find((x) => x.email.toLowerCase() === mail.trim().toLowerCase());
-    if (!u) return 'No account found with that email address.';
-    if (u.pass !== hash(pass)) return 'That password is not correct. Try again.';
-    localStorage.setItem(KEY_SESSION, u.email);
-    setEmail(u.email);
-    setLoadedData(loadData(u.email));
+  // Load the signed-in account once on start.
+  useEffect(() => {
+    let live = true;
+    (async () => {
+      const res = await api('/api/auth/me');
+      if (live && res.ok && res.data.user) {
+        applyUser(res.data.user);
+        try { await loadProgress(res.data.user); } catch (e) { /* shown as empty until the next load */ }
+      } else if (live && res.status === 401) {
+        setAuthToken(null);
+      }
+      if (live) setStatus('ready');
+    })();
+    return () => { live = false; };
+  }, []);
+
+  // Send any waiting save when the tab goes to the background or closes.
+  useEffect(() => {
+    const onHide = () => { if (pendingRef.current) flush(); };
+    const onVis = () => { if (document.visibilityState === 'hidden') onHide(); };
+    window.addEventListener('pagehide', onHide);
+    document.addEventListener('visibilitychange', onVis);
+    return () => { window.removeEventListener('pagehide', onHide); document.removeEventListener('visibilitychange', onVis); };
+  }, []);
+
+  const login = async (mail, pass) => {
+    const res = await api('/api/auth/login', { method: 'POST', body: { email: mail, password: pass } });
+    if (!res.ok) return res.data.error || 'Could not log in. Try again.';
+    setAuthToken(res.data.token || null);
+    applyUser(res.data.user);
+    try { await loadProgress(res.data.user); } catch (e) { return e.message; }
     return null;
   };
 
-  const register = (name, mail, pass) => {
-    const clean = mail.trim().toLowerCase();
-    if (!name.trim()) return 'Please enter your name.';
-    if (!/^\S+@\S+\.\S+$/.test(clean)) return 'Please enter a valid email address.';
-    if (pass.length < 8) return 'Use at least 8 characters for your password.';
-    if (users.some((x) => x.email === clean)) return 'An account with that email already exists.';
-    const u = { id: 'u' + Date.now(), name: name.trim(), email: clean, pass: hash(pass), role: 'user', plan: 'free', created: new Date().toISOString() };
-    const next = [...users, u];
-    localStorage.setItem(KEY_USERS, JSON.stringify(next));
-    setUsers(next);
-    localStorage.setItem(KEY_SESSION, clean);
-    setEmail(clean);
-    setLoadedData(loadData(clean));
+  const register = async (name, mail, pass) => {
+    const res = await api('/api/auth/register', { method: 'POST', body: { name, email: mail, password: pass } });
+    if (!res.ok) return res.data.error || 'Could not create the account. Try again.';
+    setAuthToken(res.data.token || null);
+    applyUser(res.data.user);
+    try { await loadProgress(res.data.user); } catch (e) { return e.message; }
+    window.__wiastroDevVerifyLink = res.data.devVerifyLink || null;
     return null;
   };
 
-  const logout = () => {
-    localStorage.removeItem(KEY_SESSION);
-    setEmail(null);
-    setLoadedData(emptyData());
+  const logout = async () => {
+    await flush();
+    await api('/api/auth/logout', { method: 'POST', body: {} });
+    setAuthToken(null);
+    resetAll();
+  };
+
+  const verifyEmail = async (token) => {
+    const res = await api('/api/auth/verify-email', { method: 'POST', body: { token } });
+    if (!res.ok) return res.data.error || 'That link is not valid.';
+    if (userRef.current && res.data.user && res.data.user.id === userRef.current.id) applyUser(res.data.user);
+    return null;
+  };
+
+  const resendVerification = async () => {
+    const res = await api('/api/auth/resend-verification', { method: 'POST', body: {} });
+    if (!res.ok) return { error: res.data.error || 'Could not send the email.' };
+    return { error: null, devVerifyLink: res.data.devVerifyLink || null };
+  };
+
+  const requestPasswordReset = async (mail) => {
+    const res = await api('/api/auth/forgot-password', { method: 'POST', body: { email: mail } });
+    if (!res.ok) return { error: res.data.error || 'Could not send the reset email.' };
+    return { error: null, message: res.data.message, devResetLink: res.data.devResetLink || null };
+  };
+
+  const resetPassword = async (token, newPass) => {
+    const res = await api('/api/auth/reset-password', { method: 'POST', body: { token, password: newPass } });
+    if (!res.ok) return res.data.error || 'Could not reset the password.';
+    return null;
+  };
+
+  const updateName = async (name) => {
+    const res = await api('/api/account', { method: 'PATCH', body: { name } });
+    if (!res.ok) return res.data.error || 'Could not save your name.';
+    applyUser(res.data.user);
+    return null;
+  };
+
+  const changePassword = async (currentPassword, newPassword) => {
+    const res = await api('/api/account/password', { method: 'POST', body: { currentPassword, newPassword } });
+    if (!res.ok) return res.data.error || 'Could not change the password.';
+    return null;
+  };
+
+  const deleteAccount = async (password) => {
+    await flush();
+    const res = await api('/api/account', { method: 'DELETE', body: { password } });
+    if (!res.ok) return res.data.error || 'Could not delete the account.';
+    clearLocalProgress(userRef.current ? userRef.current.email : '');
+    setAuthToken(null);
+    resetAll();
+    return null;
+  };
+
+  const exportData = async () => {
+    await flush();
+    let res;
+    try {
+      res = await apiFetch('/api/account/export');
+    } catch (e) {
+      return e.message;
+    }
+    if (!res.ok) return 'Could not export your data. Try again.';
+    const blob = await res.blob();
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'wiastro-export.json';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    return null;
   };
 
   const recordSession = ({ gameSlug, score, accuracy, minutes, level, correct, total, medianMs, finalLevel }) => {
@@ -633,7 +737,7 @@ export function AppProvider({ children }) {
       const next = {
         ...d,
         sessions: [
-          { id: 's' + Date.now(), ownerId: user?.id || null, ...row },
+          { id: 's' + Date.now(), ownerId: userRef.current?.id || null, ...row },
           ...d.sessions,
         ],
       };
@@ -731,11 +835,9 @@ export function AppProvider({ children }) {
   // it is missing, then marked set up). The page then opens /personalize.
   const saveFitBaseline = ({ fitTest, runs, snapshot }) => {
     const stamp = new Date().toISOString();
-    const ownerId = user?.id || null;
+    const ownerId = userRef.current?.id || null;
     saveData((d) => {
-      // 1. Brain-profile snapshot (whole percents).
       const brainProfile = { ownerId, ...snapshot, sessionsCount: 3, recordedAt: stamp };
-      // 2. Three fit-test assessment runs, all under assessmentSlug fit-test.
       const t = d.tests || {};
       const prevFit = Array.isArray(t['fit-test']) ? t['fit-test'] : (t['fit-test'] ? [t['fit-test']] : []);
       const tests = { ...t, 'fit-test': [...runs.map((r) => ({ ownerId, ...r })), ...prevFit] };
@@ -743,11 +845,9 @@ export function AppProvider({ children }) {
       const clean = (x) => { const { history, ...rest } = x; return rest; };
       const hist = Array.isArray(prev.history) ? prev.history : (prev.date ? [clean(prev)] : []);
       const entry = { ...fitTest, date: stamp };
-      // 3. Profile: create it if it is missing, then mark it set up.
       let profile;
       let settings = d.settings;
       if (!d.profile) {
-        // Fallback profile: 15 minutes a day and 15 minutes a session. Setup normally sets 20 and 8.
         settings = { dailyGoal: 15, sessionLength: 15 };
         profile = { createdAt: stamp, dailyGoal: 15, sessionLength: 15, setUp: true };
       } else {
@@ -769,28 +869,10 @@ export function AppProvider({ children }) {
     saveData((d) => {
       const t = d.tests || {};
       const prev = Array.isArray(t[name]) ? t[name] : (t[name] ? [t[name]] : []);
-      const entry = { ownerId: user?.id || null, ...result };
+      const entry = { ownerId: userRef.current?.id || null, ...result };
       if (!entry.takenAt && !entry.date) entry.date = new Date().toISOString();
       return { ...d, tests: { ...t, [name]: [entry, ...prev] } };
     });
-  };
-
-  const setPlan = (plan) => {
-    if (!user) return;
-    const next = users.map((u) => (u.email === user.email ? { ...u, plan } : u));
-    localStorage.setItem(KEY_USERS, JSON.stringify(next));
-    setUsers(next);
-  };
-
-  const resetPassword = (mail, newPass) => {
-    const clean = (mail || '').trim().toLowerCase();
-    const u = users.find((x) => x.email.toLowerCase() === clean);
-    if (!u) return 'No account found with that email address.';
-    if (!newPass || newPass.length < 8) return 'Use at least 8 characters for your password.';
-    const next = users.map((x) => (x.email === u.email ? { ...x, pass: hash(newPass) } : x));
-    localStorage.setItem(KEY_USERS, JSON.stringify(next));
-    setUsers(next);
-    return null;
   };
 
   const allDecks = useMemo(() => [...DECKS, ...(data.customDecks || [])], [data.customDecks]);
@@ -803,19 +885,21 @@ export function AppProvider({ children }) {
 
   // Save today's six plan items once, so the plan stays the same for the whole day.
   useEffect(() => {
-    if (!email || !user) return;
+    if (status !== 'ready' || !user) return;
     const p = derived.plan;
     if (!p || !p.items || !p.items.length) return;
     const saved = dataRef.current.plan;
     if (saved && saved.date === p.date) return;
     saveData((d) => ({ ...d, plan: { date: p.date, items: p.items.map(({ done, ...rest }) => rest) } }));
-  }, [derived.plan.date, derived.plan.items.length, email, user]);
+  }, [derived.plan.date, derived.plan.items.length, user, status]);
 
   const value = {
-    user, users, data, derived,
+    status, user, data, derived, sync,
     isPremium: !!user && (user.role === 'admin' || user.plan === 'premium'),
-    login, register, logout, recordSession, recordFitSession, toggleFavorite, markLesson, markArticle, reviewCard, addCoach, addDeck, updateSettings,
-    saveSetup, savePersonalize, setFocus, saveFitTest, saveFitBaseline, saveTest, setPlan, resetPassword,
+    login, register, logout, verifyEmail, resendVerification, requestPasswordReset, resetPassword,
+    updateName, changePassword, deleteAccount, exportData,
+    recordSession, recordFitSession, toggleFavorite, markLesson, markArticle, reviewCard, addCoach, addDeck, updateSettings,
+    saveSetup, savePersonalize, setFocus, saveFitTest, saveFitBaseline, saveTest,
   };
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

@@ -10,14 +10,19 @@ import {
 } from './pages.jsx';
 import {
   WelcomePage, PlanPage, PersonalizePage, PremiumPage, PremiumThanksPage, FitTestPage,
-  TrailMakingPage, SpanTestPage, DigitSymbolTestPage, TestsReportPage, TopicDetailPage, ResetPasswordPage,
+  TrailMakingPage, SpanTestPage, DigitSymbolTestPage, TestsReportPage, TopicDetailPage, ResetPasswordPage, VerifyEmailPage,
 } from './extraPages.jsx';
 
 const SETUP_OPEN = ['/welcome', '/app/welcome', '/account', '/app/account'];
 
+function Loading() {
+  return <div className="page"><div className="card"><p className="muted">Loading your account…</p></div></div>;
+}
+
 function Protected({ children }) {
-  const { user, data } = useApp();
+  const { user, data, status } = useApp();
   const loc = useLocation();
+  if (status === 'loading') return <Loading />;
   if (!user) return <Navigate to="/login" replace />;
   // /welcome stays visible while the 10-step setup is unfinished.
   if (!(data.setup && data.setup.done) && !SETUP_OPEN.includes(loc.pathname)) {
@@ -64,7 +69,8 @@ const PAGES = [
 ];
 
 function Landing() {
-  const { user } = useApp();
+  const { user, status } = useApp();
+  if (status === 'loading') return <Loading />;
   return <Navigate to={user ? '/app' : '/login'} replace />;
 }
 
@@ -76,6 +82,7 @@ export default function App() {
         <Route path="/login" element={<LoginPage />} />
         <Route path="/forgot-password" element={<ForgotPasswordPage />} />
         <Route path="/reset-password" element={<ResetPasswordPage />} />
+        <Route path="/verify-email" element={<VerifyEmailPage />} />
 
         {/* /app/... routes */}
         <Route path="/app" element={<Protected><AppLayout /></Protected>}>

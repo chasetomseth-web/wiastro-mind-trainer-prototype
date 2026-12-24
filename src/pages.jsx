@@ -23,6 +23,28 @@ const NAV = [
   ['Coach', '/app/coach'],
 ];
 
+function AccountBanners() {
+  const { user, sync, resendVerification } = useApp();
+  const [sent, setSent] = useState('');
+  if (!user) return null;
+  const resend = async () => {
+    const r = await resendVerification();
+    setSent(r.error ? r.error : r.devVerifyLink ? `Email delivery is in development mode. Open this link: ${r.devVerifyLink}` : 'Verification email sent. Check your inbox.');
+  };
+  return (
+    <>
+      {!user.emailVerified && (
+        <div className="notice" role="status">
+          <b>Verify your email address.</b> We sent a link to {user.email}. <button className="btn ghost sm" onClick={resend}>Send again</button>
+          {sent && <p className="small" style={{ margin: '6px 0 0' }}>{sent}</p>}
+        </div>
+      )}
+      {sync.state === 'error' && <div className="error" role="alert">{sync.error} Your newest changes are still in this tab and will be sent when the connection returns.</div>}
+      {sync.notice && <div className="notice" role="status">{sync.notice}</div>}
+    </>
+  );
+}
+
 export function AppLayout() {
   const { user, logout, isPremium } = useApp();
   const [menu, setMenu] = useState(false);
@@ -62,7 +84,7 @@ export function AppLayout() {
                 <Link to="/app/account" onClick={() => setMenu(false)}>Account settings</Link>
                 <Link to="/app/profile" onClick={() => setMenu(false)}>Brain profile</Link>
                 <Link to="/app/achievements" onClick={() => setMenu(false)}>Trophies</Link>
-                <button onClick={() => { logout(); nav('/login'); }}>Log out</button>
+                <button onClick={async () => { await logout(); nav('/login'); }}>Log out</button>
               </div>
             )}
           </div>
@@ -74,6 +96,7 @@ export function AppLayout() {
         </nav>
       </header>
       <main className="content">
+        <AccountBanners />
         <Outlet />
       </main>
       <footer className="footer">
@@ -1383,13 +1406,91 @@ export function CoachPage() {
 
 /* ================= Account ================= */
 export function AccountPage() {
-  const { user, isPremium, logout, derived, data, updateSettings } = useApp();
+  const { user, isPremium, logout, derived, data, updateSettings, updateName, changePassword, deleteAccount, exportData, resendVerification, sync } = useApp();
   const nav = useNavigate();
-  const settings = { dailyGoal: 20, sessionLength: 10, ...(data.settings || {}) };
+  const settings = { dailyGoal: 20, sessionLength: 8, ...(data.settings || {}) };
   const plan = derived.plan;
+  const [name, setName] = useState(user.name);
+  const [nameMsg, setNameMsg] = useState('');
+  const [nameErr, setNameErr] = useState('');
+  const [curPass, setCurPass] = useState('');
+  const [newPass, setNewPass] = useState('');
+  const [newPass2, setNewPass2] = useState('');
+  const [passMsg, setPassMsg] = useState('');
+  const [passErr, setPassErr] = useState('');
+  const [delPass, setDelPass] = useState('');
+  const [delOpen, setDelOpen] = useState(false);
+  const [delErr, setDelErr] = useState('');
+  const [exportErr, setExportErr] = useState('');
+  const [verifyMsg, setVerifyMsg] = useState('');
+
+  useEffect(() => { setName(user.name); }, [user.name]);
+
+  const saveName = async (e) => {
+    e.preventDefault();
+    setNameMsg(''); setNameErr('');
+    const err = await updateName(name);
+    if (err) setNameErr(err); else setNameMsg('Your name is saved.');
+  };
+
+  const savePassword = async (e) => {
+    e.preventDefault();
+    setPassMsg(''); setPassErr('');
+    if (newPass !== newPass2) { setPassErr('The two new passwords do not match.'); return; }
+    const err = await changePassword(curPass, newPass);
+    if (err) setPassErr(err);
+    else { setPassMsg('Your password is changed. Other devices are signed out.'); setCurPass(''); setNewPass(''); setNewPass2(''); }
+  };
+
+  const doExport = async () => {
+    setExportErr('');
+    const err = await exportData();
+    if (err) setExportErr(err);
+  };
+
+  const doDelete = async (e) => {
+    e.preventDefault();
+    setDelErr('');
+    const err = await deleteAccount(delPass);
+    if (err) setDelErr(err);
+    else nav('/login', { replace: true });
+  };
+
+  const resend = async () => {
+    const r = await resendVerification();
+    setVerifyMsg(r.error ? r.error : r.devVerifyLink ? `Email delivery is in development mode. Open this link: ${r.devVerifyLink}` : 'Verification email sent. Check your inbox.');
+  };
+
   return (
     <div className="page">
-      <PageHead kicker="ACCOUNT" title="Account settings" sub="Your details, training settings and plan in this local copy of WIASTRO." />
+      <PageHead kicker="ACCOUNT" title="Account settings" sub="Your details, password, training settings and plan." />
+
+      <div className="card">
+        <div className="cardhead"><h2>Your details</h2><span className="muted small">{sync.state === 'saving' ? 'Saving…' : 'All changes saved'}</span></div>
+        <form onSubmit={saveName}>
+          <label className="field">
+            <span>Name</span>
+            <input type="text" value={name} maxLength={80} onChange={(e) => setName(e.target.value)} aria-label="Your name" required />
+          </label>
+          {nameErr && <div className="error">{nameErr}</div>}
+          {nameMsg && <p className="muted small">{nameMsg}</p>}
+          <button className="btn primary sm" type="submit">Save name</button>
+        </form>
+        <table className="table" style={{ marginTop: 12 }}>
+          <tbody>
+            <tr><td>Email</td><td><b>{user.email}</b> · {user.emailVerified ? <span className="pill">Verified</span> : <><span className="pill">Not verified</span> <button className="btn ghost sm" onClick={resend}>Send link</button></>}</td></tr>
+            <tr><td>Role</td><td><b>{user.role === 'admin' ? 'Admin' : 'User'}</b></td></tr>
+            <tr><td>Plan</td><td><b>{isPremium ? 'Premium' : 'Free'}</b>{user.role === 'admin' && <> · <span className="muted small">Admin counts as Premium</span></>}</td></tr>
+            <tr><td>Training sessions</td><td><b>{derived.summary.sessions}</b></td></tr>
+          </tbody>
+        </table>
+        {verifyMsg && <p className="muted small" style={{ marginTop: 6 }}>{verifyMsg}</p>}
+        <div className="row gap wrap" style={{ marginTop: 10 }}>
+          <button className="btn ghost" onClick={async () => { await logout(); nav('/login'); }}>Log out</button>
+          <Link className="btn primary" to="/app">Back to Home</Link>
+        </div>
+      </div>
+
       <div className="card">
         <div className="cardhead"><h2>Training settings</h2><span className="muted small">today's plan is {plan.goal} min</span></div>
         <p className="muted small">Your daily plan is built from these two numbers. Change them and the plan on Home updates right away.</p>
@@ -1403,34 +1504,40 @@ export function AccountPage() {
         </label>
         <p className="muted small">Today's plan: {plan.items.length} item{plan.items.length === 1 ? '' : 's'}, {plan.totalMinutes} minutes in total. Each item states its reason on Home.</p>
       </div>
+
       <div className="card">
-        <table className="table">
-          <tbody>
-            <tr><td>Name</td><td><b>{user.name}</b></td></tr>
-            <tr><td>Email</td><td><b>{user.email}</b></td></tr>
-            <tr><td>Role</td><td><b>{user.role === 'admin' ? 'Admin' : 'User'}</b></td></tr>
-            <tr><td>Plan</td><td><b>{isPremium ? 'Premium' : 'Free'}</b>{user.role === 'admin' && <> · <span className="muted small">Admin counts as Premium</span></>}</td></tr>
-            <tr><td>Training sessions</td><td><b>{derived.summary.sessions}</b></td></tr>
-          </tbody>
-        </table>
-        {!isPremium && <p className="muted small">Premium includes the brain coach. The admin role already counts as Premium. Payments are not connected in this local copy.</p>}
-        {user.role === 'admin' && <p className="muted small">Admin role: the original app has no admin-only screens, only Premium access. A management area would be new work.</p>}
-        <div className="row gap wrap"><button className="btn ghost" onClick={() => { logout(); nav('/login'); }}>Log out</button><Link className="btn primary" to="/app">Back to Home</Link></div>
+        <h2>Change password</h2>
+        <form onSubmit={savePassword}>
+          <label className="field"><span>Current password</span><input type="password" value={curPass} onChange={(e) => setCurPass(e.target.value)} autoComplete="current-password" required /></label>
+          <label className="field"><span>New password (8 characters or more)</span><input type="password" value={newPass} onChange={(e) => setNewPass(e.target.value)} autoComplete="new-password" required /></label>
+          <label className="field"><span>Repeat new password</span><input type="password" value={newPass2} onChange={(e) => setNewPass2(e.target.value)} autoComplete="new-password" required /></label>
+          {passErr && <div className="error">{passErr}</div>}
+          {passMsg && <p className="muted small">{passMsg}</p>}
+          <button className="btn primary sm" type="submit">Change password</button>
+        </form>
       </div>
+
       <div className="card">
-        <h3>More pages</h3>
-        <div className="row gap wrap">
-          <Link className="btn ghost sm" to="/welcome">Setup (/welcome)</Link>
-          <Link className="btn ghost sm" to="/personalize">Personalize</Link>
-          <Link className="btn ghost sm" to="/fit-test">Fit test</Link>
-          <Link className="btn ghost sm" to="/tests">Cognitive tests</Link>
-          <Link className="btn ghost sm" to="/premium">Premium</Link>
-          <Link className="btn ghost sm" to="/plan">Daily plan</Link>
-        </div>
-      </div>
-      <div className="card">
-        <h3>About this copy</h3>
-        <p className="muted small">This is a local recreation of the WIASTRO Mind Trainer screens. Accounts, progress, decks and coach answers stay in this browser. Password reset email is not connected. Payments are not connected; Premium can be switched on in this copy from the Premium page.</p>
+        <h2>Your data</h2>
+        <p className="muted small">Your progress is saved to your WIASTRO account on the server, so it follows you to any device.</p>
+        <h3>Export my data</h3>
+        <p className="muted small">Download a JSON file with your account details and all your training progress.</p>
+        {exportErr && <div className="error">{exportErr}</div>}
+        <button className="btn ghost sm" onClick={doExport}>Download my data</button>
+        <h3 style={{ marginTop: 18 }}>Delete my account</h3>
+        <p className="muted small">This removes your account, your progress, your sessions and your saved data from the server. It cannot be undone.</p>
+        {!delOpen ? (
+          <button className="btn ghost sm" onClick={() => setDelOpen(true)}>Delete account…</button>
+        ) : (
+          <form onSubmit={doDelete}>
+            <label className="field"><span>Enter your password to confirm</span><input type="password" value={delPass} onChange={(e) => setDelPass(e.target.value)} autoComplete="current-password" required /></label>
+            {delErr && <div className="error">{delErr}</div>}
+            <div className="row gap wrap">
+              <button className="btn primary sm" type="submit">Delete my account</button>
+              <button className="btn ghost sm" type="button" onClick={() => { setDelOpen(false); setDelPass(''); setDelErr(''); }}>Cancel</button>
+            </div>
+          </form>
+        )}
       </div>
     </div>
   );

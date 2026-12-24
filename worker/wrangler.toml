@@ -1,0 +1,29 @@
+# Cloudflare Worker for the WIASTRO Mind Trainer API.
+# Run commands from the repo root with -c worker/wrangler.toml, for example:
+#   npx wrangler dev -c worker/wrangler.toml --env dev
+#   npx wrangler deploy -c worker/wrangler.toml --env dev
+#   npx wrangler deploy -c worker/wrangler.toml --env production
+#
+# Secrets (set with: npx wrangler secret put NAME -c worker/wrangler.toml --env <env>):
+#   RESEND_API_KEY  - optional. Without it, email links are written to the worker log.
+
+name = "wiastro-api"
+main = "src/index.js"
+compatibility_date = "2026-12-01"
+
+# Top level = the development environment, so `wrangler dev` works with no flags.
+vars = { ENVIRONMENT = "dev", APP_URL = "http://localhost:3000", EMAIL_FROM = "WIASTRO <onboarding@resend.dev>", APP_ORIGINS = "http://localhost:3000,http://127.0.0.1:3000,http://localhost:4173,https://preview.wiastro-mind-trainer.pages.dev" }
+
+[[d1_databases]]
+binding = "DB"
+database_name = "wiastro-dev"
+database_id = "b5c0d8f8-1aed-47f6-8adb-082d53996761"
+
+[env.production]
+name = "wiastro-api-prod"
+vars = { ENVIRONMENT = "production", APP_URL = "https://app.wiastro.com", EMAIL_FROM = "WIASTRO <support@wiastro.com>", APP_ORIGINS = "https://app.wiastro.com,https://preview.wiastro-mind-trainer.pages.dev" }
+
+[[env.production.d1_databases]]
+binding = "DB"
+database_name = "wiastro-production"
+database_id = "241bd772-62fc-4dff-9887-e315274d639b"

@@ -8,7 +8,16 @@
     "build": "vite build",
     "preview": "vite preview --host 0.0.0.0 --port 3000",
     "cf:preview": "npm run build && wrangler pages deploy dist --project-name wiastro-mind-trainer --branch preview",
-    "cf:deploy": "npm run build && wrangler pages deploy dist --project-name wiastro-mind-trainer --branch main"
+    "cf:deploy": "npm run build && wrangler pages deploy dist --project-name wiastro-mind-trainer --branch main",
+    "test": "npm run test:api && npm run test:web",
+    "test:api": "vitest run -c vitest.worker.config.js",
+    "test:web": "vitest run -c vitest.web.config.js",
+    "api:dev": "wrangler dev -c worker/wrangler.toml",
+    "db:migrate:dev": "wrangler d1 migrations apply wiastro-dev -c worker/wrangler.toml --local",
+    "db:migrate:dev:remote": "wrangler d1 migrations apply wiastro-dev -c worker/wrangler.toml --remote",
+    "api:deploy:dev": "wrangler deploy -c worker/wrangler.toml",
+    "db:migrate:prod": "wrangler d1 migrations apply wiastro-production -c worker/wrangler.toml --env production --remote",
+    "api:deploy:prod": "wrangler deploy -c worker/wrangler.toml --env production"
   },
   "dependencies": {
     "react": "^18.3.1",
@@ -16,8 +25,10 @@
     "react-router-dom": "^6.26.2"
   },
   "devDependencies": {
+    "@cloudflare/vitest-plugin": "^1.13.2",
     "@vitejs/plugin-react": "^4.3.1",
     "vite": "^5.4.8",
+    "vitest": "^4.1.12",
     "wrangler": "^4.177.0"
   }
 }

@@ -27,6 +27,8 @@ jobs:
       - run: npm run build
         env:
           BASE_PATH: /${{ github.event.repository.name }}/
+          # Accounts and progress live in the WIASTRO API (Cloudflare Worker + D1).
+          VITE_API_URL: https://wiastro-api.chasetomseth.workers.dev
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

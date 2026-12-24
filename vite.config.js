@@ -20,6 +20,7 @@ function pagesSpaFallback() {
 export default defineConfig({
   base,
   plugins: [react(), pagesSpaFallback()],
-  server: { host: '0.0.0.0', port: 3000, allowedHosts: true },
+  // In development the app calls /api on its own origin; Vite forwards it to the local Worker.
+  server: { host: '0.0.0.0', port: 3000, allowedHosts: true, proxy: { '/api': { target: process.env.API_PROXY || 'http://127.0.0.1:8787', changeOrigin: false } } },
   preview: { host: '0.0.0.0', port: 3000, allowedHosts: true },
 });
