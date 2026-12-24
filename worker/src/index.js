@@ -167,10 +167,11 @@ async function consumeToken(env, token, kind) {
 
 const devLink = (env, path, token) => (env.ENVIRONMENT === 'dev' ? `${env.APP_URL}${path}?token=${token}` : undefined);
 // Real email delivery needs the Resend key. Without it, production must say so
-// instead of pretending a message was sent.
-const emailConfigured = (env) => !!env.RESEND_API_KEY;
+// instead of pretending a message was sent. Dev mode works without a key: links
+// are written to the Worker log and returned in the reply.
+const emailConfigured = (env) => !!env.RESEND_API_KEY || env.ENVIRONMENT === 'dev';
 function emailUnavailable(env) {
-  if (emailConfigured(env) || env.ENVIRONMENT === 'dev') return;
+  if (emailConfigured(env)) return;
   throw new HttpError(503, 'Email sending is not switched on yet. Ask the site owner to finish email setup.');
 }
 

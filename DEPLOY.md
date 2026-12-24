@@ -65,6 +65,20 @@ npx wrangler pages deploy dist --project-name wiastro-mind-trainer --branch main
 
 Then check the live site (see "Verify a deployment").
 
+## Current live releases (24 December 2026)
+
+| Piece | Live value |
+|---|---|
+| Production Worker | `wiastro-api-prod` version `892b7e63-c31a-4fbb-892d-50bcba8aa9fe` (commit `496f720` plus the API `emailConfigured` fix) |
+| Production Pages | `app.wiastro.com`, deployment `383a16c7` (branch `main`, commit `496f720`) |
+| Dev Worker | `wiastro-api` version `f5425c20-0ea3-4d56-a73a-207eeeeee3e0` |
+| Preview Pages | `preview.wiastro-mind-trainer.pages.dev`, deployment `d88c9ca5` |
+| Production D1 | `0001_init.sql` applied; 0 users after the test run |
+| Dev D1 | `0001_init.sql` applied; 0 users after the test run |
+
+New commits after these builds can be docs-only; if a commit changes frontend or Worker code,
+rebuild and redeploy so the live site matches the commit.
+
 ## Rollback
 
 Keep these commands ready. Use them if a deploy causes a problem.
