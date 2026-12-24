@@ -303,8 +303,12 @@ export function WelcomePage() {
 
         <div className="row between wrap" style={{ marginTop: 18 }}>
           <button className="btn ghost" onClick={back} disabled={step === 0}>← Back</button>
-          <button className="btn primary" onClick={next}>{step === SETUP_STEPS - 1 ? 'Finish setup' : 'Next →'}</button>
+          <div className="row gap wrap">
+            {(step === 8 || step === 9) && <button className="btn ghost" type="button" onClick={finish}>Skip remaining questions</button>}
+            <button className="btn primary" onClick={next}>{step === SETUP_STEPS - 1 ? 'Finish setup' : 'Next →'}</button>
+          </div>
         </div>
+        {(step === 8 || step === 9) && <p className="muted small" style={{ marginTop: 8 }}>These last questions are optional. Skip them and your plan still works from your goals and first sessions; you can change your starting level later in Personalize.</p>}
       </div>
     </div>
   );

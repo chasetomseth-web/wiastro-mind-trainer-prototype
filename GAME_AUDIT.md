@@ -1,6 +1,6 @@
 # WIASTRO exercise and engine audit
 
-Generated from the real registry on 24 December 2026: **126 exercises**, **16 engines**, **40 distinct behaviour families**.
+Generated from the real registry on 24 December 2026: **126 exercises**, **16 engines**, **57 distinct behaviour families** after the Phase 4 template update.
 
 This file comes from `src/gameAudit.js`. `src/gameAudit.test.js` checks the same rules on every test run, so the numbers below cannot drift from the code without a test failure.
 
@@ -333,3 +333,19 @@ Session format: 12 trials. Behaviours: 1.
 - Logic-named sequence exercises always draw from the logic bank; numeric ones always generate sequences with unique options.
 - Analogy, vocabulary and logic word exercises draw from the right bank; Social Scenarios draws only from response items.
 - Planner, rotation, grid and match generators produce valid, unique rounds; planner shortest path matches the move allowance.
+
+
+## Phase 4 update — differentiated shared templates
+
+The per-engine tables above describe the Phase 2/3 state for the six families. This section replaces those rows for the changed engines. The registry audit now reports **57 distinct behaviour families**.
+
+| Engine | Exercises | Phase 4 variants | What really differs |
+|---|---:|---|---|
+| Path planner | 13 | 5 | Classic route (`route-optimizer`, `tower-planner`, `move-minimizer`, `spatial-navigation`, `constraint-challenge`); key-and-door (`resource-manager`, `goal-tracker`, `pirate-passage`); ice slide (`strategic-planner`, `working-strategy`, `planning-under-pressure`); collect all stars then goal (`multi-step-mission`); ordered stars 1→2→3 then goal (`priority-planner`). Each variant computes its true shortest solution and sets the move limit from it. |
+| Spatial rotation | 8 | 3 | Rotation match (`mental-rotation`, `3d-shapes`, `spatial-match`, `spatial-puzzles`); exact mirror image where rotations are traps (`mirror-image`, `visual-transformation`); odd-one-out where three options are rotations and one is mirrored (`cube-rotation`, `shape-assembly`). Fixed a bug where another rotation of the target could be marked wrong. |
+| Target tracker | 5 | 5 | Single target (`target-tracker`); preview then move (`object-tracking`); two targets (`divided-attention`); no colour cue after the highlight (`peripheral-vision`); two targets plus a red decoy (`multi-task-challenge`). All five also offer a no-motion "still mode" with labelled spot buttons and aria-live feedback; it turns on automatically under reduced motion. |
+| Go / No-Go | 5 | 5 | Classic (`go-no-go`); distraction decoys (`distraction-control`); sustained block with shorter gaps (`sustained-focus`); reversed rule — tap red square, hold on green circle (`auditory-attention`, visual only); fast 520 ms visual detection (`visual-detection`). |
+| N-back | 3 | 3 | Letter stream (`n-back`); dual letter + 3×3 position (`dual-memory`); colour-only, ignore shape (`cognitive-load`). N depends on level. The running HUD now equals the final score. |
+| Stroop | 2 | 2 | Answer the ink colour (`impulse-control`); answer the word and ignore the ink (`rule-inhibition`). Ink colours darkened to meet contrast. |
+
+Still shared after Phase 4: the other engines keep their Phase 2 families (40 families total outside these six groups). Within the six changed engines, exercises in the same variant still share one template. See `docs/EXERCISE_QUALITY.md` for the full quality report and limits.

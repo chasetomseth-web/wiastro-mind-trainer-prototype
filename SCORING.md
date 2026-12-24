@@ -228,3 +228,13 @@ Source: `scheduleCard`, `intervalLabel` in `src/store.jsx`; `reviewCard` in the 
   clinician.
 - Trophy descriptions and thresholds use only summary fields calculated from real saved
   sessions (guarded by `src/science.test.js`).
+
+
+## 12. Phase 4 additions — adaptive recommendations and analytics
+
+The score rules above did not change. Phase 4 adds two layers on top of saved sessions:
+
+- **Adaptive daily recommendations** (`src/personalization.js`, `docs/PERSONALIZATION.md`): skill priority from recent accuracy, trend, days since practice, goal focus and exposure; exercise choice that avoids today's repeats, recent plays, over-used exercises and repeated engines; a starting-level rule that steps up after three strong sessions, steps down after repeated struggle, and holds when today's measured training load is high. Every step explains its reason on Workouts and in the workout summary.
+- **Analytics dashboard** (`src/analytics.js`, `docs/ANALYTICS.md`): totals, weekly and monthly summaries, per-skill accuracy and response-time trends, consistency calendar, personal bests, difficulty progression, program before-and-after comparisons and next-session suggestions. All values come from saved records; missing data shows an empty state, not a score.
+
+Neither layer changes the meaning of a score: they organise and describe in-app practice only. They make no IQ, brain-age, clinical or real-world transfer claim.

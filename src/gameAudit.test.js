@@ -7,6 +7,10 @@ import {
   makeAnalogyQuestion, makeEmotionRound, makePlannerRound, plannerDistance, makeRotateRound,
   gameCardText, instructionFor, howFor,
   LOGIC_SEQUENCE_SLUGS, ANALOGY_PAIR_SLUGS, LOGIC_WORD_SLUGS, SOCIAL_RESPONSE_SLUGS,
+  PLANNER_VARIANT_FOR, ROTATE_TASK_FOR, TRACK_MODE_FOR, GONOGO_MODE_FOR, NBACK_VARIANT_FOR, STROOP_TASK_FOR,
+  plannerSolve, plannerPathDistance, iceSlideDistance, makeStroopTrial,
+  trackConfig, pickTrackTargets, goNoGoConfig, goNoGoOutcome,
+  nBackN, makeNBackStream, nBackItemEquals,
 } from './games.jsx';
 import {
   ENGINE_KEYS, auditLibrary, behaviourOf, duplicateGroups, engineSummary, repeatedCopy, libraryRows,
@@ -315,6 +319,219 @@ describe('question generators', () => {
     expect(new Set(deck.map((c) => c.id)).size).toBe(8);
   });
 });
+
+describe('Phase 4 shared-template differentiation', () => {
+  const slugsOf = (engine) => GAMES.filter((g) => g.engine === engine).map((g) => g.slug);
+
+  it('maps every formerly shared exercise to a distinct behaviour family', () => {
+    const audit = auditLibrary();
+    expect(audit.distinctFamilies).toBeGreaterThanOrEqual(57);
+    // path planner: 5 variants
+    const plannerFamilies = new Set(slugsOf('path-planner').map((s) => behaviourOf(sample(s))));
+    expect(plannerFamilies.size).toBe(5);
+    for (const s of slugsOf('path-planner')) expect(PLANNER_VARIANT_FOR[s], s).toBeTruthy();
+    expect(behaviourOf(sample('resource-manager'))).toBe('key-door-planner');
+    expect(behaviourOf(sample('strategic-planner'))).toBe('ice-slide-planner');
+    expect(behaviourOf(sample('multi-step-mission'))).toBe('collect-all-planner');
+    expect(behaviourOf(sample('priority-planner'))).toBe('ordered-star-planner');
+    expect(behaviourOf(sample('route-optimizer'))).toBe('grid-route-planner');
+    // spatial rotation: 3 tasks
+    const rotFamilies = new Set(slugsOf('spatial-rotation').map((s) => behaviourOf(sample(s))));
+    expect(rotFamilies.size).toBe(3);
+    expect(behaviourOf(sample('mirror-image'))).toBe('mirror-match');
+    expect(behaviourOf(sample('cube-rotation'))).toBe('odd-rotation-out');
+    expect(behaviourOf(sample('mental-rotation'))).toBe('rotation-match');
+    // target tracker: 5 modes
+    const trackFamilies = new Set(slugsOf('target-tracker').map((s) => behaviourOf(sample(s))));
+    expect(trackFamilies.size).toBe(5);
+    for (const s of slugsOf('target-tracker')) expect(TRACK_MODE_FOR[s], s).toBeTruthy();
+    // go/no-go: 5 modes
+    const gngFamilies = new Set(slugsOf('go-no-go').map((s) => behaviourOf(sample(s))));
+    expect(gngFamilies.size).toBe(5);
+    expect(behaviourOf(sample('auditory-attention'))).toBe('go-no-go-reversal');
+    // n-back: 3 variants
+    const nbFamilies = new Set(slugsOf('n-back').map((s) => behaviourOf(sample(s))));
+    expect(nbFamilies.size).toBe(3);
+    for (const s of slugsOf('n-back')) expect(NBACK_VARIANT_FOR[s], s).toBeTruthy();
+    // stroop: 2 tasks
+    expect(behaviourOf(sample('impulse-control'))).toBe('stroop-ink-colour');
+    expect(behaviourOf(sample('rule-inhibition'))).toBe('stroop-word-reading');
+    expect(new Set(slugsOf('stroop').map((s) => behaviourOf(sample(s)))).size).toBe(2);
+  });
+
+  it('copy for the new variants describes the real rule', () => {
+    expect(instructionFor(sample('resource-manager'))).toMatch(/key/i);
+    expect(instructionFor(sample('strategic-planner'))).toMatch(/slide/i);
+    expect(instructionFor(sample('multi-step-mission'))).toMatch(/star/i);
+    expect(instructionFor(sample('priority-planner'))).toMatch(/order/i);
+    expect(instructionFor(sample('mirror-image'))).toMatch(/mirror/i);
+    expect(instructionFor(sample('cube-rotation'))).toMatch(/NOT a rotation/i);
+    expect(instructionFor(sample('divided-attention'))).toMatch(/two dots/i);
+    expect(instructionFor(sample('multi-task-challenge'))).toMatch(/decoy/i);
+    expect(instructionFor(sample('peripheral-vision'))).toMatch(/same colour/i);
+    expect(instructionFor(sample('object-tracking'))).toMatch(/hold still/i);
+    expect(instructionFor(sample('distraction-control'))).toMatch(/ignore/i);
+    expect(instructionFor(sample('auditory-attention'))).toMatch(/reversed/i);
+    expect(instructionFor(sample('auditory-attention'))).toMatch(/no audio/i);
+    expect(instructionFor(sample('visual-detection'))).toMatch(/half a second/i);
+    expect(instructionFor(sample('dual-memory'))).toMatch(/BOTH/i);
+    expect(instructionFor(sample('cognitive-load'))).toMatch(/COLOUR/i);
+    expect(instructionFor(sample('rule-inhibition'))).toMatch(/choose the word/i);
+    expect(gameCardText(sample('rule-inhibition'))).toMatch(/not the ink/i);
+    expect(scoringForEngine('n-back')).toMatch(/points shown on screen/i);
+    expect(scoringForEngine('go-no-go')).toMatch(/reversed/i);
+    expect(scoringForEngine('spatial-rotation')).toMatch(/mirror/i);
+    expect(scoringForEngine('path-planner')).toMatch(/key/i);
+    expect(scoringForEngine('target-tracker')).toMatch(/still mode/i);
+  });
+
+  it('path planner generators produce solvable rounds for every variant', () => {
+    const seenVariants = new Set();
+    for (const slug of slugsOf('path-planner')) {
+      const variant = PLANNER_VARIANT_FOR[slug];
+      seenVariants.add(variant);
+      for (const level of [1, 3, 6, 10]) {
+        for (let i = 0; i < 12; i++) {
+          const r = makePlannerRound(level, slug);
+          expect(r.variant, slug).toBe(variant);
+          expect(r.dist, slug).toBeGreaterThan(0);
+          expect(plannerSolve(r), slug).toBe(r.dist);
+          const allowance = variant === 'ice-slide' ? 2 : (variant === 'collect-all' || variant === 'ordered-stars') ? 4 : 3;
+          expect(r.allowed, slug).toBe(r.dist + allowance);
+          expect(r.walls, slug).not.toContain(0);
+          expect(r.walls, slug).not.toContain(r.n * r.n - 1);
+          if (variant === 'key-door') {
+            expect(r.key, slug).toBeGreaterThan(0);
+            expect(r.walls, slug).not.toContain(r.key);
+            const a = plannerPathDistance(r.n, r.walls, 0, r.key);
+            const b = plannerPathDistance(r.n, r.walls, r.key, r.n * r.n - 1);
+            expect(a + b).toBe(r.dist);
+          }
+          if (variant === 'collect-all' || variant === 'ordered-stars') {
+            expect(r.stars.length, slug).toBe(level >= 5 ? 3 : 2);
+            expect(new Set(r.stars).size, slug).toBe(r.stars.length);
+            for (const st of r.stars) expect(r.walls, slug).not.toContain(st);
+          }
+        }
+      }
+    }
+    expect([...seenVariants].sort()).toEqual(['classic', 'collect-all', 'ice-slide', 'key-door', 'ordered-stars']);
+    // Ice slide sanity: open 4x4 grid takes two slides (right, then down).
+    expect(iceSlideDistance(4, [])).toBe(2);
+    expect(iceSlideDistance(4, [1, 3, 4, 12, 13, 15])).toBeGreaterThanOrEqual(-1);
+  });
+
+  it('spatial rotation tasks generate a unique correct answer and valid traps', () => {
+    const rot = (m, k) => { let r = m; for (let i = 0; i < ((k % 4) + 4) % 4; i++) r = r[0].map((_, j) => r.map((row) => row[j]).reverse()); return r; };
+    const mirror = (m) => m.map((row) => [...row].reverse());
+    const key = (m) => m.flat().join('');
+    const rotationsOf = (m) => new Set([0, 1, 2, 3].map((k) => key(rot(m, k))));
+    for (const slug of slugsOf('spatial-rotation')) {
+      const task = ROTATE_TASK_FOR[slug];
+      expect(task, slug).toBeTruthy();
+      for (let i = 0; i < 30; i++) {
+        const r = makeRotateRound(slug);
+        expect(r.task, slug).toBe(task);
+        expect(r.options, slug).toHaveLength(4);
+        expect(new Set(r.options.map((o) => key(o.m))).size, slug).toBe(4);
+        const correct = r.options.filter((o) => o.correct);
+        expect(correct, slug).toHaveLength(1);
+        const wrong = r.options.filter((o) => !o.correct);
+        const rots = rotationsOf(r.target);
+        if (task === 'rotation') {
+          expect(rots.has(key(correct[0].m)), slug).toBe(true);
+          expect(wrong.some((o) => rots.has(key(o.m)) && key(o.m) !== key(r.target)), slug).toBe(false);
+        } else if (task === 'mirror') {
+          expect(key(correct[0].m), slug).toBe(key(mirror(r.target)));
+          expect(rots.has(key(correct[0].m)), slug).toBe(false);
+          for (const o of wrong) expect(rots.has(key(o.m)), slug).toBe(true);
+        } else {
+          expect(rots.has(key(correct[0].m)), slug).toBe(false);
+          for (const o of wrong) expect(rots.has(key(o.m)), slug).toBe(true);
+        }
+      }
+    }
+  });
+
+  it('Stroop tasks ask for the ink colour or the word as their copy says', () => {
+    expect(STROOP_TASK_FOR['impulse-control']).toBe('ink');
+    expect(STROOP_TASK_FOR['rule-inhibition']).toBe('word');
+    for (let i = 0; i < 40; i++) {
+      const a = makeStroopTrial('impulse-control');
+      const b = makeStroopTrial('rule-inhibition');
+      expect(a.rule).toBe('ink');
+      expect(a.answer).toBe(a.ink.n);
+      expect(a.ink.n).not.toBe(a.word.n);
+      expect(b.rule).toBe('word');
+      expect(b.answer).toBe(b.word.n);
+      expect(b.ink.n).not.toBe(b.word.n);
+    }
+  });
+
+  it('go/no-go variants change timing and the reversal changes the rule', () => {
+    const cfg = Object.fromEntries(slugsOf('go-no-go').map((s) => [s, goNoGoConfig(s)]));
+    expect(new Set(Object.values(cfg).map((c) => c.mode)).size).toBe(5);
+    expect(cfg['visual-detection'].windowMs).toBeLessThan(cfg['go-no-go'].windowMs);
+    expect(cfg['distraction-control'].decoys).toBeGreaterThan(0);
+    expect(cfg['sustained-focus'].windowMs).toBeGreaterThan(cfg['go-no-go'].windowMs);
+    expect(cfg['visual-detection'].goProb).toBeGreaterThan(cfg['go-no-go'].goProb);
+    // Classic: green circle = tap, red square = hold.
+    expect(goNoGoOutcome(cfg['go-no-go'], false, true)).toMatchObject({ shouldTap: true, ok: true, falseStart: false });
+    expect(goNoGoOutcome(cfg['go-no-go'], true, true)).toMatchObject({ shouldTap: false, ok: false, falseStart: true });
+    expect(goNoGoOutcome(cfg['go-no-go'], true, false)).toMatchObject({ shouldTap: false, ok: true, falseStart: false });
+    // Reversal: red square = tap, green circle = hold.
+    expect(goNoGoOutcome(cfg['auditory-attention'], true, true)).toMatchObject({ shouldTap: true, ok: true, falseStart: false });
+    expect(goNoGoOutcome(cfg['auditory-attention'], false, true)).toMatchObject({ shouldTap: false, ok: false, falseStart: true });
+    expect(goNoGoOutcome(cfg['auditory-attention'], true, false)).toMatchObject({ shouldTap: true, ok: false, falseStart: false });
+  });
+
+  it('target tracker variants differ, and still-mode target picking is valid', () => {
+    const modes = slugsOf('target-tracker').map((s) => TRACK_MODE_FOR[s]);
+    expect(new Set(modes).size).toBe(5);
+    const two = trackConfig('divided-attention', 3);
+    expect(two.targets).toBe(2);
+    const decoy = trackConfig('multi-task-challenge', 3);
+    expect(decoy.targets).toBe(2);
+    expect(decoy.decoy).toBe(true);
+    expect(trackConfig('object-tracking', 3).previewMs).toBeGreaterThan(0);
+    expect(trackConfig('peripheral-vision', 3).uniform).toBe(true);
+    for (let i = 0; i < 40; i++) {
+      const picked = pickTrackTargets(2, 6, 5);
+      expect(new Set(picked).size).toBe(2);
+      expect(picked).not.toContain(5);
+      const avoid = pickTrackTargets(1, 5, -1, [2]);
+      expect(avoid).toHaveLength(1);
+      expect(avoid[0]).not.toBe(2);
+    }
+  });
+
+  it('n-back variants differ in what counts as a match and the stream has real matches', () => {
+    expect(nBackN(3, 'letters')).toBe(2);
+    expect(nBackN(6, 'letters')).toBe(3);
+    expect(nBackN(3, 'dual')).toBe(1);
+    expect(nBackN(4, 'dual')).toBe(2);
+    expect(nBackN(8, 'dual')).toBe(3);
+    expect(nBackN(6, 'colour')).toBe(2);
+    expect(nBackN(7, 'colour')).toBe(3);
+    expect(nBackItemEquals({ letter: 'B', pos: 1 }, { letter: 'B', pos: 1 }, 'dual')).toBe(true);
+    expect(nBackItemEquals({ letter: 'B', pos: 1 }, { letter: 'B', pos: 2 }, 'dual')).toBe(false);
+    expect(nBackItemEquals({ shape: 'circle', colour: { n: 'Red' } }, { shape: 'square', colour: { n: 'Red' } }, 'colour')).toBe(true);
+    expect(nBackItemEquals({ shape: 'circle', colour: { n: 'Red' } }, { shape: 'circle', colour: { n: 'Blue' } }, 'colour')).toBe(false);
+    for (const slug of slugsOf('n-back')) {
+      const variant = NBACK_VARIANT_FOR[slug];
+      for (const level of [1, 4, 8]) {
+        const n = nBackN(level, variant);
+        const stream = makeNBackStream(variant, n);
+        expect(stream).toHaveLength(SESSION_TRIALS);
+        for (const i of [n + 1, n + 5]) expect(nBackItemEquals(stream[i], stream[i - n], variant), `${slug} ${i}`).toBe(true);
+      }
+    }
+  });
+});
+
+function scoringForEngine(engine) {
+  return (ENGINE_SCORING[engine] || []).join(' ');
+}
 
 function modelHas(set, value, label) {
   if (!set.has(value)) throw new Error(`${label}: question not from expected bank: ${value}`);

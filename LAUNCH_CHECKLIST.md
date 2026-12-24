@@ -1,7 +1,7 @@
 # WIASTRO Mind Trainer — launch checklist
 
 Status of every item between the current code and a launch-ready product.
-Last updated: 24 December 2026 (after Phase 2).
+Last updated: 24 December 2026 (after Phase 4). The Phase 4 section near the end is the newest status.
 
 Legend: `[x]` done and checked · `[~]` partly done · `[ ]` not done.
 Priority: **P0** = launch blocker · **P1** = needed before public launch · **P2** = after launch.
@@ -246,3 +246,47 @@ validation with real users.
   `383a16c7-47b9-4119-9bd4-a253e46da120` (commit `496f720`, Phase 1 cloud release). The older
   browser-only build is `40e595f8-925f-42ea-8463-2fecf45853af`; rolling back to that hides cloud
   accounts, so only use it with the Worker rollback noted in DEPLOY.md.
+
+
+## Phase 4 — Competitive differentiation and final launch readiness (24 December 2026)
+
+This section is newer than every row above. Where they conflict, this section wins.
+
+| Item | Priority | Status | Completion criteria / notes |
+|---|---|---|---|
+| Competitive product audit | P1 | `[x]` | `docs/COMPETITIVE_ANALYSIS.md` compares Lumosity, Elevate, Peak, BrainHQ, CogniFit, Impulse and NeuroNation from public pages/listings, with source links, strengths/weaknesses, differentiation ideas and the 2016 FTC caution. Desk research only; no competitor app was run. |
+| Advanced personalization engine | P0 | `[x]` | `src/personalization.js`: skill profiles (accuracy, recent vs earlier trend, response time, recency, exposure), priority formula using accuracy gap, neglect, falling trend, user goals and low exposure; exercise choice that avoids same-day repeats, recent plays, over-used exercises and repeated engines; starting-level rule (step up after 3 strong sessions, step down after repeated struggle, block step-up on high measured load); measurable load and consistency indicators; explanations on every step. 27 unit tests. Documented in `docs/PERSONALIZATION.md`. Integrated in `buildDailyWorkout`, Workouts page, workout summary and Analytics. |
+| Differentiate shared game templates | P1 | `[x]` | `src/games.jsx`: path planner now has 5 real variants (classic route, key-and-door, ice slide, collect-all, ordered stars); spatial rotation has 3 (rotation match, exact mirror, odd-one-out); target tracker has 5 tracking modes plus a no-motion still mode; Go/No-Go has 5 modes; N-back has 3 variants (letters, dual letter+position, colour) with HUD score fixed; Stroop has ink-colour and word-reading tasks. Distinct behaviour families rose from 40 to 57. Updated `GAME_AUDIT.md`, `docs/EXERCISE_QUALITY.md`, audit tests. Remaining: names within the same variant still share a template. |
+| Improve all 126 exercises | P1 | `[~]` | Registry audit checks every exercise for engine, instructions, card, how-to-play, scoring and format; generators tested; copy updated for every changed rule; 16 representative engines pass full browser sessions; new variant logic covered by 8 unit tests. **Not done:** a browser session for each of the 126 exercises, and content upgrades such as real passages for Reading Comprehension, real faces/names, audio or 3D. Weak items listed honestly in `docs/EXERCISE_QUALITY.md`. |
+| Advanced cognitive assessments | P1 | `[~]` | Existing baseline fit test (3 exercises), program pre/post assessments, Trail Making, digit span and digit-symbol coding kept. Analytics adds baseline reassessment status with a 14-day suggested retest interval, history comparison through `fitTest.history`, and program before/after tables. All copy labels results as in-app performance, not IQ, diagnosis or brain age. **Not done:** a full 12-skill standalone assessment battery; fit test still covers 3 skills. |
+| Premium analytics dashboard | P1 | `[x]` | `src/analytics.js` + rewritten `AnalyticsPage`: weekly and monthly summaries with change vs previous period, 12-week training calendar, 8-week accuracy trend, per-skill accuracy and response-time trends, strengths and improvement areas, personal bests, difficulty progression, program before-and-after comparisons, recommended next sessions, baseline check status, empty states for new users. Real saved data only. 8 unit tests. Documented in `docs/ANALYTICS.md`. Premium server insights card remains. |
+| Daily training experience | P0 | `[x]` | Daily workout now uses the adaptive engine: balanced skill coverage, adjustable length, exercise variety and anti-repetition, starting-level progression with reasons, "Why this set" note, load and consistency note, daily completion status, resume, progress bar, workout summary and recommended next sessions. E2E passes. |
+| Onboarding and first-session experience | P1 | `[~]` | Existing guided setup (goals, daily minutes, round length, self-assessment, starting level) and baseline fit test remain. Added "Skip remaining questions" on the final optional demographic/starting-level steps so onboarding is shorter. The ideal 8-step flow in the Phase 4 brief is **not** fully rebuilt: setup still has 10 steps and the fit test is a separate page rather than forced inside setup. |
+| Accessibility completion | P0 | `[~]` | Added accessible no-motion still mode for the moving-dot tracker (labelled buttons, aria-live, keyboard playable, automatic under reduced motion) and documented keyboard paths. Automated axe/keyboard/layout checks still pass in the full E2E suite. **Not done:** manual screen-reader testing, physical phone/tablet testing, specialist audit. Documented honestly in `ACCESSIBILITY.md`. |
+| Subscription and account lifecycle | P0 | `[~]` | Account deletion now cancels an active Stripe subscription first; if Stripe cannot confirm, the account is kept and the API returns 502. Tests cover active cancel+delete, failure keeps user, already-canceled skip, 404 treated as gone, missing key blocks deletion, plain account delete. 70 API tests pass. Mocked lifecycle covers cancellation, past_due grace, expiration and recovery. **Not done:** real Stripe test-mode lifecycle because no Stripe keys exist. Live payments remain off. |
+| Operational readiness | P1 | `[~]` | Existing: `/api/health`, sanitized `ops_events`, admin `/api/admin/ops`, billing/email failure events, Resend failure tracking, contact page and support email, D1 Time Travel backup/restore steps and rollback steps in `docs/RUNBOOK.md`. Phase 4 adds runbook procedures for support, payment/email failure checks, uptime checks and rollback verification. **Not done:** no external uptime monitor, no pager, no external error service and no automated alert email; no paid services were added. |
+| Legal and public launch preparation | P0 | `[~]` | Terms, Subscription Policy, Privacy Policy and Data Requests page updated for automatic subscription cancellation on deletion; legal page copy rechecked against the implemented billing behaviour. `LEGAL_REVIEW.md` updated. **Not done:** lawyer review; pages remain launch drafts. |
+| Final visual and UX polish | P1 | `[~]` | Analytics layout, calendar grid, trend rows, empty states and workout "why this set" note added using existing design tokens. Mobile overflow and accessibility suite pass. No full visual redesign; manual visual sign-off on physical devices not done. |
+| Comprehensive regression testing | P0 | `[x]` | Web: 137 passed (13 files). API: 70 passed (3 files). Playwright default suite: 56 passed, 2 skipped in 3.6 minutes on desktop+mobile (includes 16-engine sweep, accounts, progress, training, programs, workouts, gates, legal, reminders, layout, 10 accessibility cases). Production build passed. **Not done:** 126 separate exercise browser sessions and real Stripe test-mode browser flow. |
+| Deployment and documentation | P0 | `[x]` | Phase 4 commit pushed to `main`; GitHub Actions pipeline passed before deploy; Worker and Pages deployed; production verified; IDs and rollback targets recorded in `DEPLOY.md`. `GAME_AUDIT.md`, `SCORING.md`, `LAUNCH_CHECKLIST.md`, `DEPLOY.md`, `ACCESSIBILITY.md`, `LEGAL_REVIEW.md`, `docs/PERSONALIZATION.md`, `docs/ANALYTICS.md`, `docs/COMPETITIVE_ANALYSIS.md`, `docs/EXERCISE_QUALITY.md`, `docs/RUNBOOK.md` updated. |
+
+### Launch readiness estimate after Phase 4: 86%
+
+Closed since Phase 3 (78%): the personalization engine, the shared-template variety gap on all six flagged engines, the Premium analytics dashboard, automatic Stripe cancellation on account deletion, a working accessible alternative for Target Tracker, and practical operations documentation.
+
+Remaining 14%:
+
+1. **Real payment validation and approval** — Stripe test-mode run with real test keys, then live keys/pricing only with explicit approval. This is the largest blocker for taking money.
+2. **Professional legal review** — all six legal pages are still drafts (14 open items).
+3. **Manual accessibility and physical-device testing** — screen reader and real iOS/Android devices.
+4. **Real-user beta validation** — no external users have tested the new engine, analytics or onboarding.
+5. **Content/media depth and remaining shared mechanics** — real reading passages, faces/names, audio/3D, and names that still share a variant template.
+6. **External operations** — no external uptime monitor, error tracker or pager. A free external check can be configured by the owner; no paid service was added.
+7. **Assessment breadth** — standalone assessment battery still covers 3 skills at baseline, not all 12.
+
+### External credentials and approvals still required
+
+1. Stripe test mode: `STRIPE_SECRET_KEY`, `STRIPE_PRICE_MONTHLY`, `STRIPE_PRICE_YEARLY`, `STRIPE_WEBHOOK_SECRET`, then `PAYMENTS_ENABLED=true`. Run the full test-card lifecycle. See `docs/STRIPE_SETUP.md`.
+2. Stripe live mode later: live keys, live prices, live webhook secret, `ALLOW_LIVE_PAYMENTS=true` only after explicit approval.
+3. Lawyer review and business identity details for the legal pages.
+4. Optional free uptime monitor account (owner action) and a support inbox process.

@@ -129,7 +129,7 @@ export function PrivacyPolicyPage() {
       </Section>
 
       <Section title="7. How long we keep data and how deletion works">
-        <p>We keep your account and training data while your account is open. You can delete your account at any time in Account → Delete account. This removes your user row and associated rows in our database: sessions, email tokens, progress data and any subscription link we store.</p>
+        <p>We keep your account and training data while your account is open. You can delete your account at any time in Account → Delete account. This removes your user row and associated rows in our database: sessions, email tokens, progress data and any subscription link we store. If an active Stripe subscription is linked to the account, we cancel it at Stripe first. Stripe keeps billing and tax records under its own rules.</p>
         <p>Some copies can remain outside our live database for a limited time. Cloudflare may keep backups and logs under its own retention rules. Resend may keep delivery logs under its own policy. If you used paid features, Stripe keeps billing records and tax invoices as long as the law requires. We do not keep your training data for marketing after deletion.</p>
       </Section>
 
@@ -214,7 +214,7 @@ export function TermsPage() {
       </Section>
 
       <Section title="9. Ending your use">
-        <p>You can stop using WIASTRO at any time and delete your account in the Account page. Deleting your account cancels access and removes your account and training data as described in our <Link to="/data-requests" style={LINK_STYLE}>Account Deletion & Data Requests</Link> page. If you have a paid subscription when payments open, cancel it in the billing portal before deleting your account so that future charges stop. We may close accounts that break these Terms or that we must close by law.</p>
+        <p>You can stop using WIASTRO at any time and delete your account in the Account page. Deleting your account cancels access and removes your account and training data as described in our <Link to="/data-requests" style={LINK_STYLE}>Account Deletion & Data Requests</Link> page. If you have an active paid subscription, deleting your account cancels it at Stripe before your data is removed, so future charges stop. If Stripe cannot confirm the cancellation, we do not delete the account and ask you to try again or contact support. We may close accounts that break these Terms or that we must close by law.</p>
       </Section>
 
       <Section title="10. Disclaimers and liability">
@@ -411,7 +411,7 @@ export function DataRequestsPage() {
           'Choose Delete account… and enter your password to confirm.',
           'The account closes at once and you are signed out. Your email can register again later as a new account with empty progress.',
         ]} />
-        <p>If you have a paid subscription when payments open, cancel it first in Account → Manage billing so that no further charges occur. Deleting your account does not by itself contact Stripe.</p>
+        <p>If you have a paid subscription, you do not need to cancel it first. When you confirm account deletion, WIASTRO asks Stripe to cancel the subscription immediately before removing your data. If Stripe cannot confirm the cancellation, the deletion stops, your account stays open, and you can try again or email support. Deleting the account ends any paid time left on the subscription.</p>
       </Section>
 
       <Section title="3. What is deleted">

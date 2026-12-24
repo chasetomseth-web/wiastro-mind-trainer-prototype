@@ -340,3 +340,50 @@ would conflict with existing tables. Instead:
 5. Record Worker version ids and Pages deployment ids as rollback targets.
 6. Keep payments closed (`PAYMENTS_ENABLED` unset) until checkout has been tested in Stripe test
    mode and live payments are explicitly approved.
+
+
+## Phase 4 — operational readiness procedures
+
+No paid service or external subscription was added in Phase 4. Use existing Cloudflare, Resend, Stripe and the admin ops endpoint.
+
+### Health checks
+
+- `GET https://wiastro-api-prod.chasetomseth.workers.dev/api/health` returns `ok`, `env`, `emailConfigured`, `paymentsConfigured`, `paymentsEnabled`, `paymentsMode`. Use it as the first check in any incident.
+- `GET https://app.wiastro.com` and `GET https://app.wiastro.com/privacy` should return 200 and the current asset hash in the HTML.
+
+### External uptime check (owner action, free tiers exist)
+
+No monitor is configured today. To add one without paid services, create a free uptime-monitor account (for example a free HTTP monitor plan) and watch:
+
+1. `https://wiastro-api-prod.chasetomseth.workers.dev/api/health` expecting HTTP 200 and body containing `"ok":true`.
+2. `https://app.wiastro.com` expecting HTTP 200.
+
+Point alerts at the support mailbox. Do not add a paid plan without owner approval. Until a monitor exists, rely on Cloudflare analytics and user reports.
+
+### Error and failure visibility
+
+- `GET /api/admin/ops` (admin bearer token) returns counts, email failures and recent sanitized ops events. Use it after any report of failed email, failed payment or client error.
+- Client errors arrive through `POST /api/client-errors` and are sanitized (no emails, tokens or long token-like strings, max 5 per page session). Server errors and billing errors are also stored as sanitized events.
+- Email failures: Resend delivery failures are recorded by `trackEmail` without recipient addresses. Check `GET /api/admin/ops` for email failure counts before blaming the user's inbox.
+- Payment failures: `invoice.payment_failed` and subscription status changes are saved in `billing_events` and `ops_events`; the account keeps Premium during `past_due` retries and the Premium/Account screen shows the status. Stripe's own dashboard is the source for retry state.
+- There is **no automated alert email or pager yet**. A scheduled follow-up could email `OPS_ALERT_EMAIL` when new error events exist; it is not implemented and not claimed.
+
+### Support request workflow
+
+1. Users email `support@wiastro.com` or use `/contact` and `/data-requests`.
+2. Ask for the account email and, for game issues, the approximate time and exercise name. Never ask for a password.
+3. For data export or deletion requests where the user cannot sign in, verify control of the account email before acting. Prefer the in-app Account page buttons when the user can sign in.
+4. For billing issues once payments are open: use the Stripe dashboard to find the customer by email, check status and invoices, and direct the user to Account → Manage billing for card updates or cancellation.
+5. Do not paste passwords, tokens, session cookies or full card data into tickets, ops events or logs.
+
+### Account deletion with a subscription
+
+- `DELETE /api/account` cancels an active Stripe subscription immediately before removing data. If Stripe cannot confirm the cancellation, the API returns 502, keeps the account, and records `account.delete.cancel-failed` in ops/billing events. Retry after checking Stripe status and the Worker's Stripe key. Accounts with no subscription or an already-canceled one delete normally.
+
+### Database recovery and rollback verification
+
+- Backup: Cloudflare D1 Time Travel. Bookmark before each migration or risky release. Restore steps are in the backup section above; test a restore only into a non-production copy or with an explicit owner decision.
+- Worker rollback: `npx wrangler rollback <version-id> -c worker/wrangler.toml --env production`. Record the current version from `npx wrangler versions list` before deploying.
+- Pages rollback: Cloudflare dashboard → Pages → deployments → select the previous production deployment. Record its ID before each deploy.
+- Phase 4 rollback targets are in `DEPLOY.md`. Additive migrations mean an older Worker ignores the new columns/tables.
+- Rollback has not been exercised in production in Phase 4; verify the target version appears in `wrangler versions list` and deployment list rather than by rolling back the live site.

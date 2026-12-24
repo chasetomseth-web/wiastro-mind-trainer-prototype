@@ -6,6 +6,7 @@ import { ENGINES } from './games.jsx';
 import { pauseClock, resumeClock, resetClock } from './clock.js';
 import { buildDailyWorkout, buildPlanWorkout, currentDateKey, sessionLengthOf, targetStepsForLength } from './workouts.js';
 import { effectiveSessionMinutes, programNeedsPremium, FREE_MAX_SESSION_MINUTES, PREMIUM_MAX_SESSION_MINUTES, FREE_PROGRAM_IDS } from './entitlements.js';
+import { nextSessionSuggestions } from './personalization.js';
 import {
   PROGRAMS, PROGRAM_MAP, DIFFICULTIES, DIFFICULTY_KEYS,
   programProgress, programRecommendation, completionCriteria,
@@ -136,6 +137,13 @@ export function WorkoutsPage() {
             <p className="muted small">
               Built {daily.date}. One exercise for each of your neediest brain skills. Skills you score low on, skills you have not trained for a few days, and your focus areas come first. The set changes each day.
             </p>
+            {daily.personalization && (
+              <div className="notice" role="note">
+                <b>Why this set:</b> {daily.personalization.summary}
+                <div className="small" style={{ marginTop: 4 }}>{daily.personalization.fatigue.note}</div>
+                <div className="small" style={{ marginTop: 4 }}>Consistency: {daily.personalization.consistency.activeDaysLast14} active day{daily.personalization.consistency.activeDaysLast14 === 1 ? '' : 's'} in the last 14. Each exercise also states how its starting level was chosen.</div>
+              </div>
+            )}
             <label className="field">
               <span>Workout length: <b>{sessionLength} minutes</b> (3 to {maxLen})</span>
               <input
@@ -392,6 +400,23 @@ export function WorkoutSessionPage() {
           </div>
           <p className="muted small" style={{ marginTop: 10 }}>Scores measure performance on these tasks only. They are not a clinical assessment.</p>
         </div>
+        {!isAssessment && (() => {
+          const nextUp = nextSessionSuggestions(data, new Date(), 2);
+          if (!nextUp.length) return null;
+          return (
+            <div className="card">
+              <div className="cardhead"><h2>Recommended next sessions</h2><span className="pill">From your results</span></div>
+              <p className="muted small">Your next short sessions, chosen from weak, falling or neglected skills after this workout was saved.</p>
+              {nextUp.map((r) => (
+                <div key={r.slug} className="historyrow">
+                  <span><Link to={`/app/games/${r.slug}`}><strong>{r.name}</strong></Link><div className="muted small">{r.skillName} · level {r.level} · {r.reason}</div></span>
+                  <Link className="btn ghost sm" to={`/app/games/${r.slug}`}>Open</Link>
+                </div>
+              ))}
+              <Link className="btn primary sm" to="/app/workouts" style={{ marginTop: 8 }}>Back to today&apos;s workout</Link>
+            </div>
+          );
+        })()}
       </div>
     );
   }

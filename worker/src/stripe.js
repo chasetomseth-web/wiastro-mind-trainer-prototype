@@ -102,6 +102,20 @@ export function retrieveSubscription(env, subscriptionId) {
   return stripeRequest(env, 'GET', `/subscriptions/${encodeURIComponent(subscriptionId)}`);
 }
 
+// Cancel a subscription immediately (no further invoices or renewals).
+// A 404 / resource_missing means Stripe already has no live subscription, so
+// the caller can treat it as already canceled.
+export async function cancelSubscription(env, subscriptionId) {
+  try {
+    return await stripeRequest(env, 'DELETE', `/subscriptions/${encodeURIComponent(subscriptionId)}`);
+  } catch (err) {
+    if (err.status === 404 || err.stripeCode === 'resource_missing') {
+      return { id: subscriptionId, object: 'subscription', status: 'canceled', alreadyGone: true };
+    }
+    throw err;
+  }
+}
+
 // Verify a Stripe-Signature header: `t=<unix seconds>,v1=<hex hmac>[,v1=...]`.
 // The signed payload is `${t}.${rawBody}` with HMAC-SHA256 and the webhook secret.
 export async function verifyStripeSignature(rawBody, signatureHeader, secret, toleranceSec = 300) {

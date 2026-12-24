@@ -8,6 +8,7 @@
 
 import { GAMES, GAME_MAP, SKILLS, SKILL_MAP } from './data.js';
 import { getDifficulty } from './programs.js';
+import { recommendExercises } from './personalization.js';
 
 export const DEFAULT_START_LEVEL = 3;
 export const MAX_LEVEL = 10;
@@ -193,24 +194,21 @@ const totalsOf = (steps) => ({
 export function buildDailyWorkout(data, now = new Date()) {
   const tz = timeZoneOf(data);
   const dateKey = currentDateKey(now, tz);
-  const nowMs = (now instanceof Date ? now : new Date(now)).getTime();
-  const steps = [];
-  const usedEngines = new Set();
-  const usedSlugs = new Set();
-  const lastBySlug = lastPlayedBySlug(data);
   const target = targetStepsForLength(sessionLengthOf(data));
-  const ranked = rankSkills(data, now);
-  const options = { usedEngines, usedSlugs, todayKey: dateKey, dateKey, nowMs, lastBySlug, tz };
-
-  for (const skillRow of ranked) {
-    if (steps.length >= target) break;
-    const game = pickGameForSkill(skillRow.id, data, options);
-    if (!game) continue;
-    const step = makeStep(game.slug, data, { reason: reasonForSkill(skillRow) });
-    steps.push(step);
-    usedEngines.add(game.engine);
-    usedSlugs.add(game.slug);
-  }
+  // Phase 4: the adaptive engine picks the skills, exercises, levels and reasons.
+  // See src/personalization.js and docs/PERSONALIZATION.md.
+  const personal = recommendExercises(data, { count: target, now, sessionLength: sessionLengthOf(data) });
+  const steps = personal.steps.map((s) => ({
+    slug: s.slug,
+    name: s.name,
+    skill: s.skill,
+    skillName: s.skillName,
+    engine: s.engine,
+    minutes: s.minutes,
+    level: s.level,
+    reason: s.reason,
+    why: s.why,
+  }));
 
   return {
     date: dateKey,
@@ -220,6 +218,12 @@ export function buildDailyWorkout(data, now = new Date()) {
     steps,
     ...totalsOf(steps),
     goalMinutes: dailyGoalOf(data),
+    personalization: {
+      summary: personal.summary,
+      fatigue: personal.fatigue,
+      consistency: personal.consistency,
+      goalSkills: personal.goalSkills,
+    },
   };
 }
 

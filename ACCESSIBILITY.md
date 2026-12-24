@@ -123,3 +123,13 @@ npm run build
 ```
 
 Status after main-agent fixes (24 December 2026): **10 of 10 project cases pass** across desktop and mobile. The skip link was added to `AppLayout`, the password toggle now uses visible text "Show password" / "Hide password" with no aria-label mismatch, `.showbtn` is no longer excluded from the axe scan, auth error messages use `role="alert"`, and the auth panel is a `<main>` landmark. Axe scans of login/register and 7 pages pass with zero serious or critical violations. The remaining open work is manual screen-reader testing, an audio/text alternative for the canvas Target Tracker, and physical touch-device testing; these are listed below and in `LAUNCH_CHECKLIST.md`.
+
+
+## Phase 4 update (24 December 2026)
+
+- **Canvas Target Tracker alternative:** added a no-motion "still mode" inside the tracker engine (`src/games.jsx`). It uses no canvas and no animation: spot buttons are highlighted briefly, the status is announced through an `aria-live` region, and the player picks a labelled spot. It can be toggled with "Switch to still mode (no motion)" and turns on automatically when `prefers-reduced-motion: reduce` matches. Switching restarts the drill. The moving-dot canvas stays available and keeps its `role="img"` label that points to still mode.
+- **Keyboard:** Go/No-Go accepts Space/Enter; planner cells accept Enter/Space and the arrow pad is keyboard reachable; option buttons are native buttons; still mode is fully keyboard playable. Automated keyboard tests still pass. Not every timed drill is comfortable to play with assistive technology; time limits are part of the task.
+- **Reduced motion:** the existing global reduced-motion CSS plus the automatic tracker still mode.
+- **Screen reader / live feedback:** tracker still mode adds an `aria-live` status. Other engines still rely mostly on visible button text and feedback; a manual screen-reader pass has not been done.
+- **Small screens and touch:** Playwright runs 390×844 and 1440×900; analytics calendar scrolls horizontally inside its card, trend rows stack under 640 px, and the 44 px mobile target rules are unchanged.
+- **Still not done:** manual screen-reader testing, physical iOS/Android device testing, and an accessibility audit by a specialist. Do not claim these as done. See `docs/EXERCISE_QUALITY.md` for the browser coverage that actually ran.

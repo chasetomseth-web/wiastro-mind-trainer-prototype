@@ -154,3 +154,10 @@ The Stripe API calls, signature verification, webhook state changes, checkout/po
 gating and entitlement enforcement are covered by `worker/test/stripe.test.js` with a
 mocked Stripe API. A real test-mode checkout and webhook delivery still need to be run
 after the keys above are set.
+
+
+## Account deletion with an active subscription (Phase 4)
+
+`DELETE /api/account` now checks for a linked Stripe subscription first. If the subscription status is not `canceled` or `incomplete_expired`, the Worker sends `DELETE /v1/subscriptions/:id` to cancel it immediately. Only after Stripe confirms (or returns 404 / resource_missing) does the Worker remove the user and data.
+
+If the cancel call fails or Stripe is not configured for an account that has a subscription, the Worker returns HTTP 502 with a clear message, keeps the account and data, and records a sanitized ops/billing event. Users can retry or contact support. Test coverage is in `worker/test/stripe.test.js` with mocked Stripe responses. A real test-mode check of this path still requires test keys.

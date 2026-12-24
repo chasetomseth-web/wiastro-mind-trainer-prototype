@@ -222,12 +222,47 @@ function SequenceEngine({ game, level, onFinish }) {
 }
 
 /* ================= 2. N-back (3 exercises) ================= */
+// Three real variants: letter N-back, dual (letter + position) N-back, and
+// colour N-back where the shape is a distraction.
+export const NBACK_VARIANT_FOR = { 'n-back': 'letters', 'dual-memory': 'dual', 'cognitive-load': 'colour' };
+const NBACK_LETTERS = 'BDFHKLNPRTVX'.split('');
+const NBACK_SHAPES = ['circle', 'square', 'triangle', 'diamond'];
+const NBACK_COLOURS = [
+  { n: 'Red', c: '#dc2626' }, { n: 'Blue', c: '#2563eb' }, { n: 'Green', c: '#15803d' }, { n: 'Amber', c: '#b45309' },
+];
+export function nBackN(level, variant = 'letters') {
+  if (variant === 'dual') return level >= 8 ? 3 : level >= 4 ? 2 : 1;
+  if (variant === 'colour') return level >= 7 ? 3 : 2;
+  return level >= 6 ? 3 : 2;
+}
+export function nBackItemEquals(a, b, variant) {
+  if (!a || !b) return false;
+  if (variant === 'dual') return a.letter === b.letter && a.pos === b.pos;
+  if (variant === 'colour') return a.colour.n === b.colour.n;
+  return a === b;
+}
+export function makeNBackStream(variant, n, total = SESSION_TRIALS) {
+  const make = () => {
+    if (variant === 'dual') return { letter: pick(NBACK_LETTERS), pos: rnd(9) };
+    if (variant === 'colour') return { shape: pick(NBACK_SHAPES), colour: pick(NBACK_COLOURS) };
+    return pick(NBACK_LETTERS);
+  };
+  const stream = Array.from({ length: total }, make);
+  // Two guaranteed matches so the session tests both tapping and holding.
+  for (const i of [n + 1, n + 5]) {
+    if (i < total) {
+      const prev = stream[i - n];
+      stream[i] = variant === 'letters' ? prev : { ...prev };
+    }
+  }
+  return stream;
+}
 function NBackEngine({ game, level, onFinish }) {
   const timers = useTimers();
-  const n = level >= 6 ? 3 : 2;
+  const variant = NBACK_VARIANT_FOR[game.slug] || 'letters';
+  const n = nBackN(level, variant);
   const total = SESSION_TRIALS;
-  const letters = useMemo(() => 'BDFHKLNPRTVX'.split(''), []);
-  const [stream] = useState(() => Array.from({ length: total }, () => pick(letters)));
+  const [stream] = useState(() => makeNBackStream(variant, n, total));
   const [step, setStep] = useState(0);
   const [responded, setResponded] = useState(false);
   const [feedback, setFeedback] = useState(null);
@@ -235,23 +270,22 @@ function NBackEngine({ game, level, onFinish }) {
   const timesRef = useRef([]);
   const m = useMeasure();
   const respondedRef = useRef(false);
-  const caughtRef = useRef(0);
+  const windowMs = variant === 'dual' ? 2200 : variant === 'colour' ? 1600 : 1400;
 
   useEffect(() => {
-    if (step >= total) { finish(onFinish, scorer, timesRef.current, 2, { score: caughtRef.current * pointsForLevel(scorer.state.maxLevel) }); return; }
+    if (step >= total) { finish(onFinish, scorer, timesRef.current, 2); return; }
     respondedRef.current = false;
     setResponded(false);
     setFeedback(null);
     m.reset();
     timers.set(() => {
-      const isMatch = step >= n && stream[step] === stream[step - n];
+      const isMatch = step >= n && nBackItemEquals(stream[step], stream[step - n], variant);
       const ok = respondedRef.current === isMatch;
-      if (isMatch && respondedRef.current) caughtRef.current += 1;
       record(ok);
       timesRef.current.push(m.lap());
       setFeedback(isMatch ? (respondedRef.current ? 'Correct match' : 'You missed a match') : (respondedRef.current ? 'False alarm' : 'Correct, no match'));
       timers.set(() => setStep((s) => s + 1), 480);
-    }, 1400);
+    }, windowMs);
   }, [step]);
 
   const match = () => {
@@ -260,14 +294,47 @@ function NBackEngine({ game, level, onFinish }) {
     setResponded(true);
   };
 
+  useEffect(() => {
+    const onKey = (e) => {
+      if (clockPaused()) return;
+      if (e.code === 'Space' || e.key === ' ' || e.key === 'Enter') {
+        e.preventDefault();
+        if (!e.repeat) match();
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [step]);
+
+  const prompt = variant === 'dual'
+    ? `Tap MATCH only when BOTH the letter and the dot position repeat ${n} step${n === 1 ? '' : 's'} back`
+    : variant === 'colour'
+      ? `Tap MATCH when the COLOUR repeats ${n} steps back — ignore the shape`
+      : `Tap MATCH when the letter repeats ${n} steps back (N = ${n})`;
+  const item = stream[step];
   return (
     <div className="engine">
-      <div className="trialbar"><span>Step {Math.min(step + 1, total)} of {total}</span><Hud hud={hud} /><span>Tap MATCH when the letter repeats {n} steps back (N = {n})</span></div>
+      <div className="trialbar"><span>Step {Math.min(step + 1, total)} of {total}</span><Hud hud={hud} /><span>{feedback || prompt}</span></div>
       {step < total && (
         <>
-          <div className="nback-letter">{stream[step]}</div>
+          {variant === 'letters' && <div className="nback-letter">{item}</div>}
+          {variant === 'dual' && (
+            <>
+              <div className="nback-letter">{item.letter}</div>
+              <div role="img" aria-label={`Dot position ${item.pos + 1} of 9`} style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 44px)', gap: 6, justifyContent: 'center', margin: '0 auto 14px' }}>
+                {Array.from({ length: 9 }, (_, i) => (
+                  <span key={i} style={{ width: 44, height: 44, borderRadius: 10, background: i === item.pos ? 'var(--accent)' : 'var(--soft, #efeafc)', display: 'inline-block' }} />
+                ))}
+              </div>
+            </>
+          )}
+          {variant === 'colour' && (
+            <div style={{ display: 'flex', justifyContent: 'center', margin: '10px 0 18px' }}>
+              <Shape shape={item.shape} color={item.colour} size={86} />
+            </div>
+          )}
           <button className={'btn primary big' + (responded ? ' done' : '')} onClick={match} disabled={responded}>MATCH</button>
-          <p className="muted small">{feedback || ' '}</p>
+          <p className="muted small" aria-live="polite">{feedback || ' '}</p>
         </>
       )}
     </div>
@@ -455,16 +522,45 @@ function MatchEngine({ game, level, onFinish }) {
 }
 
 /* ================= 5. Target tracker (5 exercises) ================= */
-// One continuous block: dots keep moving. A correct click marks a new target straight away. Score = targets caught.
-function TrackEngine({ game, level, onFinish }) {
+// Five variants: single target, target preview (dots wait, then speed up),
+// two targets at once, no-colour-cue tracking, and two targets plus a red decoy.
+// Every variant also has an accessible 'still mode' (no canvas, no motion):
+// spots light up, then hide, and the player picks with labelled buttons.
+export const TRACK_MODE_FOR = {
+  'target-tracker': 'single',
+  'object-tracking': 'preview',
+  'divided-attention': 'two',
+  'peripheral-vision': 'nocue',
+  'multi-task-challenge': 'decoy',
+};
+export function trackConfig(slug, level = 3) {
+  const mode = TRACK_MODE_FOR[slug] || 'single';
+  const base = 4 + Math.min(3, Math.floor((level - 1) / 2));
+  switch (mode) {
+    case 'preview': return { mode, dots: base + 1, speed: 1.35, targets: 1, previewMs: 1100, highlightMs: 1200, uniform: false, decoy: false };
+    case 'two': return { mode, dots: base + 2, speed: 1, targets: 2, previewMs: 0, highlightMs: 1100, uniform: false, decoy: false };
+    case 'nocue': return { mode, dots: base + 1, speed: 1.2, targets: 1, previewMs: 0, highlightMs: 700, uniform: true, decoy: false };
+    case 'decoy': return { mode, dots: base + 2, speed: 1.15, targets: 2, previewMs: 0, highlightMs: 1100, uniform: false, decoy: true };
+    default: return { mode: 'single', dots: base, speed: 1, targets: 1, previewMs: 0, highlightMs: 1000, uniform: false, decoy: false };
+  }
+}
+export function pickTrackTargets(count, dotCount, decoy = -1, avoid = []) {
+  const pool = Array.from({ length: dotCount }, (_, i) => i).filter((i) => i !== decoy && !avoid.includes(i));
+  const picked = shuffle(pool).slice(0, Math.min(count, pool.length));
+  if (picked.length < count) {
+    const extra = Array.from({ length: dotCount }, (_, i) => i).filter((i) => i !== decoy && !picked.includes(i));
+    picked.push(...shuffle(extra).slice(0, count - picked.length));
+  }
+  return picked;
+}
+function TrackCanvas({ cfg, level, onFinish }) {
   const totalAttempts = SESSION_TRIALS;
-  const dotsCount = 4 + Math.min(3, Math.floor((level - 1) / 2));
   const canvasRef = useRef(null);
   const [phase, setPhase] = useState('run');
   const [msg, setMsg] = useState('Watch the highlighted dot.');
   const [caught, setCaught] = useState(0);
   const [attempts, setAttempts] = useState(0);
-  const stateRef = useRef({ dots: [], target: 0, raf: 0, highlightAt: 0 });
+  const stateRef = useRef({ dots: [], targets: [], decoy: -1, raf: 0, highlightAt: 0 });
   const attemptsRef = useRef(0);
   const caughtRef = useRef(0);
   const { scorer, record, hud } = useScorer(level);
@@ -477,30 +573,41 @@ function TrackEngine({ game, level, onFinish }) {
     const canvas = canvasRef.current;
     if (!canvas) return;
     const ctx = canvas.getContext('2d');
-    const dots = Array.from({ length: dotsCount }, () => ({
+    const dots = Array.from({ length: cfg.dots }, () => ({
       x: 40 + Math.random() * (W - 80), y: 40 + Math.random() * (H - 80),
       vx: (Math.random() - 0.5) * 220 + (Math.random() < 0.5 ? 70 : -70), vy: (Math.random() - 0.5) * 220 + (Math.random() < 0.5 ? 70 : -70),
     }));
-    stateRef.current = { dots, target: rnd(dotsCount), raf: 0, highlightAt: clockNow() };
+    const decoy = cfg.decoy ? cfg.dots - 1 : -1;
+    stateRef.current = { dots, targets: pickTrackTargets(cfg.targets, dots.length, decoy), decoy, raf: 0, highlightAt: clockNow() };
     m.reset();
     let last = clockNow();
     let raf = 0;
     const draw = (now) => {
       const dt = Math.min(0.05, (now - last) / 1000);
       last = now;
-      for (const d of dots) {
-        d.x += d.vx * dt; d.y += d.vy * dt;
-        if (d.x < R || d.x > W - R) { d.vx *= -1; d.x = Math.max(R, Math.min(W - R, d.x)); }
-        if (d.y < R || d.y > H - R) { d.vy *= -1; d.y = Math.max(R, Math.min(H - R, d.y)); }
+      const since = now - stateRef.current.highlightAt;
+      const holding = cfg.previewMs > 0 && since < cfg.previewMs;
+      if (!holding) {
+        for (const d of dots) {
+          d.x += d.vx * dt * cfg.speed; d.y += d.vy * dt * cfg.speed;
+          if (d.x < R || d.x > W - R) { d.vx *= -1; d.x = Math.max(R, Math.min(W - R, d.x)); }
+          if (d.y < R || d.y > H - R) { d.vy *= -1; d.y = Math.max(R, Math.min(H - R, d.y)); }
+        }
       }
       ctx.clearRect(0, 0, W, H);
       ctx.fillStyle = '#f6f4ff';
       ctx.fillRect(0, 0, W, H);
-      const since = now - stateRef.current.highlightAt;
       dots.forEach((d, i) => {
+        const isTarget = stateRef.current.targets.includes(i);
+        const isDecoy = i === stateRef.current.decoy;
         ctx.beginPath();
         ctx.arc(d.x, d.y, R, 0, Math.PI * 2);
-        ctx.fillStyle = i === stateRef.current.target ? (since < 1000 ? '#f59e0b' : '#6d28d9') : '#a78bfa';
+        let fill;
+        if (isDecoy) fill = '#b91c1c';
+        else if (isTarget && since < cfg.highlightMs) fill = '#f59e0b';
+        else if (cfg.uniform) fill = '#7c3aed';
+        else fill = isTarget ? '#6d28d9' : '#a78bfa';
+        ctx.fillStyle = fill;
         ctx.fill();
         ctx.lineWidth = 3;
         ctx.strokeStyle = '#fff';
@@ -518,10 +625,11 @@ function TrackEngine({ game, level, onFinish }) {
     const rect = canvasRef.current.getBoundingClientRect();
     const x = ((e.clientX - rect.left) / rect.width) * W;
     const y = ((e.clientY - rect.top) / rect.height) * H;
-    const { dots } = stateRef.current;
+    const { dots, targets, decoy } = stateRef.current;
     let best = -1, bestD = Infinity;
     dots.forEach((d, i) => { const dist = Math.hypot(d.x - x, d.y - y); if (dist < bestD) { bestD = dist; best = i; } });
-    const ok = best === stateRef.current.target && bestD < 40;
+    const hitDecoy = best === decoy && bestD < 40;
+    const ok = !hitDecoy && bestD < 40 && targets.includes(best);
     record(ok);
     timesRef.current.push(m.lap());
     attemptsRef.current += 1;
@@ -534,25 +642,143 @@ function TrackEngine({ game, level, onFinish }) {
       finish(onFinish, scorer, timesRef.current, 3, { score: caughtRef.current * pointsForLevel(st.maxLevel) });
       return;
     }
-    let next = rnd(dots.length);
-    if (next === stateRef.current.target && dots.length > 1) next = (next + 1) % dots.length;
-    stateRef.current.target = next;
+    stateRef.current.targets = pickTrackTargets(cfg.targets, dots.length, decoy, targets);
     stateRef.current.highlightAt = clockNow();
     m.reset();
-    setMsg(ok ? 'Caught it — new target marked. Follow it.' : 'Missed — new target marked. Follow it.');
+    setMsg(hitDecoy ? 'That was the red decoy — a miss. New target marked.' : ok ? (cfg.targets > 1 ? 'Caught one — new targets marked. Follow them.' : 'Caught it — new target marked. Follow it.') : 'Missed — new target marked. Follow it.');
   };
 
+  const prompt = cfg.mode === 'two' ? 'Two dots are highlighted. Follow both and click either one.'
+    : cfg.mode === 'decoy' ? 'Two dots are yours. Never click the red decoy.'
+      : cfg.mode === 'preview' ? 'Memorise your dot while they wait, then follow it when they move.'
+        : cfg.mode === 'nocue' ? 'Watch which dot is yours. After the highlight, all dots look the same.'
+          : 'Watch the highlighted dot.';
+  return (
+    <>
+      <div className="trialbar"><span>Targets caught: {caught} · Attempts {attempts} of {totalAttempts}</span><Hud hud={hud} /><span>{msg || prompt}</span></div>
+      <canvas ref={canvasRef} width={W} height={H} className="trackcanvas" onClick={onClick} role="img" aria-label="Moving dots. Use still mode for a keyboard and screen-reader version." />
+      <p className="muted small center">{prompt}</p>
+    </>
+  );
+}
+
+// Accessible still mode: no motion, no canvas. A spot is highlighted for a moment,
+// then hides, and the player picks the spot from labelled buttons.
+function TrackStill({ cfg, level, onFinish }) {
+  const timers = useTimers();
+  const totalAttempts = SESSION_TRIALS;
+  const spots = 8;
+  const [attempts, setAttempts] = useState(0);
+  const [caught, setCaught] = useState(0);
+  const [targets, setTargets] = useState([]);
+  const [picked, setPicked] = useState(-1);
+  const [phase, setPhase] = useState('show');
+  const [feedback, setFeedback] = useState('');
+  const { scorer, record, hud } = useScorer(level);
+  const timesRef = useRef([]);
+  const m = useMeasure();
+  const attemptsRef = useRef(0);
+  const caughtRef = useRef(0);
+
+  const begin = () => {
+    setTargets(pickTrackTargets(cfg.targets, spots));
+    setPicked(-1);
+    setFeedback('');
+    setPhase('show');
+    m.reset();
+    timers.set(() => setPhase('pick'), 1300);
+  };
+  useEffect(() => { begin(); }, []);
+
+  const choose = (i) => {
+    if (phase !== 'pick' || picked !== -1) return;
+    setPicked(i);
+    const ok = targets.includes(i);
+    record(ok);
+    timesRef.current.push(m.lap());
+    attemptsRef.current += 1;
+    setAttempts(attemptsRef.current);
+    if (ok) { caughtRef.current += 1; setCaught(caughtRef.current); }
+    const where = targets.map((t) => t + 1).join(' and ');
+    if (attemptsRef.current >= totalAttempts) {
+      setPhase('done');
+      setFeedback(ok ? 'Correct — session complete' : `The target was in spot ${where}. Session complete.`);
+      finish(onFinish, scorer, timesRef.current, 3, { score: caughtRef.current * pointsForLevel(scorer.state.maxLevel) });
+      return;
+    }
+    setPhase('feedback');
+    setFeedback(ok ? 'Correct — you found the target.' : `Miss — the target was in spot ${where}.`);
+    timers.set(begin, 1000);
+  };
+
+  const status = phase === 'show' ? `Remember spot ${targets.map((t) => t + 1).join(' and ')}.` : phase === 'pick' ? (cfg.targets > 1 ? 'Now choose either spot that was highlighted.' : 'Now choose the spot that was highlighted.') : feedback;
+  return (
+    <>
+      <div className="trialbar"><span>Targets caught: {caught} · Attempts {attempts} of {totalAttempts}</span><Hud hud={hud} /><span>Still mode · no motion</span></div>
+      <p className="center" role="status" aria-live="polite">{status}</p>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 10, maxWidth: 440, margin: '12px auto' }}>
+        {Array.from({ length: spots }, (_, i) => {
+          const isTarget = targets.includes(i);
+          const revealed = phase !== 'show' && phase !== 'pick';
+          const style = phase === 'show' && isTarget ? { background: '#b45309', color: '#fff' } : phase === 'feedback' && isTarget ? { background: '#15803d', color: '#fff' } : picked === i && !isTarget ? { background: '#b91c1c', color: '#fff' } : undefined;
+          return (
+            <button key={i} type="button" className="optionbtn" style={style} onClick={() => choose(i)} disabled={phase !== 'pick'} aria-label={`Spot ${i + 1}${phase === 'show' && isTarget ? ' (target)' : ''}${revealed && isTarget ? ' (was the target)' : ''}`}>
+              {i + 1}{phase === 'show' && isTarget ? ' ★' : ''}
+            </button>
+          );
+        })}
+      </div>
+    </>
+  );
+}
+function TrackEngine({ game, level, onFinish }) {
+  const cfg = trackConfig(game.slug, level);
+  const [still, setStill] = useState(() => {
+    try { return !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches); } catch (e) { return false; }
+  });
   return (
     <div className="engine">
-      <div className="trialbar"><span>Targets caught: {caught} · Attempts {attempts} of {totalAttempts}</span><Hud hud={hud} /><span>{msg}</span></div>
-      <canvas ref={canvasRef} width={W} height={H} className="trackcanvas" onClick={onClick} />
+      {still
+        ? <TrackStill key="still" cfg={cfg} level={level} onFinish={onFinish} />
+        : <TrackCanvas key="canvas" cfg={cfg} level={level} onFinish={onFinish} />}
+      <p className="center" style={{ marginTop: 10 }}>
+        <button type="button" className="btn ghost small" onClick={() => setStill((s) => !s)}>{still ? 'Use moving dots instead' : 'Switch to still mode (no motion)'}</button>
+      </p>
+      <p className="muted small center">Switching mode restarts this drill from the first attempt.</p>
     </div>
   );
 }
 
 /* ================= 6. Go / no-go (5 exercises) ================= */
+// Five variants: classic, visual distraction, sustained long block, reversed rule
+// (tap the red square, hold on the green circle) and a fast visual-detection block.
+export const GONOGO_MODE_FOR = {
+  'go-no-go': 'classic',
+  'distraction-control': 'distraction',
+  'sustained-focus': 'sustained',
+  'auditory-attention': 'reversal',
+  'visual-detection': 'speed',
+};
+export function goNoGoConfig(slug) {
+  switch (GONOGO_MODE_FOR[slug] || 'classic') {
+    case 'distraction': return { mode: 'distraction', windowMs: 900, gapMs: 380, goProb: 0.65, decoys: 3, tapOnSquare: false, feedbackMs: 320 };
+    case 'sustained': return { mode: 'sustained', windowMs: 1150, gapMs: 280, goProb: 0.55, decoys: 0, tapOnSquare: false, feedbackMs: 200 };
+    case 'reversal': return { mode: 'reversal', windowMs: 900, gapMs: 380, goProb: 0.65, decoys: 0, tapOnSquare: true, feedbackMs: 320 };
+    case 'speed': return { mode: 'speed', windowMs: 520, gapMs: 340, goProb: 0.75, decoys: 0, tapOnSquare: false, feedbackMs: 300 };
+    default: return { mode: 'classic', windowMs: 800, gapMs: 380, goProb: 0.65, decoys: 0, tapOnSquare: false, feedbackMs: 380 };
+  }
+}
+// Should the player tap on this signal, and was their decision correct?
+export function goNoGoOutcome(cfg, isSquare, responded) {
+  const shouldTap = cfg.tapOnSquare ? isSquare : !isSquare;
+  const ok = responded === shouldTap;
+  const falseStart = !shouldTap && responded;
+  return { shouldTap, ok, falseStart };
+}
+const DECOY_STYLES = ['#7c3aed', '#2563eb', '#64748b', '#0f766e'];
 function GoNoGoEngine({ game, level, onFinish }) {
   const timers = useTimers();
+  const cfg = goNoGoConfig(game.slug);
   const total = SESSION_TRIALS;
   const [trial, setTrial] = useState(0);
   const [stim, setStim] = useState(null);
@@ -565,24 +791,29 @@ function GoNoGoEngine({ game, level, onFinish }) {
 
   useEffect(() => {
     if (trial >= total) return;
-    const go = Math.random() < 0.65;
+    const isSquare = Math.random() >= cfg.goProb;
+    const decoys = cfg.decoys ? Array.from({ length: cfg.decoys }, (_, i) => ({
+      id: i, round: Math.random() < 0.5, x: 8 + Math.random() * 78, y: 8 + Math.random() * 74, color: pick(DECOY_STYLES), size: 18 + rnd(16),
+    })) : [];
     respondedRef.current = false;
-    setStim({ go });
+    setStim({ isSquare, decoys, tapped: false });
     setFeedback(null);
     m.reset();
     timers.set(() => {
-      const ok = go ? respondedRef.current : !respondedRef.current;
-      const falseStart = !go && respondedRef.current;
-      // A false start costs more than a missed GO or a slow correct tap.
-      if (falseStart) penaltyRef.current += pointsForLevel(scorer.state.level);
-      record(ok);
+      const res = goNoGoOutcome(cfg, isSquare, respondedRef.current);
+      // A false start costs more than a missed tap or a slow correct tap.
+      if (res.falseStart) penaltyRef.current += pointsForLevel(scorer.state.level);
+      record(res.ok);
       timesRef.current.push(m.lap());
-      setFeedback(go ? (respondedRef.current ? 'GO — correct' : 'You missed a GO') : (falseStart ? 'False start — that costs points' : 'Held back — correct'));
+      let msg;
+      if (res.shouldTap) msg = respondedRef.current ? (cfg.tapOnSquare ? 'GO — you tapped the red square' : 'GO — correct') : 'You missed the GO signal';
+      else msg = res.falseStart ? 'False start — that costs points' : (cfg.tapOnSquare ? 'Held back on green — correct' : 'Held back — correct');
+      setFeedback(msg);
       timers.set(() => {
         if (trial + 1 >= total) finish(onFinish, scorer, timesRef.current, 2, { score: Math.max(0, scorer.state.points - penaltyRef.current) });
         else setTrial((x) => x + 1);
-      }, 380);
-    }, 800);
+      }, cfg.feedbackMs);
+    }, cfg.windowMs);
   }, [trial]);
 
   const hit = () => {
@@ -591,7 +822,7 @@ function GoNoGoEngine({ game, level, onFinish }) {
     setStim((s) => (s ? { ...s, tapped: true } : s));
   };
 
-  // Space or Enter works as the GO tap, as the instruction line says.
+  // Space or Enter works as the tap, as the instruction line says.
   useEffect(() => {
     const onKey = (e) => {
       if (clockPaused()) return;
@@ -604,33 +835,46 @@ function GoNoGoEngine({ game, level, onFinish }) {
     return () => window.removeEventListener('keydown', onKey);
   }, [stim, trial]);
 
+  const prompt = cfg.mode === 'reversal' ? 'Tap the red square. Do not tap the green circle.'
+    : cfg.mode === 'distraction' ? 'Ignore the small shapes. Tap green circles only.'
+      : cfg.mode === 'speed' ? 'Fast block: tap green circles, hold on red.'
+        : cfg.mode === 'sustained' ? 'Long block: tap green circles, hold on red.'
+          : 'Tap green circles. Do not tap red squares.';
   return (
     <div className="engine">
-      <div className="trialbar"><span>Signal {Math.min(trial + 1, total)} of {total}</span><Hud hud={hud} /><span>Tap green circles. Do not tap red squares.</span></div>
-      <div className="gonogo-area" onClick={hit} role="button" aria-label="Go signal area">
-        {stim && (stim.go ? <div className={'gostim go' + (stim.tapped ? ' tapped' : '')}>GO</div> : <div className={'gostim nogo' + (stim.tapped ? ' tapped' : '')}>STOP</div>)}
+      <div className="trialbar"><span>Signal {Math.min(trial + 1, total)} of {total}</span><Hud hud={hud} /><span>{prompt}</span></div>
+      <div className="gonogo-area" onClick={hit} role="button" aria-label="Signal area" style={{ position: 'relative', overflow: 'hidden' }}>
+        {stim && stim.decoys.map((d) => (
+          <span key={d.id} aria-hidden="true" className="godecoy" style={{ position: 'absolute', left: d.x + '%', top: d.y + '%', width: d.size, height: d.size, background: d.color, borderRadius: d.round ? '50%' : 4, opacity: 0.55 }} />
+        ))}
+        {stim && (stim.isSquare
+          ? <div className={'gostim nogo' + (stim.tapped ? ' tapped' : '')}>{cfg.tapOnSquare ? 'TAP' : 'STOP'}</div>
+          : <div className={'gostim go' + (stim.tapped ? ' tapped' : '')}>{cfg.tapOnSquare ? 'HOLD' : 'GO'}</div>)}
       </div>
-      <p className="muted small center">{feedback || 'Tap the shape or press Space'}</p>
+      <p className="muted small center" aria-live="polite">{feedback || 'Tap the shape or press Space'}</p>
     </div>
   );
 }
 
 /* ================= 7. Stroop (2 exercises) ================= */
 const STROOP_COLORS = [
-  { n: 'Red', c: '#ef4444' }, { n: 'Blue', c: '#3b82f6' }, { n: 'Green', c: '#22c55e' }, { n: 'Yellow', c: '#eab308' },
+  { n: 'Red', c: '#b91c1c' }, { n: 'Blue', c: '#1d4ed8' }, { n: 'Green', c: '#15803d' }, { n: 'Yellow', c: '#a16207' },
 ];
+// Impulse Control asks for the ink colour; Rule Inhibition asks for the word
+// itself and requires the player to ignore the ink colour.
+export const STROOP_TASK_FOR = { 'impulse-control': 'ink', 'rule-inhibition': 'word' };
+export function makeStroopTrial(slug = 'impulse-control') {
+  const rule = STROOP_TASK_FOR[slug] || 'ink';
+  const ink = pick(STROOP_COLORS);
+  const others = STROOP_COLORS.filter((c) => c.n !== ink.n);
+  const word = pick(others);
+  return { ink, word, rule, answer: rule === 'word' ? word.n : ink.n };
+}
 function StroopEngine({ game, level, onFinish }) {
   const timers = useTimers();
   const total = SESSION_TRIALS;
-  const makeTrial = () => {
-    const ink = pick(STROOP_COLORS);
-    const others = STROOP_COLORS.filter((c) => c.n !== ink.n);
-    const word = pick(others);
-    // Live wording: always answer with the ink colour, never the word.
-    return { ink, word, rule: 'ink' };
-  };
   const [trial, setTrial] = useState(0);
-  const [round, setRound] = useState(makeTrial);
+  const [round, setRound] = useState(() => makeStroopTrial(game.slug));
   const [picked, setPicked] = useState(-1);
   const [feedback, setFeedback] = useState(null);
   const { scorer, record, hud } = useScorer(level);
@@ -643,7 +887,7 @@ function StroopEngine({ game, level, onFinish }) {
   const choose = (name) => {
     if (picked !== -1) return;
     setPicked(name);
-    const answer = round.rule === 'ink' ? round.ink.n : round.word.n;
+    const answer = round.answer;
     const ok = name === answer;
     const lvl = scorer.state.level;
     record(ok);
@@ -654,7 +898,7 @@ function StroopEngine({ game, level, onFinish }) {
     timers.set(() => {
       if (trial + 1 >= total) finish(onFinish, scorer, timesRef.current, 2, { score: scoreRef.current });
       else {
-        setRound(makeTrial());
+        setRound(makeStroopTrial(game.slug));
         setTrial((t) => t + 1);
         setPicked(-1);
         setFeedback(null);
@@ -662,14 +906,15 @@ function StroopEngine({ game, level, onFinish }) {
     }, 620);
   };
 
+  const inkTask = round.rule === 'ink';
   return (
     <div className="engine">
-      <div className="trialbar"><span>Trial {trial + 1} of {total}</span><Hud hud={hud} /><span>{feedback || 'Do not read the word — follow the rule'}</span></div>
-      <div className="rulebanner">{round.rule === 'ink' ? <>Choose the <b>INK COLOUR</b></> : <>Choose the <b>WORD</b> (ignore the ink)</>}</div>
+      <div className="trialbar"><span>Trial {trial + 1} of {total}</span><Hud hud={hud} /><span>{feedback || (inkTask ? 'Do not read the word — choose the ink colour' : 'Do not read the ink — choose the word')}</span></div>
+      <div className="rulebanner">{inkTask ? <>Choose the <b>INK COLOUR</b></> : <>Choose the <b>WORD</b> (ignore the ink)</>}</div>
       <div className="stroopword" style={{ color: round.ink.c }}>{round.word.n.toUpperCase()}</div>
       <div className="optiongrid four">
         {STROOP_COLORS.map((c) => (
-          <button key={c.n} className={'optionbtn' + (picked !== -1 ? ((round.rule === 'ink' ? round.ink.n : round.word.n) === c.n ? ' good' : picked === c.n ? ' bad' : '') : '')} onClick={() => choose(c.n)} disabled={picked !== -1}>{c.n}</button>
+          <button key={c.n} className={'optionbtn' + (picked !== -1 ? (round.answer === c.n ? ' good' : picked === c.n ? ' bad' : '') : '')} onClick={() => choose(c.n)} disabled={picked !== -1}>{c.n}</button>
         ))}
       </div>
     </div>
@@ -1068,30 +1313,91 @@ const rotateCw = (m) => m[0].map((_, i) => m.map((row) => row[i]).reverse());
 const rotateN = (m, k) => { let r = m; for (let i = 0; i < ((k % 4) + 4) % 4; i++) r = rotateCw(r); return r; };
 const mirrorM = (m) => m.map((row) => [...row].reverse());
 const mkey = (m) => m.flat().join('');
-export function makeRotateRound() {
+// Three tasks: find a rotation, find the exact mirror image (rotations are
+// traps), or find the one option that is NOT a rotation (it is mirrored).
+export const ROTATE_TASK_FOR = {
+  'mental-rotation': 'rotation',
+  '3d-shapes': 'rotation',
+  'spatial-match': 'rotation',
+  'spatial-puzzles': 'rotation',
+  'mirror-image': 'mirror',
+  'visual-transformation': 'mirror',
+  'cube-rotation': 'odd',
+  'shape-assembly': 'odd',
+};
+export const rotateTask = (slug) => ROTATE_TASK_FOR[slug] || 'rotation';
+const isAsymmetric = (m) => {
+  const forms = new Set([0, 1, 2, 3].map((k) => mkey(rotateN(m, k))));
+  return [0, 1, 2, 3].every((k) => !forms.has(mkey(rotateN(mirrorM(m), k))));
+};
+export function makeRotateRound(slug = 'mental-rotation') {
+  const task = rotateTask(slug);
+  const bases = ROT_BASES.filter(isAsymmetric);
+  const pool = bases.length ? bases : ROT_BASES;
+  if (task === 'mirror') {
+    // Correct = exact mirror image. Distractors = three rotations of the target.
+    for (let tries = 0; tries < 60; tries++) {
+      const base = pick(pool);
+      const target = rotateN(base, rnd(4));
+      const correct = mirrorM(target);
+      const rots = shuffle([0, 1, 2, 3].map((k) => rotateN(target, k)));
+      const wrong = rots.slice(0, 3);
+      const keys = new Set([mkey(correct), ...wrong.map(mkey)]);
+      if (keys.size === 4) {
+        return { target, task, options: shuffle([{ m: correct, correct: true }, ...wrong.map((m) => ({ m, correct: false }))]) };
+      }
+    }
+    const base = pool[0];
+    const target = base;
+    const correct = mirrorM(target);
+    const wrong = [rotateN(target, 0), rotateN(target, 1), rotateN(target, 2)];
+    return { target, task, options: shuffle([{ m: correct, correct: true }, ...wrong.map((m) => ({ m, correct: false }))]) };
+  }
+  if (task === 'odd') {
+    // Correct = the one option that is NOT a rotation of the target (it is mirrored).
+    for (let tries = 0; tries < 60; tries++) {
+      const base = pick(pool);
+      const target = rotateN(base, rnd(4));
+      const rots = shuffle([0, 1, 2, 3].map((k) => rotateN(target, k)));
+      const wrong = rots.slice(0, 3);
+      const odd = rotateN(mirrorM(target), rnd(4));
+      const keys = new Set([mkey(odd), ...wrong.map(mkey)]);
+      if (keys.size === 4 && !wrong.some((m) => mkey(m) === mkey(odd))) {
+        return { target, task, options: shuffle([{ m: odd, correct: true }, ...wrong.map((m) => ({ m, correct: false }))]) };
+      }
+    }
+    const target = pool[0];
+    const odd = mirrorM(target);
+    const wrong = [rotateN(target, 0), rotateN(target, 1), rotateN(target, 2)];
+    return { target, task, options: shuffle([{ m: odd, correct: true }, ...wrong.map((m) => ({ m, correct: false }))]) };
+  }
   const base = pick(ROT_BASES);
   const target = rotateN(base, rnd(4));
   const correct = rotateN(target, 1 + rnd(3));
+  // Every other rotation of the target is ALSO a correct answer, so traps must
+  // never be rotations of the target. Traps are mirrored copies or other shapes.
+  const targetRots = new Set([0, 1, 2, 3].map((k) => mkey(rotateN(target, k))));
   const seen = new Set([mkey(correct)]);
   const wrong = [];
   const addWrong = (c) => {
     if (wrong.length >= 3) return;
     const k = mkey(c);
-    if (seen.has(k)) return;
+    if (seen.has(k) || targetRots.has(k)) return;
     seen.add(k);
     wrong.push({ m: c, correct: false });
   };
-  // Every option set needs a close mirrored distractor.
-  for (const step of [0, 1, 2, 3]) addWrong(rotateN(mirrorM(correct), step));
-  addWrong(mirrorM(target));
-  for (const step of [1, 2, 3]) addWrong(rotateN(target, step));
+  // Close mirrored distractors first.
+  for (const step of shuffle([0, 1, 2, 3])) {
+    addWrong(rotateN(mirrorM(target), step));
+    addWrong(rotateN(mirrorM(correct), step));
+  }
   for (const b of shuffle(ROT_BASES)) {
     if (b === base) continue;
     addWrong(rotateN(b, rnd(4)));
     addWrong(mirrorM(rotateN(b, rnd(4))));
     if (wrong.length >= 3) break;
   }
-  return { target, options: shuffle([{ m: correct, correct: true }, ...wrong.slice(0, 3)]) };
+  return { target, task: 'rotation', options: shuffle([{ m: correct, correct: true }, ...wrong.slice(0, 3)]) };
 }
 function MiniGrid({ m, size = 8 }) {
   return (
@@ -1103,8 +1409,9 @@ function MiniGrid({ m, size = 8 }) {
 function RotateEngine({ game, level, onFinish }) {
   const timers = useTimers();
   const total = SESSION_TRIALS;
+  const task = rotateTask(game.slug);
   const [trial, setTrial] = useState(0);
-  const [round, setRound] = useState(() => makeRotateRound());
+  const [round, setRound] = useState(() => makeRotateRound(game.slug));
   const [picked, setPicked] = useState(-1);
   const [feedback, setFeedback] = useState(null);
   const { scorer, record, hud } = useScorer(level);
@@ -1113,17 +1420,19 @@ function RotateEngine({ game, level, onFinish }) {
 
   useEffect(() => { m.reset(); }, [trial]);
 
+  const prompt = task === 'mirror' ? 'Find the exact mirror image (flipped, not turned)' : task === 'odd' ? 'Find the shape that is NOT a rotation (it is mirrored)' : 'Find the same shape, turned (not flipped)';
+  const wrongMsg = task === 'mirror' ? 'Not quite — that option is turned, not mirrored' : task === 'odd' ? 'Not quite — that one is a rotation. Find the mirrored shape.' : 'Not quite — look for the same shape, turned only';
   const choose = (i) => {
     if (picked !== -1) return;
     setPicked(i);
     const ok = round.options[i].correct;
     record(ok);
     timesRef.current.push(m.lap());
-    setFeedback(ok ? 'Correct' : 'Not quite — look for the same shape, turned only');
+    setFeedback(ok ? 'Correct' : wrongMsg);
     timers.set(() => {
       if (trial + 1 >= total) finish(onFinish, scorer, timesRef.current, 3);
       else {
-        setRound(makeRotateRound());
+        setRound(makeRotateRound(game.slug));
         setTrial((t) => t + 1);
         setPicked(-1);
         setFeedback(null);
@@ -1133,7 +1442,8 @@ function RotateEngine({ game, level, onFinish }) {
 
   return (
     <div className="engine">
-      <div className="trialbar"><span>Round {trial + 1} of {total}</span><Hud hud={hud} /><span>{feedback || 'Find the same shape, turned (not flipped)'}</span></div>
+      <div className="trialbar"><span>Round {trial + 1} of {total}</span><Hud hud={hud} /><span>{feedback || prompt}</span></div>
+      <div className="rulebanner">{task === 'mirror' ? <>Pick the <b>MIRROR IMAGE</b></> : task === 'odd' ? <>Pick the one that is <b>NOT A ROTATION</b></> : <>Pick the <b>ROTATED</b> shape</>}</div>
       <div className="refitem rotref"><MiniGrid m={round.target} size={13} /></div>
       <div className="optiongrid four">
         {round.options.map((o, i) => (
@@ -1329,47 +1639,213 @@ function WordAnalogyEngine({ game, level, onFinish }) {
 }
 
 /* ================= 15. Path planner (13 exercises) ================= */
-export function plannerDistance(n, walls) {
-  const key = (r, c) => r * n + c;
-  if (walls.has(0) || walls.has(n * n - 1)) return -1;
-  const q = [[0, 0, 0]];
-  const seen = new Set([0]);
+// Five variants: classic route, key-and-door (collect the key, then reach the
+// locked goal), ice slide (slide until a wall or the edge), collect all stars
+// (visit every star, then reach the goal), and ordered stars (visit 1, 2, 3 in
+// order, then reach the goal). Every variant keeps a move limit and gives full
+// points at the shortest solution.
+export const PLANNER_VARIANT_FOR = {
+  'route-optimizer': 'classic',
+  'tower-planner': 'classic',
+  'move-minimizer': 'classic',
+  'spatial-navigation': 'classic',
+  'constraint-challenge': 'classic',
+  'resource-manager': 'key-door',
+  'goal-tracker': 'key-door',
+  'pirate-passage': 'key-door',
+  'strategic-planner': 'ice-slide',
+  'working-strategy': 'ice-slide',
+  'planning-under-pressure': 'ice-slide',
+  'multi-step-mission': 'collect-all',
+  'priority-planner': 'ordered-stars',
+};
+export const PLANNER_BEHAVIOUR = {
+  classic: 'grid-route-planner',
+  'key-door': 'key-door-planner',
+  'ice-slide': 'ice-slide-planner',
+  'collect-all': 'collect-all-planner',
+  'ordered-stars': 'ordered-star-planner',
+};
+export const plannerVariant = (slug) => PLANNER_VARIANT_FOR[slug] || 'classic';
+const DIRS = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+const wallSetOf = (walls) => (walls instanceof Set ? walls : new Set(walls || []));
+const cellNeighbours = (n, walls, cell) => {
+  const ws = wallSetOf(walls);
+  const r = Math.floor(cell / n), c = cell % n;
+  const out = [];
+  for (const [dr, dc] of DIRS) {
+    const nr = r + dr, nc = c + dc;
+    if (nr < 0 || nc < 0 || nr >= n || nc >= n) continue;
+    const nk = nr * n + nc;
+    if (!ws.has(nk)) out.push(nk);
+  }
+  return out;
+};
+// Shortest step count between two cells on a plain grid.
+export function plannerPathDistance(n, walls, from, to) {
+  const ws = wallSetOf(walls);
+  if (ws.has(from) || ws.has(to)) return -1;
+  const q = [[from, 0]];
+  const seen = new Set([from]);
   while (q.length) {
-    const [r, c, d] = q.shift();
-    if (r === n - 1 && c === n - 1) return d;
-    for (const [dr, dc] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
-      const nr = r + dr, nc = c + dc;
-      if (nr < 0 || nc < 0 || nr >= n || nc >= n) continue;
-      const k = key(nr, nc);
-      if (walls.has(k) || seen.has(k)) continue;
-      seen.add(k);
-      q.push([nr, nc, d + 1]);
+    const [cur, d] = q.shift();
+    if (cur === to) return d;
+    for (const nk of cellNeighbours(n, ws, cur)) {
+      if (seen.has(nk)) continue;
+      seen.add(nk);
+      q.push([nk, d + 1]);
     }
   }
   return -1;
 }
-export function makePlannerRound(level) {
-  const n = level >= 6 ? 5 : 4;
-  const wallCount = Math.min(5, 2 + Math.floor((level - 3) / 2));
-  for (let tries = 0; tries < 100; tries++) {
-    const cells = shuffle(Array.from({ length: n * n - 2 }, (_, i) => i + 1));
-    const walls = new Set(cells.slice(0, wallCount));
-    const dist = plannerDistance(n, walls);
-    if (dist > 0 && dist <= n + 2) {
-      return { n, walls: Array.from(walls), dist, allowed: dist + 3 };
+export function plannerDistance(n, walls) {
+  return plannerPathDistance(n, walls, 0, n * n - 1);
+}
+// One slide: keep moving in a direction until a wall, the edge or the goal stops you.
+export function iceSlideStep(n, walls, from, dr, dc, goal = n * n - 1) {
+  const ws = wallSetOf(walls);
+  let cur = from;
+  let moved = false;
+  for (;;) {
+    const r = Math.floor(cur / n) + dr, c = (cur % n) + dc;
+    if (r < 0 || c < 0 || r >= n || c >= n) break;
+    const nk = r * n + c;
+    if (ws.has(nk)) break;
+    cur = nk;
+    moved = true;
+    if (cur === goal) break;
+  }
+  return moved ? cur : null;
+}
+export function iceSlideDistance(n, walls, from = 0, to = n * n - 1) {
+  const ws = wallSetOf(walls);
+  if (ws.has(from) || ws.has(to)) return -1;
+  const q = [[from, 0]];
+  const seen = new Set([from]);
+  while (q.length) {
+    const [cur, d] = q.shift();
+    for (const [dr, dc] of DIRS) {
+      const end = iceSlideStep(n, ws, cur, dr, dc, to);
+      if (end === null || end === cur) continue;
+      if (end === to) return d + 1;
+      if (seen.has(end)) continue;
+      seen.add(end);
+      q.push([end, d + 1]);
     }
   }
-  return { n: 4, walls: [5], dist: 6, allowed: 9 };
+  return -1;
+}
+function starsDistance(n, walls, stars, ordered) {
+  const ws = wallSetOf(walls);
+  const goal = n * n - 1;
+  const k = stars.length;
+  const full = (1 << k) - 1;
+  const keyOf = (pos, mask) => pos * (k + 1) + mask;
+  const q = [[0, 0, 0]]; // pos, mask (collected bits or next star index), steps
+  const seen = new Set([keyOf(0, 0)]);
+  while (q.length) {
+    const [pos, mask, d] = q.shift();
+    const done = ordered ? mask >= k : mask === full;
+    if (pos === goal && done) return d;
+    for (const nb of cellNeighbours(n, ws, pos)) {
+      let nextMask = mask;
+      const bit = stars.indexOf(nb);
+      if (ordered) {
+        if (bit === mask) nextMask = mask + 1;
+      } else if (bit >= 0 && !(mask & (1 << bit))) {
+        nextMask = mask | (1 << bit);
+      }
+      const key = keyOf(nb, nextMask);
+      if (seen.has(key)) continue;
+      seen.add(key);
+      q.push([nb, nextMask, d + 1]);
+    }
+  }
+  return -1;
+}
+// Shortest number of moves for any planner round. Returns -1 when unsolvable.
+export function plannerSolve(round) {
+  const { n, variant = 'classic' } = round;
+  const walls = wallSetOf(round.walls);
+  const goal = n * n - 1;
+  if (variant === 'key-door') {
+    const a = plannerPathDistance(n, walls, 0, round.key);
+    const b = plannerPathDistance(n, walls, round.key, goal);
+    return a < 0 || b < 0 ? -1 : a + b;
+  }
+  if (variant === 'ice-slide') return iceSlideDistance(n, walls);
+  if (variant === 'collect-all' || variant === 'ordered-stars') return starsDistance(n, walls, round.stars || [], variant === 'ordered-stars');
+  return plannerPathDistance(n, walls, 0, goal);
+}
+const plannerAllowance = (variant, dist) => dist + (variant === 'ice-slide' ? 2 : variant === 'collect-all' || variant === 'ordered-stars' ? 4 : 3);
+export function makePlannerRound(level = 3, slug = 'route-optimizer') {
+  const variant = plannerVariant(slug);
+  if (variant === 'classic') {
+    const n = level >= 6 ? 5 : 4;
+    const wallCount = Math.min(5, 2 + Math.floor((level - 3) / 2));
+    for (let tries = 0; tries < 100; tries++) {
+      const cells = shuffle(Array.from({ length: n * n - 2 }, (_, i) => i + 1));
+      const walls = new Set(cells.slice(0, wallCount));
+      const dist = plannerDistance(n, walls);
+      if (dist > 0 && dist <= n + 2) {
+        return { n, walls: Array.from(walls), dist, allowed: dist + 3, variant: 'classic' };
+      }
+    }
+    return { n: 4, walls: [5], dist: 6, allowed: 9, variant: 'classic' };
+  }
+  if (variant === 'ice-slide') {
+    for (let tries = 0; tries < 120; tries++) {
+      const n = 4;
+      const wallCount = Math.min(4, 2 + Math.floor((level - 3) / 2) + rnd(2));
+      const cells = shuffle(Array.from({ length: n * n - 2 }, (_, i) => i + 1));
+      const walls = new Set(cells.slice(0, wallCount));
+      const dist = iceSlideDistance(n, walls);
+      if (dist >= 2 && dist <= 9) return { n, walls: Array.from(walls), dist, allowed: plannerAllowance('ice-slide', dist), variant };
+    }
+    return { n: 4, walls: [], dist: 2, allowed: 4, variant: 'ice-slide' };
+  }
+  if (variant === 'key-door') {
+    const n = level >= 6 ? 5 : 4;
+    const wallCount = Math.min(5, 2 + Math.floor((level - 3) / 2));
+    for (let tries = 0; tries < 120; tries++) {
+      const cells = shuffle(Array.from({ length: n * n - 2 }, (_, i) => i + 1));
+      const walls = new Set(cells.slice(0, wallCount));
+      const key = pick(cells.slice(wallCount));
+      const dist = plannerSolve({ n, walls, key, variant });
+      if (dist > 2 && dist <= n * n - 4) return { n, walls: Array.from(walls), key, dist, allowed: plannerAllowance('key-door', dist), variant };
+    }
+    const fallback = { n: 4, walls: [], key: 5, variant: 'key-door' };
+    const dist = plannerSolve(fallback);
+    return { ...fallback, dist, allowed: plannerAllowance('key-door', dist) };
+  }
+  // collect-all and ordered-stars: 4x4 grid with 2 stars (3 from level 5).
+  const n = 4;
+  const starCount = level >= 5 ? 3 : 2;
+  const wallCount = Math.min(3, 1 + Math.floor((level - 3) / 2) + rnd(1));
+  for (let tries = 0; tries < 160; tries++) {
+    const cells = shuffle(Array.from({ length: n * n - 2 }, (_, i) => i + 1));
+    const walls = new Set(cells.slice(0, wallCount));
+    const stars = cells.slice(wallCount, wallCount + starCount);
+    const dist = plannerSolve({ n, walls, stars, variant });
+    if (dist > 3 && dist <= 20) return { n, walls: Array.from(walls), stars, dist, allowed: plannerAllowance(variant, dist), variant };
+  }
+  const fallback = { n, walls: [], stars: [5, 10, 14].slice(0, starCount), variant };
+  const dist = plannerSolve(fallback);
+  return { ...fallback, dist, allowed: plannerAllowance(variant, dist) };
 }
 function PathPlannerEngine({ game, level, onFinish }) {
   const timers = useTimers();
   const total = SESSION_TRIALS;
+  const variant = plannerVariant(game.slug);
   const [trial, setTrial] = useState(0);
-  const [round, setRound] = useState(() => makePlannerRound(level));
+  const [round, setRound] = useState(() => makePlannerRound(level, game.slug));
   const [pos, setPos] = useState(0);
   const [moves, setMoves] = useState(0);
   const [locked, setLocked] = useState(false);
   const [feedback, setFeedback] = useState(null);
+  const [hasKey, setHasKey] = useState(false);
+  const [collected, setCollected] = useState([]);
+  const [nextStar, setNextStar] = useState(0);
   const { scorer, record, hud } = useScorer(level);
   const timesRef = useRef([]);
   const scoreRef = useRef(0);
@@ -1377,20 +1853,41 @@ function PathPlannerEngine({ game, level, onFinish }) {
 
   useEffect(() => { m.reset(); }, [trial]);
 
-  const move = (dr, dc) => {
-    if (locked) return;
+  const applyStep = (nk, stepCost) => {
     const n = round.n;
-    const r = Math.floor(pos / n), c = pos % n;
-    const nr = r + dr, nc = c + dc;
-    if (nr < 0 || nc < 0 || nr >= n || nc >= n) return;
-    const nk = nr * n + nc;
-    if (round.walls.includes(nk)) return;
-    const nextMoves = moves + 1;
+    const goal = n * n - 1;
+    const nextMoves = moves + stepCost;
     setPos(nk);
     setMoves(nextMoves);
-    const reached = nk === n * n - 1;
-    if (reached) {
-      // Full points at the minimum step count; each extra step costs 4 points.
+    let newHasKey = hasKey;
+    let newCollected = collected;
+    let newNext = nextStar;
+    let note = '';
+    if (variant === 'key-door' && nk === round.key && !hasKey) {
+      newHasKey = true;
+      setHasKey(true);
+      note = 'Key collected. ';
+    }
+    if (variant === 'collect-all' || variant === 'ordered-stars') {
+      const bit = round.stars.indexOf(nk);
+      if (bit >= 0) {
+        if (variant === 'collect-all' && !collected.includes(bit)) {
+          newCollected = [...collected, bit];
+          setCollected(newCollected);
+          note = `Star ${bit + 1} collected. `;
+        } else if (variant === 'ordered-stars' && bit === nextStar) {
+          newNext = nextStar + 1;
+          setNextStar(newNext);
+          note = `Star ${bit + 1} collected. `;
+        }
+      }
+    }
+    let won = nk === goal;
+    if (variant === 'key-door') won = nk === goal && newHasKey;
+    if (variant === 'collect-all') won = nk === goal && newCollected.length === round.stars.length;
+    if (variant === 'ordered-stars') won = nk === goal && newNext >= round.stars.length;
+    if (won) {
+      // Full points at the shortest solution; each extra move costs 4 points.
       const extra = Math.max(0, nextMoves - round.dist);
       const pts = Math.max(0, pointsForLevel(scorer.state.level) - extra * 4);
       scoreRef.current += pts;
@@ -1403,13 +1900,47 @@ function PathPlannerEngine({ game, level, onFinish }) {
       record(false);
       timesRef.current.push(m.lap());
       setLocked(true);
-      setFeedback('Out of moves — the goal was not reached');
+      setFeedback(variant === 'key-door' && !newHasKey ? 'Out of moves — the key was not collected' : 'Out of moves — the goal was not reached');
       timers.set(nextRound, 750);
+    } else if (note) {
+      setFeedback(note.trim());
+    } else if (nk === goal && variant !== 'classic' && variant !== 'ice-slide') {
+      setFeedback(variant === 'key-door' ? 'The goal is locked — collect the key first.' : variant === 'collect-all' ? 'Collect every star before you finish.' : 'Visit the numbered stars in order first.');
+    } else {
+      setFeedback(null);
     }
+  };
+  const move = (dr, dc) => {
+    if (locked) return;
+    const n = round.n;
+    const r = Math.floor(pos / n), c = pos % n;
+    const nr = r + dr, nc = c + dc;
+    if (nr < 0 || nc < 0 || nr >= n || nc >= n) return;
+    const nk = nr * n + nc;
+    if (round.walls.includes(nk)) return;
+    if (variant === 'key-door' && nk === n * n - 1 && !hasKey) {
+      setFeedback('The goal is locked — collect the key first.');
+      return;
+    }
+    if (variant === 'ice-slide') {
+      const end = iceSlideStep(n, round.walls, pos, dr, dc);
+      if (end === null) return;
+      applyStep(end, 1);
+      return;
+    }
+    applyStep(nk, 1);
   };
   // Clicking a neighbouring cell moves one step, as the live instructions say.
   const clickCell = (i) => {
     const n = round.n;
+    if (variant === 'ice-slide') {
+      const r = Math.floor(pos / n), c = pos % n;
+      const nr = Math.floor(i / n), nc = i % n;
+      if (nr === r && nc === c) return;
+      if (nr !== r && nc !== c) return;
+      move(nr - r, nc - c);
+      return;
+    }
     const r = Math.floor(pos / n), c = pos % n;
     const nr = Math.floor(i / n), nc = i % n;
     if (Math.abs(nr - r) + Math.abs(nc - c) !== 1) return;
@@ -1418,27 +1949,44 @@ function PathPlannerEngine({ game, level, onFinish }) {
   function nextRound() {
     if (trial + 1 >= total) finish(onFinish, scorer, timesRef.current, 3, { score: scoreRef.current });
     else {
-      setRound(makePlannerRound(scorer.state.level));
+      setRound(makePlannerRound(scorer.state.level, game.slug));
       setPos(0);
       setMoves(0);
       setLocked(false);
+      setHasKey(false);
+      setCollected([]);
+      setNextStar(0);
       setFeedback(null);
       setTrial((t) => t + 1);
     }
   }
 
   const n = round.n;
+  const goal = n * n - 1;
+  const prompt = variant === 'key-door' ? 'Collect the key, then reach the goal in the allowed moves'
+    : variant === 'ice-slide' ? 'Slide until a wall or the edge. Reach the goal in the allowed slides.'
+      : variant === 'collect-all' ? 'Collect every star, then reach the goal'
+        : variant === 'ordered-stars' ? 'Visit the stars in order (1, 2, 3…), then reach the goal'
+          : 'Move to the star in the allowed moves';
+  const collectedCount = variant === 'collect-all' ? collected.length : Math.min(nextStar, round.stars ? round.stars.length : 0);
   return (
     <div className="engine">
-      <div className="trialbar"><span>Round {trial + 1} of {total}</span><Hud hud={hud} /><span>{feedback || 'Move to the star in the allowed moves'}</span></div>
+      <div className="trialbar"><span>Round {trial + 1} of {total}</span><Hud hud={hud} /><span>{feedback || prompt}</span></div>
       <div className="plannergrid" style={{ gridTemplateColumns: `repeat(${n}, 1fr)` }}>
         {Array.from({ length: n * n }, (_, i) => {
           const isPlayer = i === pos;
-          const isGoal = i === n * n - 1;
+          const isGoal = i === goal;
           const isWall = round.walls.includes(i);
+          const isKey = variant === 'key-door' && i === round.key;
+          const keyDone = isKey && hasKey;
+          const starIdx = (variant === 'collect-all' || variant === 'ordered-stars') && round.stars ? round.stars.indexOf(i) : -1;
+          const isStar = starIdx >= 0;
+          const starDone = isStar && (variant === 'collect-all' ? collected.includes(starIdx) : starIdx < nextStar);
+          const lockedGoal = isGoal && variant === 'key-door' && !hasKey;
+          const label = isWall ? 'Blocked cell' : isGoal ? (lockedGoal ? 'Locked goal cell' : 'Goal cell') : isPlayer ? 'Your cell' : isKey ? (keyDone ? 'Key cell (collected)' : 'Key cell') : isStar ? (starDone ? `Star ${starIdx + 1} (collected)` : `Star ${starIdx + 1}`) : 'Grid cell';
           return (
-            <div key={i} className={'plannercell' + (isWall ? ' wall' : '') + (isGoal ? ' goal' : '') + (isPlayer ? ' player' : '')} role="button" tabIndex={isWall || locked ? -1 : 0} aria-label={isWall ? 'Blocked cell' : isGoal ? 'Goal cell' : isPlayer ? 'Your cell' : 'Grid cell'} onClick={() => { if (!isWall) clickCell(i); }} onKeyDown={(e) => { if ((e.key === 'Enter' || e.key === ' ') && !isWall) { e.preventDefault(); clickCell(i); } }}>
-              {isPlayer ? '●' : isWall ? '' : isGoal ? '★' : ''}
+            <div key={i} className={'plannercell' + (isWall ? ' wall' : '') + (isGoal ? ' goal' : '') + (isPlayer ? ' player' : '') + (isKey && !keyDone ? ' key' : '') + (isStar && !starDone ? ' star' : '') + (lockedGoal ? ' locked' : '')} role="button" tabIndex={isWall || locked ? -1 : 0} aria-label={label} onClick={() => { if (!isWall) clickCell(i); }} onKeyDown={(e) => { if ((e.key === 'Enter' || e.key === ' ') && !isWall) { e.preventDefault(); clickCell(i); } }}>
+              {isPlayer ? '●' : isWall ? '' : isKey && !keyDone ? '🔑' : isStar && !starDone ? (variant === 'ordered-stars' ? String(starIdx + 1) : '★') : isGoal ? (lockedGoal ? '🔒' : '★') : ''}
             </div>
           );
         })}
@@ -1451,7 +1999,11 @@ function PathPlannerEngine({ game, level, onFinish }) {
         </div>
         <button className="optionbtn" onClick={() => move(1, 0)} disabled={locked} aria-label="Move down">↓</button>
       </div>
-      <p className="muted small">Moves used: {moves} of {round.allowed} · shortest path is {round.dist} moves</p>
+      <p className="muted small">
+        {variant === 'key-door' ? `Key: ${hasKey ? 'collected' : 'not yet'} · ` : null}
+        {(variant === 'collect-all' || variant === 'ordered-stars') ? `Stars collected: ${collectedCount} of ${round.stars.length} · ` : null}
+        {variant === 'ice-slide' ? `Slides used: ${moves} of ${round.allowed} · shortest solution is ${round.dist} slides` : `Moves used: ${moves} of ${round.allowed} · shortest solution is ${round.dist} moves`}
+      </p>
     </div>
   );
 }
@@ -1650,35 +2202,41 @@ export const ENGINE_META = {
     live: true,
     instructions: {
       'Route Optimizer': 'Click a cell next to the one you are on to move one step. Only up, down, left and right count, and blocked cells cannot be used. Fewer steps scores higher.',
-      'Pirate Passage': 'Click a cell next to the one you are on to move one step. Only up, down, left and right count. Blocked cells cannot be used, and fewer steps scores higher.',
+      'Pirate Passage': 'A key and a locked goal appear on the grid. Move onto the key first, then reach the goal. Only up, down, left and right count, and blocked cells cannot be used.',
       'Tower Planner': 'Build the route by clicking neighboring cells. Reach the goal without using blocked cells. The shortest route scores best.',
-      'Resource Manager': 'Each click moves you one cell. Plan the route before you commit. Fewer steps scores higher.',
+      'Resource Manager': 'Collect the key before you reach the goal. Each click moves you one cell, and you must stay within the move limit. Blocked cells cannot be used.',
       'Move Minimizer': 'Click your way across the grid to the goal. Every extra step costs you. Blocked cells are out of bounds.',
       'Constraint Challenge': 'Work within the grid. Move one cell at a time and finish at the goal. Fewer steps is better.',
-      'Multi-Step Mission': 'Plan ahead, then click neighboring cells to move. Reach the goal without crossing blocked cells.',
-      'Strategic Planner': 'Think the route through before clicking. Reach the goal in as few moves as possible.',
+      'Multi-Step Mission': 'Stars appear on the grid. Step on every star, then reach the goal before the move limit runs out. Click a neighboring cell to move one step.',
+      'Strategic Planner': 'Each move slides you in a straight line until a wall or the edge stops you. Plan your slides so you end on the goal within the slide limit.',
       'Spatial Navigation': 'Move one cell per click, up, down, left or right. Blocked cells force a detour. Shorter routes score higher.',
-      'Priority Planner': 'Plan before you move. Click neighboring cells to reach the goal. Extra steps lower your score.',
-      'Working Strategy': 'Every click is a step. Get to the goal without using blocked cells. Fewer steps means a higher score.',
-      'Goal Tracker': 'Plan the path and move one cell at a time. Blocked cells cannot be crossed. Shorter is better.',
-      'Planning Under Pressure': 'Click your way to the goal, one cell per move. Keep the step count down.',
+      'Priority Planner': 'Three numbered stars appear. Step on star 1, then star 2, then star 3, then reach the goal. Stars must be visited in order, and extra steps cost points.',
+      'Working Strategy': 'Every move is a slide: you keep going until a wall or the edge stops you. Use the fewest slides to land on the goal.',
+      'Goal Tracker': 'Find the key, pick it up, then make your way to the locked goal. Each click is one step, and blocked cells cannot be crossed.',
+      'Planning Under Pressure': 'Slide in a straight line until a wall or the edge stops you. Choose each direction carefully to reach the goal before the slide limit.',
     },
     cards: {
       'Route Optimizer': 'Draw a route across the grid from start to goal in as few steps as you can.',
-      'Pirate Passage': 'Draw a route across the grid from start to goal in as few steps as you can.',
+      'Pirate Passage': 'Grab the key first, then reach the locked goal in as few steps as you can.',
       'Tower Planner': 'Plot a path from start to goal, one step at a time.',
-      'Resource Manager': 'Reach the goal in as few moves as possible, avoiding blocked cells.',
+      'Resource Manager': 'Collect the key and then reach the goal without running out of moves.',
       'Move Minimizer': 'Find the shortest route to the goal and draw it.',
       'Constraint Challenge': 'Route around the blocked cells to reach the goal.',
-      'Multi-Step Mission': 'Draw a step-by-step route to the goal on the grid.',
-      'Strategic Planner': 'Plan the shortest path and draw it across the grid.',
+      'Multi-Step Mission': 'Visit every star on the grid, then finish at the goal.',
+      'Strategic Planner': 'Slide across the grid and stop on the goal in as few slides as possible.',
       'Spatial Navigation': 'Navigate the grid from start to goal in as few steps as you can.',
-      'Priority Planner': 'Work out the most efficient route and draw it to the goal.',
-      'Working Strategy': 'Draw a route from start to goal, keeping it as short as you can.',
-      'Goal Tracker': 'Reach the goal by clicking neighboring cells on the grid.',
-      'Planning Under Pressure': 'Find and draw the shortest route to the goal.',
+      'Priority Planner': 'Collect the numbered stars in order, then reach the goal.',
+      'Working Strategy': 'Slide until a wall stops you and reach the goal in few slides.',
+      'Goal Tracker': 'Pick up the key, then step onto the locked goal.',
+      'Planning Under Pressure': 'Slide from wall to wall and land on the goal before you run out of slides.',
     },
     how: ['A grid appears with a start cell and a goal cell.', 'Click a cell next to the one you are on to draw your route, one step at a time.', 'You can only move up, down, left or right — never diagonally.', "Blocked cells can't be used. Reach the goal to finish.", 'Fewer steps scores higher.'],
+    howBySlug: {
+      ...Object.fromEntries(['resource-manager', 'goal-tracker', 'pirate-passage'].map((slug) => [slug, ['A grid appears with a key cell and a locked goal.', 'Move onto the key first. The goal stays locked until you hold the key.', 'Then click neighbouring cells to reach the goal. Only up, down, left and right count.', 'Blocked cells cannot be used, and you must reach the goal within the allowed moves.', 'Fewer steps scores higher.']])),
+      ...Object.fromEntries(['strategic-planner', 'working-strategy', 'planning-under-pressure'].map((slug) => [slug, ['A grid appears with walls and a goal cell.', 'Press a direction: you slide in that line until a wall or the edge stops you. You also stop if you reach the goal.', 'Each slide counts as one move, whatever the distance.', 'Plan the order of slides to land on the goal within the slide limit.', 'Fewer slides scores higher.']])),
+      'multi-step-mission': ['A grid appears with stars, walls and a goal cell.', 'Click neighbouring cells to move one step at a time.', 'Step on every star on the grid in any order.', 'After the last star, reach the goal before you run out of moves.', 'Fewer steps scores higher.'],
+      'priority-planner': ['A grid appears with three numbered stars and a goal cell.', 'Click neighbouring cells to move one step at a time.', 'Visit the stars in order: 1 first, then 2, then 3. A later star does not count early.', 'After the last star, reach the goal before you run out of moves.', 'Fewer steps scores higher.'],
+    },
     demo: 'route',
     secondary: ['Problem-Solving', 'Spatial Reasoning'],
   },
@@ -1781,23 +2339,27 @@ export const ENGINE_META = {
       'Mental Rotation': 'Turn the shape in your head and choose the rotated version. A mirrored or altered shape is wrong even when it looks close.',
       '3D Shapes': 'Look at the grid shape on the left and turn it in your head (in the plane). Choose the option that is the same shape rotated, not flipped or altered.',
       'Spatial Match': 'Rotate the shape mentally. Pick the option that is the same shape, turned. Mirrored shapes are wrong.',
-      'Mirror Image': 'Turn the shape in your head. Choose the rotated version. A mirrored copy does not count.',
-      'Shape Assembly': 'Mentally rotate the shape and find its match. Watch for options that are flipped.',
-      'Visual Transformation': 'Rotate the shape mentally, then choose the option that matches. Altered shapes are wrong even when close.',
-      'Cube Rotation': 'Picture the grid shape turning in the plane and pick the option that results. Flips and edits are not matches.',
+      'Mirror Image': 'This task asks for the mirror image. Choose the exact flipped copy of the shape. The other options are only turned, so they are wrong.',
+      'Shape Assembly': 'Three options are the same shape simply turned. One option is mirrored instead. Find the one that is NOT a rotation.',
+      'Visual Transformation': 'Flip the shape across in your head and choose the exact mirror image. Rotated copies are traps, not answers.',
+      'Cube Rotation': 'This variant asks for the odd one out: three options are rotations of the grid shape and one is mirrored. Pick the one that is NOT a rotation.',
       'Spatial Puzzles': 'Rotate mentally and compare. Only a true rotation is correct.',
     },
     cards: {
       'Mental Rotation': 'A shape is shown — pick the option that is the same shape turned.',
       '3D Shapes': 'A shape is shown — pick the option that is the same shape turned.',
       'Spatial Match': 'Find the option that matches the shape when rotated.',
-      'Mirror Image': 'Pick the option that is the same shape turned, not flipped.',
-      'Shape Assembly': 'Work out which option is the shape rotated into a new position.',
-      'Visual Transformation': 'Track the shape through rotation and pick the matching option.',
-      'Cube Rotation': 'Turn the shape in your head and choose the rotated version.',
+      'Mirror Image': 'Pick the exact mirror image of the shape, not a rotated copy.',
+      'Shape Assembly': 'Spot the one option that is mirrored instead of rotated.',
+      'Visual Transformation': 'Flip the shape and choose the exact mirror image.',
+      'Cube Rotation': 'Find the option that is NOT a rotation of the shape.',
       'Spatial Puzzles': 'Choose the option that shows the shape rotated.',
     },
     how: ['A shape appears on the left of the screen.', 'Picture it turning in your head — turning, not flipping.', 'Pick the option that is the same shape rotated.', 'A mirrored or altered shape is wrong even when it looks close.', 'Your score comes from correct answers.'],
+    howBySlug: {
+      ...Object.fromEntries(['mirror-image', 'visual-transformation'].map((slug) => [slug, ['A shape appears on the left of the screen.', 'Picture it flipped across, like a reflection in a mirror.', 'Pick the option that is the exact mirror image.', 'The other options are the same shape only turned in the plane, so they are wrong.', 'Your score comes from correct answers.']])),
+      ...Object.fromEntries(['cube-rotation', 'shape-assembly'].map((slug) => [slug, ['A grid shape appears as the reference.', 'Three of the options are the reference shape turned in the plane.', 'One option is mirrored instead of turned.', 'Pick the one option that is NOT a rotation of the reference.', 'Your score comes from correct answers.']])),
+    },
     demo: 'rotation',
     secondary: ['Spatial Reasoning', 'Working Memory'],
   },
@@ -1884,19 +2446,25 @@ export const ENGINE_META = {
     live: true,
     instructions: {
       'Go No-Go': 'A green circle means tap GO straight away. A red square means do nothing at all. Tapping on a red square costs more than a slow answer.',
-      'Distraction Control': 'A shape appears in the middle. A green circle means tap GO straight away and a red square means do nothing. Tapping on a red square costs more than a slow answer.',
-      'Sustained Focus': 'Shapes appear one at a time. Tap GO on every green circle and stay still on every red square. False starts count against you.',
-      'Auditory Attention': 'Each signal is a visual shape in this version (there is no audio). A green circle means tap GO. A red square means no action at all.',
-      'Visual Detection': 'Tap GO when a green circle appears and do nothing when a red square does. Accuracy and speed both feed your score.',
+      'Distraction Control': 'Small coloured shapes also appear around the signal. Ignore them. A large green circle means tap GO straight away and a large red square means do nothing. Tapping on a red square costs points.',
+      'Sustained Focus': 'A longer, slower block of signals appears. Tap GO on every green circle and stay still on every red square. The gaps between signals are shorter, so keep your attention steady.',
+      'Auditory Attention': 'This version is visual and has no audio. The rule is reversed: tap the red square as soon as it appears, and hold still on the green circle. Tapping on a green circle is a false start and costs points.',
+      'Visual Detection': 'A fast block: each signal is shown for about half a second. Tap GO when a green circle flashes and do nothing when a red square appears. Most signals are green, so stay alert.',
     },
     cards: {
       'Go No-Go': 'Tap GO on green circles and hold still on red squares.',
-      'Distraction Control': 'Tap GO on green circles and hold still on red squares.',
-      'Sustained Focus': 'React to green circles and ignore red squares for the whole block.',
-      'Auditory Attention': 'Tap GO on green circles and hold back on red squares. This version shows shapes and has no audio.',
-      'Visual Detection': 'Spot the go signal and hold back on the stop signal.',
+      'Distraction Control': 'Ignore the small shapes around the signal and tap only on large green circles.',
+      'Sustained Focus': 'Keep steady over a long, slow block: tap green circles, hold on red squares.',
+      'Auditory Attention': 'Reversed rule, visual only: tap red squares and hold on green circles.',
+      'Visual Detection': 'Fast green or red signals — tap green circles and hold on red squares.',
     },
     how: ['A shape appears in the middle of the screen.', 'A green circle means go: tap GO as soon as you see one.', 'A red square means stop: do nothing at all.', 'Tapping on a red square is a false start and costs you more than a slow answer.', 'Your score comes from fast, correct reactions.'],
+    howBySlug: {
+      'distraction-control': ['A large signal appears in the middle while small coloured shapes sit around it.', 'Ignore the small shapes: they are distractions and do not count.', 'Tap GO as soon as you see a large green circle.', 'Do nothing at all when a large red square appears. Tapping costs points.', 'Your score comes from fast, correct reactions.'],
+      'sustained-focus': ['Signals appear one at a time in a longer, slower block with short gaps.', 'Tap GO as soon as you see a green circle.', 'Do nothing at all when a red square appears.', 'A false start on a red square costs points.', 'Stay steady to the end of the block.'],
+      'auditory-attention': ['This version is visual only. There is no audio.', 'The rule is reversed: tap the red square as soon as it appears.', 'Hold still on the green circle. Tapping a green circle is a false start and costs points.', 'Tap the signal area or press Space or Enter to respond.', 'Your score comes from fast, correct reactions.'],
+      'visual-detection': ['Signals flash quickly, one at a time, for about half a second each.', 'Tap GO as soon as you see a green circle.', 'Do nothing when a red square appears.', 'Most signals are green, so keep watching closely.', 'Your score comes from fast, correct reactions.'],
+    },
     demo: 'go-no-go',
     secondary: ['Attention', 'Self-Control & Planning'],
   },
@@ -1927,19 +2495,25 @@ export const ENGINE_META = {
     live: true,
     instructions: {
       'Target Tracker': 'One dot is highlighted as yours, then the highlight fades and they all move. Follow yours with your eyes and click it. A correct click marks a new target.',
-      'Object Tracking': 'Several dots appear and one is highlighted as yours. The highlight fades and they all move; follow yours with your eyes and click it. Each correct click marks a new target.',
-      'Divided Attention': 'One dot is highlighted before everything starts moving. Keep your eyes on it as the highlight fades and click it. A correct click sets a new target.',
-      'Peripheral Vision': 'Dots move around the screen and one of them is yours. Follow it without losing it and click it. Each hit sets a fresh target.',
-      'Multi-Task Challenge': 'One dot is marked as yours, then the marks vanish and everything moves. Track your dot and click it. A correct click marks a new one.',
+      'Object Tracking': 'The dots hold still while one is highlighted as yours for a moment. Then they start moving faster, and the highlight fades. Follow your dot and click it. A correct click marks a new target.',
+      'Divided Attention': 'Two dots are highlighted as yours at the same time. The highlight fades and they move. Track both dots and click either one. Clicking a non-target dot is a miss.',
+      'Peripheral Vision': 'One dot is highlighted very briefly. After that, every dot has the same colour, so you must follow yours by its movement alone. Click your dot to score.',
+      'Multi-Task Challenge': 'Two dots are highlighted as yours, and one extra red dot is a decoy. Follow your two dots and click either one. Never click the red decoy — it counts as a miss.',
     },
     cards: {
       'Target Tracker': 'Follow one moving dot among several and click it when asked.',
-      'Object Tracking': 'Follow one moving dot among several and click it when asked.',
-      'Divided Attention': 'Track your dot through a crowd of moving dots and click it.',
-      'Peripheral Vision': 'Keep your eyes on a moving target and catch it before it changes.',
-      'Multi-Task Challenge': 'Follow your own moving dot and click it among the others.',
+      'Object Tracking': 'Memorise your dot while they wait, then follow it when they speed up.',
+      'Divided Attention': 'Track two moving dots at once and click either of your targets.',
+      'Peripheral Vision': 'Follow your dot by movement alone after every dot turns the same colour.',
+      'Multi-Task Challenge': 'Track two targets at once and avoid the red decoy dot.',
     },
     how: ['Several dots appear and one of them is highlighted. That is your target — note where it is.', 'The dots start moving and the highlight fades away.', 'Follow your dot with your eyes and click it before it changes again.', 'A correct click marks a new target and the dots keep moving.', 'Your score comes from how many targets you catch.'],
+    howBySlug: {
+      'object-tracking': ['Several dots appear and one is highlighted while they hold still. Memorise your dot.', 'After a moment the dots speed up and the highlight fades.', 'Follow your dot through the crowd and click it.', 'A correct click marks a new target, holds still, then speeds up again.', 'Your score comes from how many targets you catch.'],
+      'divided-attention': ['Several dots appear and two are highlighted. Both are your targets.', 'The highlight fades and the dots all move.', 'Follow both dots and click either one of your targets.', 'Clicking any other dot counts as a miss and marks a new pair of targets.', 'Your score comes from how many targets you catch.'],
+      'peripheral-vision': ['Several dots appear and one is highlighted for a very short time.', 'After that, every dot is the same colour. There is no colour cue left.', 'Follow your dot by its movement and click it.', 'A correct click marks a new target with a brief highlight.', 'Your score comes from how many targets you catch.'],
+      'multi-task-challenge': ['Several dots appear, plus one red decoy dot. Two dots are highlighted as yours.', 'The highlight fades and all the dots move, including the red decoy.', 'Click either of your two target dots. Do not click the red decoy or any other dot.', 'A wrong click counts as a miss and marks a new pair of targets.', 'Your score comes from how many targets you catch.'],
+    },
     demo: 'tracking',
     secondary: ['Attention', 'Working Memory'],
   },
@@ -1968,16 +2542,20 @@ export const ENGINE_META = {
     // Live wording: one instruction and one card line per exercise, one shared how-to-play list and one shared demo for the engine.
     live: true,
     instructions: {
-      'N-Back Challenge': 'Tap Match only when the current letter matches the one shown a set number of steps earlier, which the screen states. Stay still for every other letter. Tapping on a non-match counts against your accuracy.',
-      'Dual Memory': 'Letters appear one at a time. Tap Match only when the current letter matches the one shown a set number of steps earlier. Tapping on a non-match costs accuracy.',
-      'Cognitive Load': 'Letters arrive one at a time. Tap Match when the current letter is the same as the one a set number of steps back. Stay still otherwise, since most items are not matches.',
+      'N-Back Challenge': 'Letters appear one at a time. Tap Match only when the current letter matches the one shown N steps earlier, where N is shown on screen (2, or 3 from level 6). Stay still for every other letter. Each correct decision earns points for your level.',
+      'Dual Memory': 'Each step shows a letter and a dot position on a 3×3 grid at the same time. Tap Match only when BOTH the letter and the dot position match the step N steps back. N starts at 1 and rises with your level. Each step allows more time for two features.',
+      'Cognitive Load': 'Coloured shapes appear one at a time. Tap Match only when the COLOUR matches the one N steps back (N is shown on screen). Ignore the shape — it changes as a distraction and never counts.',
     },
     cards: {
       'N-Back Challenge': 'Letters appear one by one — tap Match when one repeats a set number of steps back.',
-      'Dual Memory': 'Items appear one by one — tap Match when one repeats a set number of steps back.',
-      'Cognitive Load': 'Keep the last few items in mind and spot when one repeats.',
+      'Dual Memory': 'A letter and a dot position appear together — tap Match when both repeat N steps back.',
+      'Cognitive Load': 'Coloured shapes appear — tap Match when the colour repeats N steps back, whatever the shape.',
     },
-    how: ['Letters appear one at a time, a couple of seconds apart.', 'Tap Match only when the letter on screen is the same as the one a set number of steps back — the screen tells you how many.', 'Stay still for every other letter. Most of them are not matches.', 'Tapping Match on a wrong letter counts against your accuracy.', 'Keep going to the end of the block. Your score comes from the matches you caught.'],
+    how: ['Letters appear one at a time, a couple of seconds apart.', 'Tap Match only when the letter on screen is the same as the one a set number of steps back — the screen tells you how many.', 'Stay still for every other letter. Most of them are not matches.', 'Each step is judged: a correct tap on a match, or a correct hold on a non-match, earns points for your level.', 'Two correct decisions in a row move you up one level. The points shown on screen are your session score.'],
+    howBySlug: {
+      'dual-memory': ['A letter and a dot position on a 3×3 grid appear together.', 'Tap Match only when BOTH the letter and the position match the step N steps back. The screen shows N.', 'Stay still when only the letter or only the position matches.', 'Each step is judged: a correct tap or a correct hold earns points for your level.', 'Two correct decisions in a row move you up one level. The points shown on screen are your session score.'],
+      'cognitive-load': ['A coloured shape appears. The shape changes every step, so ignore it.', 'Tap Match only when the COLOUR matches the colour N steps back. The screen shows N.', 'Stay still when the shape is the same colour pattern but the colour differs.', 'Each step is judged: a correct tap or a correct hold earns points for your level.', 'Two correct decisions in a row move you up one level. The points shown on screen are your session score.'],
+    },
     demo: 'n-back',
     secondary: ['Working Memory', 'Attention'],
   },
@@ -1985,14 +2563,15 @@ export const ENGINE_META = {
     // Live wording: one instruction and one card line per exercise, one shared how-to-play list and one shared demo for the engine.
     live: true,
     instructions: {
-      'Impulse Control': 'Ignore what the word says and name the color it is printed in. The two rarely agree, so take the moment you need to see the color.',
-      'Rule Inhibition': 'Ignore what the word says and name the color it is printed in. The two rarely agree, so take the moment you need.',
+      'Impulse Control': 'Ignore what the word says and choose the colour it is printed in. The word and the ink never agree, so take the moment you need to see the ink colour.',
+      'Rule Inhibition': 'The rule is reversed here: ignore the ink colour and choose the word itself. The word and the ink never agree, so you must hold back from naming the colour you see.',
     },
     cards: {
-      'Impulse Control': 'A color word is printed in a different ink — answer with the ink color.',
-      'Rule Inhibition': 'A color word is printed in a different ink — answer with the ink color.',
+      'Impulse Control': 'A colour word is printed in a different ink — answer with the ink colour.',
+      'Rule Inhibition': 'A colour word is printed in a different ink — answer with the word, not the ink.',
     },
     how: ['A color word appears, printed in a different ink color.', 'Ignore what the word says.', 'Answer with the color the word is printed in.', 'The word and the ink rarely agree, so take the moment you need to see the color.', 'Your score comes from fast, correct answers.'],
+    howBySlug: { 'rule-inhibition': ['A colour word appears, printed in a different ink colour.', 'Ignore the ink colour you see.', 'Answer with the word itself — the meaning written on screen.', 'The word and the ink never agree, so you must stop yourself from naming the ink colour.', 'Your score comes from fast, correct answers.'] },
     demo: 'stroop',
     secondary: ['Self-Control & Planning', 'Attention'],
   },
@@ -2004,19 +2583,19 @@ export const ENGINE_SCORING = {
   'sequence-recall': ['A session is 8 runs. A run is correct only if every tile is tapped in the right order.', 'Score = your longest correct run multiplied by the points for the highest level you reached.', 'Two correct runs in a row move you up one level; a wrong run resets the streak and shortens the next run by one tile.'],
   'memory-matrix': ['Each cleared pattern is a correct answer. A single wrong cell ends the session at once.', 'The session ends after 8 patterns or at the first mistake.', 'Score = patterns cleared multiplied by the points for the highest level you reached.'],
   'memory-match': ['A session is 3 boards. Each matching pair is a correct answer; two correct pairs in a row move you up one level.', 'When a board is cleared: score adds pairs × points for the current level, minus 4 points for each turn beyond the number of pairs.', 'A wrong pair still counts as an incorrect answer and resets the streak.'],
-  'target-tracker': ['A session is 12 attempts. Click the marked target dot; any other click or a click far from a dot is a miss.', 'Score = targets caught multiplied by the points for the highest level you reached.', 'Two correct clicks in a row move you up one level.'],
-  'go-no-go': ['A session is 12 signals. Tap GO on green circles and hold still on red squares.', 'Each correct decision earns points for your current level. A false start on a red square costs points for the current level.', 'Two correct decisions in a row move you up one level.'],
-  stroop: ['A session is 12 trials. Answer with the ink colour, not the word.', 'A correct answer earns points for your current level plus a speed bonus: +4 under 1.5 s, +2 under 3 s.', 'Two correct answers in a row move you up one level.'],
+  'target-tracker': ['A session is 12 attempts. Click one of your marked target dots; any other click, the red decoy, or a click far from a dot is a miss. Still mode uses the same 12 attempts and scoring.', 'Score = targets caught multiplied by the points for the highest level you reached.', 'Two correct clicks in a row move you up one level.'],
+  'go-no-go': ['A session is 12 signals. In the standard, distraction, sustained and fast blocks, tap GO on green circles and hold still on red squares. In the reversed variant (Auditory Attention), tap red squares and hold on green circles.', 'Each correct decision earns points for your current level. A false start costs points for the current level.', 'Two correct decisions in a row move you up one level.'],
+  stroop: ['A session is 12 trials. In Impulse Control, answer with the ink colour, not the word. In Rule Inhibition, answer with the word itself and ignore the ink colour.', 'A correct answer earns points for your current level plus a speed bonus: +4 under 1.5 s, +2 under 3 s.', 'Two correct answers in a row move you up one level.'],
   'visual-search': ['A session is 12 rounds. Tap the one symbol that differs from the rest.', 'A correct find earns points for your current level plus a speed bonus: +4 under 2 s, +2 under 4 s.', 'Two correct finds in a row move you up one level. The grid grows after each correct find.'],
   'speed-match': ['A session is 12 trials. Tap Same or Different for the pair shown.', 'A correct answer earns points for your current level plus a speed bonus: +4 under 1.5 s, +2 under 3 s.', 'Two correct answers in a row move you up one level.'],
   'mental-math': ['A session is 12 questions. Choose the one correct answer.', 'A correct answer earns points for your current level plus a speed bonus: +4 under 1.5 s, +2 under 3 s.', 'Two correct answers in a row move you up one level.'],
   'rule-switch': ['A session is 12 rounds. Follow the rule shown on the card for that round.', 'Each correct answer earns points for your current level. There is no speed bonus.', 'Two correct answers in a row move you up one level.'],
-  'spatial-rotation': ['A session is 12 rounds. Choose the option that is the reference shape turned, not flipped or altered.', 'Each correct answer earns points for your current level. There is no speed bonus.', 'Two correct answers in a row move you up one level.'],
+  'spatial-rotation': ['A session is 12 rounds. Most variants ask for the reference shape turned (not flipped). Mirror Image and Visual Transformation ask for the exact mirror image. Cube Rotation and Shape Assembly ask for the one option that is NOT a rotation.', 'Each correct answer earns points for your current level. There is no speed bonus.', 'Two correct answers in a row move you up one level.'],
   'sequence-logic': ['A session is 12 questions. Some items are number or letter sequences; logic-named items are short reasoning problems.', 'Each correct answer earns points for your current level. There is no speed bonus.', 'Two correct answers in a row move you up one level.'],
   'word-analogy': ['A session is 12 questions: word analogies, vocabulary or sentence items, or short logic problems, depending on the exercise.', 'Each correct answer earns points for your current level. There is no speed bonus.', 'Two correct answers in a row move you up one level.'],
-  'path-planner': ['A session is 12 grids. Reach the goal cell before you run out of allowed moves.', 'Reaching the goal earns points for your current level minus 4 for each step beyond the shortest path (minimum 0).', 'Running out of moves counts as an incorrect answer. Two correct grids in a row move you up one level.'],
+  'path-planner': ['A session is 12 grids. Classic grids need the goal only. Key-and-door grids need the key first. Ice-slide grids count one move per slide. Collect-all grids need every star, and Priority Planner needs the numbered stars in order.', 'Reaching the goal earns points for your current level minus 4 for each move beyond the shortest solution (minimum 0).', 'Running out of moves, or reaching the limit without finishing, counts as an incorrect answer. Two correct grids in a row move you up one level.'],
   'emotion-recognition': ['A session is 12 questions. Choose the feeling, intention or response that fits the short situation.', 'Each correct answer earns points for your current level. There is no speed bonus.', 'Two correct answers in a row move you up one level.'],
-  'n-back': ['A session is 12 letters. Tap MATCH only when the letter equals the one N steps back (N is shown on screen).', 'Each trial is judged on whether you tapped or held correctly. Score = matches caught multiplied by the points for the highest level you reached.', 'Two correct decisions in a row move you up one level.'],
+  'n-back': ['A session is 12 steps. Tap MATCH only when the item equals the one N steps back: the letter (N-Back Challenge), both the letter and the dot position (Dual Memory), or the colour only (Cognitive Load).', 'Each step is judged on whether you tapped or held correctly. Each correct decision earns points for your current level, and the points shown on screen are your session score.', 'Two correct decisions in a row move you up one level.'],
 };
 
 export const ENGINE_SESSION_FORMAT = {
@@ -2035,7 +2614,7 @@ export const ENGINE_SESSION_FORMAT = {
   'word-analogy': '12 questions',
   'path-planner': '12 grids',
   'emotion-recognition': '12 questions',
-  'n-back': '12 letters',
+  'n-back': '12 steps',
 };
 
 // Instruction, how-to-play list and scoring lines for one exercise.

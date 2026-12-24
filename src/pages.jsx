@@ -11,6 +11,7 @@ import { pauseClock, resumeClock, resetClock } from './clock.js';
 import { LegalFooterLinks } from './LegalPages.jsx';
 import { api } from './api.js';
 import { effectiveSessionMinutes, FREE_MAX_SESSION_MINUTES, PREMIUM_MAX_SESSION_MINUTES, FREE_PROGRAM_IDS } from './entitlements.js';
+import { buildAnalyticsReport, speedChangeText } from './analytics.js';
 
 const dayKey = (d) => { const x = new Date(d); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`; };
 const fmt = (iso) => new Date(iso).toLocaleString('en-GB', { day: '2-digit', month: '2-digit', year: '2-digit', hour: 'numeric', minute: '2-digit' });
@@ -975,38 +976,203 @@ function AdvancedInsights({ isPremium }) {
   );
 }
 
+function DeltaLine({ value, unit = 'points', lowerIsBetter = false }) {
+  if (value === null || value === undefined) return <span className="muted small">no earlier data to compare</span>;
+  if (value === 0) return <span className="muted small">same as the period before</span>;
+  const good = lowerIsBetter ? value < 0 : value > 0;
+  return <span className="muted small">{good ? '▲' : '▼'} {value > 0 ? '+' : ''}{value} {unit} vs the period before</span>;
+}
+
+function SummaryCard({ title, sub, block, period }) {
+  const empty = !block || block.sessions === 0;
+  return (
+    <section className="card">
+      <div className="cardhead"><h2>{title}</h2><span className="pill">{period}</span></div>
+      {empty ? (
+        <p className="muted">No sessions in this period yet. Finish a workout and the summary will fill in from your real results.</p>
+      ) : (
+        <>
+          <div className="statgrid four">
+            <div className="stat"><span>SESSIONS</span><b>{block.sessions}</b><em>{block.activeDays} active day{block.activeDays === 1 ? '' : 's'}</em></div>
+            <div className="stat"><span>MINUTES</span><b>{block.minutes}</b><em>in scored sessions</em></div>
+            <div className="stat"><span>ACCURACY</span><b>{block.accuracy === null ? '—' : pct(block.accuracy)}</b><em><DeltaLine value={block.accuracyDelta === null ? null : Math.round(block.accuracyDelta * 100)} /></em></div>
+            <div className="stat"><span>TYPICAL RESPONSE</span><b>{block.medianMs ? `${block.medianMs} ms` : '—'}</b><em>{speedChangeText(block.medianMsDelta)}</em></div>
+          </div>
+          {block.topSkill && <p className="muted small">Most trained skill: <b>{block.topSkill.name}</b> ({block.topSkill.sessions} session{block.topSkill.sessions === 1 ? '' : 's'}).</p>}
+        </>
+      )}
+      {sub && <p className="muted small">{sub}</p>}
+    </section>
+  );
+}
+
 export function AnalyticsPage() {
-  const { data, derived, isPremium } = useApp();
-  const { summary } = derived;
+  const { data, isPremium } = useApp();
+  const report = useMemo(() => buildAnalyticsReport(data), [data]);
   const history = data.sessions.slice(0, 20);
-  const bestRows = Object.entries(data.gameStats).map(([slug, st]) => ({
-    slug, name: GAME_MAP[slug]?.name || slug, skill: GAME_MAP[slug] ? SKILL_MAP[GAME_MAP[slug].skill].name : '',
-    best: st.best, sessions: st.sessions, level: st.bestLevel,
-    accuracy: data.sessions.filter((s) => s.gameSlug === slug).reduce((a, s, _, arr) => a + s.accuracy / arr.length, 0),
-  })).sort((a, b) => b.best - a.best);
+  const trained = report.skillTrends.filter((s) => s.sessions > 0);
   return (
     <div className="page">
       <Link to="/app/progress" className="backlink">← Back to Progress</Link>
-      <PageHead kicker="ANALYTICS" title="Performance analytics" sub="Your training history, trends, and how your scores change over time." />
+      <PageHead kicker="ANALYTICS" title="Performance analytics" sub="Trends, response speed, consistency and personal bests. Every number comes from your own saved sessions." />
+
+      {report.empty && (
+        <div className="card empty">
+          <h2>No training history yet</h2>
+          <p className="muted">Your charts, trends and summaries will appear here after your first session. Nothing is filled in or estimated before then.</p>
+          <div className="row gap wrap"><Link className="btn primary" to="/app/workouts">Start a workout</Link><Link className="btn ghost" to="/app/fit-test">Take the baseline check</Link></div>
+        </div>
+      )}
+
       <div className="statgrid four">
-        <div className="stat"><span>SESSIONS</span><b>{summary.sessions}</b><em>all time</em></div>
-        <div className="stat"><span>MINUTES</span><b>{summary.minutes}</b><em>in scored sessions</em></div>
-        <div className="stat"><span>ACCURACY</span><b>{pct(summary.accuracy)}</b><em>correct answers</em></div>
-        <div className="stat"><span>BEST SCORE</span><b>{data.sessions.reduce((a, s) => Math.max(a, s.rawScore ?? s.score), 0)}</b><em>single session</em></div>
+        <div className="stat"><span>SESSIONS</span><b>{report.totals.sessions}</b><em>all time</em></div>
+        <div className="stat"><span>MINUTES</span><b>{report.totals.minutes}</b><em>in scored sessions</em></div>
+        <div className="stat"><span>ACCURACY</span><b>{report.totals.accuracy === null ? '—' : pct(report.totals.accuracy)}</b><em>correct answers</em></div>
+        <div className="stat"><span>BEST SCORE</span><b>{report.totals.bestScore || '—'}</b><em>single exercise session</em></div>
       </div>
-      <div className="card">
-        <div className="cardhead"><h2>Your best by exercise</h2><span className="muted small">{bestRows.length} exercise{bestRows.length === 1 ? '' : 's'}</span></div>
-        {bestRows.length === 0 ? <p className="muted">Play a session and your exercise table will appear here.</p> : (
+
+      <div className="twocol">
+        <SummaryCard title="This week" period="Last 7 days" block={report.weeklySummary} sub="Compared with the 7 days before that." />
+        <SummaryCard title="This month" period="Last 30 days" block={report.monthlySummary} sub="Compared with the 30 days before that." />
+      </div>
+
+      <section className="card">
+        <div className="cardhead"><h2>Training calendar</h2><span className="pill">Last 12 weeks</span></div>
+        <p className="muted small">Each square is one day in your time zone. Darker squares mean more sessions that day. Empty squares mean no session.</p>
+        <div className="calgrid" role="img" aria-label={`Training calendar for the last 12 weeks: ${report.calendar.filter((d) => d.sessions > 0).length} active days`}>
+          {report.calendar.map((d) => (
+            <span key={d.key} className={`calday lvl-${d.level}`} title={`${d.key}: ${d.sessions} session${d.sessions === 1 ? '' : 's'}, ${d.minutes} min${d.accuracy === null ? '' : `, ${pct(d.accuracy)} accurate`}`} />
+          ))}
+        </div>
+        <div className="row gap wrap" style={{ marginTop: 8 }}>
+          <span className="muted small">{report.calendar.filter((d) => d.sessions > 0).length} active days in 12 weeks</span>
+          <span className="muted small">Current streak: {report.consistency.currentStreak} day{report.consistency.currentStreak === 1 ? '' : 's'}</span>
+          <span className="muted small">Last 14 days: {report.consistency.activeDaysLast14} active days ({report.consistency.daysCovered14}%)</span>
+        </div>
+        <p className="muted small">Practice load today: <b>{report.fatigue.level}</b> ({report.fatigue.sessionsToday} sessions, {report.fatigue.minutesToday} min). {report.fatigue.note}</p>
+      </section>
+
+      <section className="card">
+        <div className="cardhead"><h2>Weekly accuracy trend</h2><span className="muted small">last 8 weeks, real sessions only</span></div>
+        {report.weeklyTrend.every((w) => w.sessions === 0) ? <p className="muted">No sessions yet. Weekly accuracy will appear after your first week of training.</p> : (
+          <div className="trendlist">
+            {report.weeklyTrend.map((w) => (
+              <div key={w.weekStart} className="trendrow">
+                <span className="muted small">Week of {w.weekStart}</span>
+                <div className="bar" aria-hidden="true"><div className="barfill" style={{ width: `${Math.round((w.accuracy || 0) * 100)}%` }} /></div>
+                <strong>{w.accuracy === null ? '—' : pct(w.accuracy)}</strong>
+                <span className="muted small">{w.sessions} session{w.sessions === 1 ? '' : 's'}</span>
+              </div>
+            ))}
+          </div>
+        )}
+      </section>
+
+      <section className="card">
+        <div className="cardhead"><h2>Skill performance trends</h2><span className="muted small">{trained.length} skill{trained.length === 1 ? '' : 's'} trained</span></div>
+        {trained.length === 0 ? <p className="muted">Train any skill and its accuracy, change and response speed will show here.</p> : (
           <table className="table">
-            <thead><tr><th>EXERCISE</th><th>BEST SCORE</th><th>TIMES PLAYED</th><th>LEVEL</th></tr></thead>
+            <thead><tr><th>SKILL</th><th>ACCURACY</th><th>CHANGE</th><th>RESPONSE</th><th>STATUS</th></tr></thead>
             <tbody>
-              {bestRows.map((r) => (
-                <tr key={r.slug}><td><Link to={`/app/games/${r.slug}`}><strong>{r.name}</strong></Link><div className="muted small">{r.skill} · {pct(r.accuracy)} correct</div></td><td><b>{r.best}</b></td><td>{r.sessions}</td><td>{r.level}</td></tr>
+              {trained.map((s) => (
+                <tr key={s.id}>
+                  <td><strong>{s.name}</strong><div className="muted small">{s.sessions} session{s.sessions === 1 ? '' : 's'}</div></td>
+                  <td>{pct(s.accuracy)}<div className="muted small">recent 3: {s.recentAccuracy === null ? '—' : pct(s.recentAccuracy)}</div></td>
+                  <td>{s.trend === null ? <span className="muted small">needs more sessions</span> : `${s.trend >= 0 ? '+' : ''}${Math.round(s.trend * 100)} pts`}</td>
+                  <td>{s.medianMs ? `${s.medianMs} ms` : <span className="muted small">no timed data</span>}{s.speedDeltaPct !== null && s.speedDeltaPct !== 0 ? <div className="muted small">{s.speedDeltaPct < 0 ? 'faster' : 'slower'} by {Math.abs(s.speedDeltaPct)}%</div> : null}</td>
+                  <td><span className="pill">{s.status === 'needs-practice' ? 'Needs practice' : s.status === 'building' ? 'Building' : 'Strong'}</span></td>
+                </tr>
               ))}
             </tbody>
           </table>
         )}
+        <p className="muted small">Response speed only uses exercises that record answer time. Change compares your newest 3 sessions in a skill with the 3 before them. Status uses those same recent results.</p>
+      </section>
+
+      <div className="twocol">
+        <section className="card">
+          <div className="cardhead"><h2>Strengths</h2></div>
+          {report.strengths.length === 0 ? <p className="muted">Finish a session to see which skills are currently strongest.</p> : (
+            <div className="skillbars">
+              {report.strengths.map((s) => (
+                <div key={s.id} className="skillrow"><div className="row between"><strong>{s.name}</strong><span>{pct(s.recentAccuracy ?? s.accuracy)}</span></div><Bar value={s.recentAccuracy ?? s.accuracy ?? 0} /></div>
+              ))}
+            </div>
+          )}
+        </section>
+        <section className="card">
+          <div className="cardhead"><h2>Improvement areas</h2></div>
+          {report.improvementAreas.length === 0 ? <p className="muted">Finish a session to see where extra practice would help most.</p> : (
+            <div className="skillbars">
+              {report.improvementAreas.map((s) => (
+                <div key={s.id} className="skillrow"><div className="row between"><strong>{s.name}</strong><span>{pct(s.recentAccuracy ?? s.accuracy)}</span></div><Bar value={s.recentAccuracy ?? s.accuracy ?? 0} /></div>
+              ))}
+            </div>
+          )}
+        </section>
       </div>
+
+      <div className="card">
+        <div className="cardhead"><h2>Personal bests</h2><span className="muted small">{report.personalBests.length} exercise{report.personalBests.length === 1 ? '' : 's'} played</span></div>
+        {report.personalBests.length === 0 ? <p className="muted">Play a session and your best score for each exercise will appear here.</p> : (
+          <table className="table">
+            <thead><tr><th>EXERCISE</th><th>BEST SCORE</th><th>TIMES PLAYED</th><th>TOP LEVEL</th></tr></thead>
+            <tbody>
+              {report.personalBests.slice(0, 12).map((r) => (
+                <tr key={r.slug}><td><Link to={`/app/games/${r.slug}`}><strong>{r.name}</strong></Link><div className="muted small">{r.skill}{r.accuracy !== null ? ` · ${pct(r.accuracy)} average correct` : ''}</div></td><td><b>{r.best}</b></td><td>{r.sessions}</td><td>{r.bestLevel}</td></tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+        {report.personalBests.length > 12 && <p className="muted small">Showing the 12 highest best scores.</p>}
+      </div>
+
+      <div className="twocol">
+        <section className="card">
+          <div className="cardhead"><h2>Difficulty progression</h2></div>
+          {report.difficulty.enoughData ? (
+            <>
+              <p className="muted">Your newest 5 scored sessions with a level average <b>{report.difficulty.recentAverage}</b>. The 5 before that averaged <b>{report.difficulty.previousAverage}</b>.</p>
+              <p className="muted small">Change: {report.difficulty.delta > 0 ? '+' : ''}{report.difficulty.delta} levels. Highest level reached: {report.difficulty.highestLevel}.</p>
+            </>
+          ) : (
+            <p className="muted">Not enough leveled sessions yet to compare. You need at least 3 recent and 3 earlier sessions with a saved level. Highest level so far: {report.difficulty.highestLevel ?? '—'}.</p>
+          )}
+        </section>
+        <section className="card">
+          <div className="cardhead"><h2>Before and after: programs</h2></div>
+          {report.programComparisons.length === 0 ? <p className="muted">Finish a program&apos;s initial and final assessments and its before-and-after result will appear here.</p> : (
+            <table className="table">
+              <thead><tr><th>PROGRAM</th><th>START</th><th>FINISH</th><th>CHANGE</th></tr></thead>
+              <tbody>
+                {report.programComparisons.map((c) => (
+                  <tr key={c.id}><td><Link to={`/app/programs/${c.id}`}><strong>{c.name}</strong></Link><div className="muted small">{c.difficulty}</div></td><td>{pct(c.preAccuracy)}</td><td>{pct(c.postAccuracy)}</td><td>{c.deltaPoints > 0 ? '+' : ''}{c.deltaPoints} pts</td></tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+        </section>
+      </div>
+
+      <section className="card">
+        <div className="cardhead"><h2>Recommended next sessions</h2></div>
+        {report.recommendations.length === 0 ? <p className="muted">No suggestions yet.</p> : (
+          <>
+            {report.recommendations.map((r) => (
+              <div key={r.slug} className="historyrow"><span><Link to={`/app/games/${r.slug}`}><strong>{r.name}</strong></Link><div className="muted small">{r.skillName} · level {r.level} · {r.reason}</div></span><span className="pill">Next</span></div>
+            ))}
+            <Link className="btn ghost sm" to="/app/workouts">See your full daily workout</Link>
+          </>
+        )}
+      </section>
+
+      <section className="card">
+        <div className="cardhead"><h2>Baseline check</h2><span className="pill">{report.reassessment.hasBaseline ? `Last taken ${report.reassessment.daysSince} day${report.reassessment.daysSince === 1 ? '' : 's'} ago` : 'Not taken yet'}</span></div>
+        <p className="muted">{report.reassessment.note}</p>
+        <p className="muted small">The baseline check is an in-app performance snapshot from three short exercises. It is not an IQ test, a diagnosis or a brain-age measure. Suggested retest interval: {report.reassessment.intervalDays} days.</p>
+        <Link className="btn ghost sm" to="/app/fit-test">{report.reassessment.hasBaseline ? 'Retake the baseline check' : 'Take the baseline check'}</Link>
+      </section>
+
       <div className="card">
         <div className="cardhead"><h2>Training history</h2><span className="muted small">your most recent 20 sessions</span></div>
         {history.length === 0 ? <p className="muted">No sessions yet.</p> : history.map((s) => (
@@ -1671,7 +1837,8 @@ export function AccountPage() {
         {exportErr && <div className="error">{exportErr}</div>}
         <button className="btn ghost sm" onClick={doExport}>Download my data</button>
         <h3 style={{ marginTop: 18 }}>Delete my account</h3>
-        <p className="muted small">This removes your account, your progress, your sessions and your saved data from the server. It cannot be undone.</p>
+        <p className="muted small">This removes your account, your progress, your sessions and your saved data from the server. It cannot be undone. If you have a paid subscription, it is canceled at Stripe before deletion so you will not be charged again. If Stripe cannot confirm the cancellation, we do not delete the account and tell you to try again.</p>
+        {isPremium && user.role !== 'admin' && !(billing && billing.subscription && ['canceled', 'incomplete_expired'].includes(billing.subscription.status)) && <p className="muted small"><b>Note:</b> you have an active subscription. Deleting your account cancels it now and ends any paid time you have left.</p>}
         {!delOpen ? (
           <button className="btn ghost sm" onClick={() => setDelOpen(true)}>Delete account…</button>
         ) : (

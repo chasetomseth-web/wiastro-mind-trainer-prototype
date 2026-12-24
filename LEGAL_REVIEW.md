@@ -98,3 +98,12 @@ form (`AuthPages.jsx`) and at the bottom of every legal page.
 - Optional daily training reminders and sanitized operational error events are now implemented. The Privacy Policy includes both. Confirm the lawful basis for reminders (consent) and the retention period for `ops_events` / `billing_events` with the reviewer.
 - Account deletion does not cancel an active Stripe subscription. The Subscription Policy and Account page tell users to cancel in Manage billing before deleting. Counsel should confirm whether automatic cancellation is required in any target market.
 - Card payments are still closed. Review the Subscription & Cancellation Policy again before enabling Stripe.
+
+
+## Update after Phase 4 (24 December 2026)
+
+- **Account deletion now cancels an active Stripe subscription first.** If Stripe confirms the cancellation, the account and its data are removed. If Stripe cannot confirm (network error, missing key for a linked subscription, 5xx), deletion stops with an error, the account is kept, and a sanitized ops/billing event is logged. The Terms, Subscription Policy, Privacy Policy, Data Requests page and Account screen were updated to describe this behaviour. This closes the earlier Phase 3 gap.
+- **Draft status unchanged.** No lawyer has reviewed the pages. All six pages still show the launch-draft note. The 14 open items above and the pre-launch checklist still apply.
+- **Analytics and personalisation disclosures.** The app now shows a training calendar, weekly/monthly summaries, response-time trends and explainable recommendations calculated in the browser from the user's own saved sessions. No new personal data is collected and no third-party analytics were added. The Privacy Policy's list of stored data still matches. If a lawyer wants the local processing described explicitly, add one sentence under "How we use your data".
+- **Baseline check interval.** Analytics suggests retaking the baseline check after 14 days as a practice suggestion only. Copy says it is not an IQ test, diagnosis or brain-age measure. Confirm this wording with the reviewer.
+- **Card payments remain closed.** Stripe test-mode and live flows still need credentials and approval.

@@ -6,7 +6,7 @@ import { hashPassword, verifyPassword, randomToken, sha256Hex, newId } from './c
 import { sendEmail, verifyEmailMessage, resetPasswordMessage, reminderMessage } from './email.js';
 import {
   DISPLAY_PRICES, stripeMode, stripeConfigured, paymentsEnabled, verifyStripeSignature,
-  createCustomer, createCheckoutSession, createPortalSession, retrieveSubscription,
+  createCustomer, createCheckoutSession, createPortalSession, retrieveSubscription, cancelSubscription,
 } from './stripe.js';
 import { recordOp, trackEmail, sanitizeText, sanitizeRoute } from './ops.js';
 import { buildInsights } from './insights.js';
@@ -365,6 +365,27 @@ async function deleteAccount(request, env) {
   const body = await readJson(request);
   if (!(await verifyPassword(String(body.password || ''), user.password_hash))) {
     throw new HttpError(400, 'That password is not correct.');
+  }
+  // A deleted account must not keep getting charged. Cancel any live Stripe
+  // subscription first. If that fails, keep the account and ask the user to
+  // try again, so no one is charged after deletion.
+  const subId = user.stripe_subscription_id;
+  const subStatus = String(user.subscription_status || '');
+  const needsCancel = !!subId && !['canceled', 'incomplete_expired'].includes(subStatus);
+  if (needsCancel) {
+    if (!env.STRIPE_SECRET_KEY) {
+      await recordOp(env, { kind: 'billing', level: 'error', route: 'account/delete', message: 'delete blocked: subscription present but Stripe is not configured' });
+      throw new HttpError(502, 'We could not cancel your subscription, so the account was not deleted. Contact support@wiastro.com for help.');
+    }
+    try {
+      await cancelSubscription(env, subId);
+      await billingEvent(env, 'account.delete.subscription-canceled', user.id, subStatus || 'unknown');
+    } catch (err) {
+      console.error(JSON.stringify({ billing: 'delete-cancel-failed', user_id: user.id, status: err.status || 0, type: err.stripeType || 'error' }));
+      await recordOp(env, { kind: 'billing', level: 'error', route: 'account/delete', message: `subscription cancel failed (status ${err.status || 'unknown'}, type ${err.stripeType || 'error'})` });
+      await billingEvent(env, 'account.delete.cancel-failed', user.id, String(err.status || 'error'));
+      throw new HttpError(502, 'We could not cancel your subscription, so the account was not deleted. Try again in a moment, or email support@wiastro.com.');
+    }
   }
   // Sessions, tokens and progress rows go with the user row (ON DELETE CASCADE).
   await env.DB.prepare('DELETE FROM sessions WHERE user_id = ?').bind(user.id).run();

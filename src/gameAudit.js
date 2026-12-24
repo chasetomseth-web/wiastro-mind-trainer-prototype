@@ -9,6 +9,8 @@ import {
   gameCardText, instructionFor, howFor,
   LOGIC_SEQUENCE_SLUGS, ANALOGY_PAIR_SLUGS, LOGIC_WORD_SLUGS, SOCIAL_RESPONSE_SLUGS,
   MATCH_POOL_FOR, SEARCH_POOL_FOR, LARGE_GRID_SLUGS,
+  PLANNER_VARIANT_FOR, PLANNER_BEHAVIOUR, ROTATE_TASK_FOR, TRACK_MODE_FOR,
+  GONOGO_MODE_FOR, NBACK_VARIANT_FOR, STROOP_TASK_FOR,
 } from './games.jsx';
 
 export const ENGINE_KEYS = Object.keys(ENGINES);
@@ -53,6 +55,18 @@ export function behaviourOf(game) {
       return 'vocab-question';
     case 'emotion-recognition':
       return SOCIAL_RESPONSE_SLUGS.includes(slug) ? 'social-response' : 'emotion-reading';
+    case 'path-planner':
+      return PLANNER_BEHAVIOUR[PLANNER_VARIANT_FOR[slug] || 'classic'];
+    case 'spatial-rotation':
+      return { rotation: 'rotation-match', mirror: 'mirror-match', odd: 'odd-rotation-out' }[ROTATE_TASK_FOR[slug] || 'rotation'];
+    case 'target-tracker':
+      return { single: 'track-single-target', preview: 'track-preview-target', two: 'track-two-targets', nocue: 'track-no-colour-cue', decoy: 'track-two-plus-decoy' }[TRACK_MODE_FOR[slug] || 'single'];
+    case 'go-no-go':
+      return 'go-no-go-' + (GONOGO_MODE_FOR[slug] || 'classic');
+    case 'n-back':
+      return 'n-back-' + (NBACK_VARIANT_FOR[slug] || 'letters');
+    case 'stroop':
+      return STROOP_TASK_FOR[slug] === 'word' ? 'stroop-word-reading' : 'stroop-ink-colour';
     default:
       return game.engine;
   }

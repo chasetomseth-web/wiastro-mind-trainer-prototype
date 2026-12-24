@@ -67,7 +67,7 @@ function jsonRes(obj, status = 200) {
   return new Response(JSON.stringify(obj), { status, headers: { 'Content-Type': 'application/json' } });
 }
 
-function mockStripe({ failCheckout = false, subStatus = 'active' } = {}) {
+function mockStripe({ failCheckout = false, subStatus = 'active', failCancel = false, cancelMissing = false } = {}) {
   const calls = [];
   const fn = vi.fn(async (url, opts = {}) => {
     const u = String(url);
@@ -81,6 +81,12 @@ function mockStripe({ failCheckout = false, subStatus = 'active' } = {}) {
     }
     if (u.endsWith('/billing_portal/sessions') && opts.method === 'POST') {
       return jsonRes({ id: 'bps_1', object: 'billing_portal.session', url: 'https://billing.stripe.com/p/session/test' });
+    }
+    if (u.includes('/subscriptions/') && opts.method === 'DELETE') {
+      if (failCancel) return jsonRes({ error: { message: 'Stripe is down', type: 'api_error' } }, 500);
+      if (cancelMissing) return jsonRes({ error: { message: 'No such subscription', type: 'invalid_request_error', code: 'resource_missing' } }, 404);
+      const id = decodeURIComponent(u.split('/subscriptions/')[1]);
+      return jsonRes({ id, object: 'subscription', status: 'canceled' });
     }
     if (u.includes('/subscriptions/') && opts.method === 'GET') {
       const id = decodeURIComponent(u.split('/subscriptions/')[1]);
@@ -474,5 +480,92 @@ describe('backend program entitlements', () => {
     const b = await newUser(e, 'arrayprograms@example.com');
     const weird = await save(e, b.cookie, { programs: ['not', 'a', 'map'], sessions: [] }, 0);
     expect(weird.status).toBe(200);
+  });
+});
+
+describe('account deletion and active subscriptions', () => {
+  const checkoutEvent = (user, id = 'evt_del_checkout') => ({
+    id,
+    type: 'checkout.session.completed',
+    data: { object: { id: 'cs_test_1', object: 'checkout.session', customer: 'cus_test_1', subscription: 'sub_test_1', client_reference_id: user.id, metadata: { user_id: user.id } } },
+  });
+
+  const deleteMe = (e, cookie, password = 'Correct-Horse-1') => call(e, 'DELETE', '/api/account', { body: { password }, headers: { Cookie: cookie } });
+
+  it('cancels an active subscription before deleting the account', async () => {
+    const e = testEnv();
+    const { calls } = mockStripe();
+    const { cookie, user } = await newUser(e, 'deleter@example.com');
+    expect((await postWebhook(e, checkoutEvent(user))).status).toBe(200);
+
+    const res = await deleteMe(e, cookie);
+    expect(res.status).toBe(200);
+    expect(res.data.ok).toBe(true);
+    const del = calls.find((c) => c.method === 'DELETE' && c.url.endsWith('/subscriptions/sub_test_1'));
+    expect(del).toBeTruthy();
+    expect(calls.some((c) => c.url.includes('/subscriptions/') && c.method === 'DELETE')).toBe(true);
+    expect((await env.DB.prepare('SELECT COUNT(*) AS n FROM users').first()).n).toBe(0);
+    expect((await call(e, 'GET', '/api/auth/me', { headers: { Cookie: cookie } })).data.user).toBeNull();
+  });
+
+  it('keeps the account when Stripe cancels fail, and records a sanitized audit row', async () => {
+    const e = testEnv();
+    const { calls } = mockStripe({ failCancel: true });
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const { cookie, user } = await newUser(e, 'kept@example.com');
+    expect((await postWebhook(e, checkoutEvent(user))).status).toBe(200);
+
+    const res = await deleteMe(e, cookie);
+    log.mockRestore();
+    expect(res.status).toBe(502);
+    expect(res.data.error).toMatch(/could not cancel your subscription/i);
+    const row = await env.DB.prepare('SELECT id, plan, stripe_subscription_id FROM users WHERE id = ?').bind(user.id).first();
+    expect(row).toMatchObject({ id: user.id, plan: 'premium', stripe_subscription_id: 'sub_test_1' });
+    expect(calls.some((c) => c.method === 'DELETE')).toBe(true);
+    const events = await env.DB.prepare('SELECT event_type, status FROM billing_events').all();
+    expect(events.results.some((x) => x.event_type === 'account.delete.cancel-failed')).toBe(true);
+    expect(JSON.stringify(events.results)).not.toContain('kept@example.com');
+    // The user can still sign in and try again.
+    expect((await call(e, 'GET', '/api/auth/me', { headers: { Cookie: cookie } })).data.user.id).toBe(user.id);
+  });
+
+  it('does not call Stripe when the subscription is already canceled', async () => {
+    const e = testEnv();
+    const { calls } = mockStripe();
+    const { cookie, user } = await newUser(e, 'canceled@example.com');
+    await env.DB.prepare("UPDATE users SET stripe_customer_id = 'cus_test_1', stripe_subscription_id = 'sub_old', subscription_status = 'canceled' WHERE id = ?").bind(user.id).run();
+    const res = await deleteMe(e, cookie);
+    expect(res.status).toBe(200);
+    expect(calls.some((c) => c.method === 'DELETE')).toBe(false);
+    expect((await env.DB.prepare('SELECT COUNT(*) AS n FROM users').first()).n).toBe(0);
+  });
+
+  it('treats a missing Stripe subscription (404) as already canceled and deletes', async () => {
+    const e = testEnv();
+    mockStripe({ cancelMissing: true });
+    const { cookie, user } = await newUser(e, 'gone@example.com');
+    expect((await postWebhook(e, checkoutEvent(user))).status).toBe(200);
+    const res = await deleteMe(e, cookie);
+    expect(res.status).toBe(200);
+    expect((await env.DB.prepare('SELECT COUNT(*) AS n FROM users').first()).n).toBe(0);
+  });
+
+  it('blocks deletion rather than leaving an active subscription when Stripe is not configured', async () => {
+    const e = baseEnv();
+    const { cookie, user } = await newUser(e, 'nosk@example.com');
+    await env.DB.prepare("UPDATE users SET stripe_subscription_id = 'sub_live_x', subscription_status = 'active', plan = 'premium' WHERE id = ?").bind(user.id).run();
+    const res = await deleteMe(e, cookie);
+    expect(res.status).toBe(502);
+    expect((await env.DB.prepare('SELECT COUNT(*) AS n FROM users').first()).n).toBe(1);
+  });
+
+  it('still deletes an account with no subscription', async () => {
+    const e = testEnv();
+    const { calls } = mockStripe();
+    const { cookie } = await newUser(e, 'plain@example.com');
+    const res = await deleteMe(e, cookie);
+    expect(res.status).toBe(200);
+    expect(calls.filter((c) => c.method === 'DELETE').length).toBe(0);
+    expect((await env.DB.prepare('SELECT COUNT(*) AS n FROM users').first()).n).toBe(0);
   });
 });
