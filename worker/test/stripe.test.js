@@ -422,6 +422,42 @@ describe('Stripe webhook lifecycle', () => {
     expect(row.plan).toBe('premium');
   });
 
+  it('ignores a late, older subscription update after a newer deletion, and applies newer events again', async () => {
+    const e = testEnv();
+    mockStripe();
+    const { user } = await newUser(e, 'ordering@example.com');
+    const base = { id: 'sub_test_1', customer: 'cus_test_1', metadata: { user_id: user.id }, items: { data: [{ price: { id: 'price_month', recurring: { interval: 'month' } } }] } };
+    // Newer event first: subscription deleted at created=200.
+    const deleted = await postWebhook(e, { id: 'evt_order_deleted', type: 'customer.subscription.deleted', created: 200, data: { object: { ...base, status: 'canceled', current_period_end: 1800000000, cancel_at_period_end: false } } });
+    expect(deleted.status).toBe(200);
+    expect(deleted.data.stale).toBeUndefined();
+    let row = await env.DB.prepare('SELECT plan, subscription_status FROM users WHERE id = ?').bind(user.id).first();
+    expect(row).toMatchObject({ plan: 'free', subscription_status: 'canceled' });
+
+    // Older event arrives late: active subscription update at created=100. It must not reactivate.
+    const stale = await postWebhook(e, { id: 'evt_order_updated_old', type: 'customer.subscription.updated', created: 100, data: { object: { ...base, status: 'active', current_period_end: 1800000000, cancel_at_period_end: false } } });
+    expect(stale.status).toBe(200);
+    expect(stale.data).toMatchObject({ received: true, stale: true });
+    row = await env.DB.prepare('SELECT plan, subscription_status FROM users WHERE id = ?').bind(user.id).first();
+    expect(row).toMatchObject({ plan: 'free', subscription_status: 'canceled' });
+
+    // Replaying the stale event is reported as a duplicate and changes nothing.
+    const replay = await postWebhook(e, { id: 'evt_order_updated_old', type: 'customer.subscription.updated', created: 100, data: { object: { ...base, status: 'active' } } });
+    expect(replay.data).toMatchObject({ received: true, duplicate: true });
+    row = await env.DB.prepare('SELECT plan FROM users WHERE id = ?').bind(user.id).first();
+    expect(row.plan).toBe('free');
+
+    // A genuinely newer event (created=300) reactivates Premium.
+    const newer = await postWebhook(e, { id: 'evt_order_updated_new', type: 'customer.subscription.updated', created: 300, data: { object: { ...base, status: 'active', current_period_end: 1800000000, cancel_at_period_end: false } } });
+    expect(newer.status).toBe(200);
+    expect(newer.data.stale).toBeUndefined();
+    row = await env.DB.prepare('SELECT plan, subscription_status FROM users WHERE id = ?').bind(user.id).first();
+    expect(row).toMatchObject({ plan: 'premium', subscription_status: 'active' });
+
+    const staleLog = await env.DB.prepare("SELECT COUNT(*) AS n FROM billing_events WHERE event_type = 'webhook.stale'").first();
+    expect(staleLog.n).toBe(1);
+  });
+
   it('keeps manual admin plan changes working alongside subscriptions', async () => {
     const e = testEnv();
     const admin = await newUser(e, 'admin-billing@example.com', 'Admin');

@@ -267,8 +267,9 @@ describe('question generators', () => {
     for (const slug of LOGIC_WORD_SLUGS) {
       for (let i = 0; i < 20; i++) expect(logicQs.has(makeAnalogyQuestion(slug).q), slug).toBe(true);
     }
-    const vocabSlugs = GAMES.filter((g) => g.engine === 'word-analogy' && !LOGIC_WORD_SLUGS.includes(g.slug) && !ANALOGY_PAIR_SLUGS.includes(g.slug)).map((g) => g.slug);
-    expect(vocabSlugs.length).toBe(6);
+    // Reading Comprehension uses its own original passage bank (see readingContent.test.js).
+    const vocabSlugs = GAMES.filter((g) => g.engine === 'word-analogy' && !LOGIC_WORD_SLUGS.includes(g.slug) && !ANALOGY_PAIR_SLUGS.includes(g.slug) && g.slug !== 'reading-comprehension').map((g) => g.slug);
+    expect(vocabSlugs.length).toBe(5);
     for (const slug of vocabSlugs) {
       for (let i = 0; i < 20; i++) modelHas(verbalQs, makeAnalogyQuestion(slug).q, slug);
     }

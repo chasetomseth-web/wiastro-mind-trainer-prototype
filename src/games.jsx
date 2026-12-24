@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { READING_ITEMS } from './readingContent.js';
 import { setTimeoutPaused, clearTimeoutPaused, requestFrame, cancelFrame, now as clockNow, isPaused as clockPaused } from './clock.js';
 import { QUIZ_BANK } from './data.js';
 
@@ -1581,6 +1582,12 @@ const ANALOGIES = [
 export const ANALOGY_PAIR_SLUGS = ['verbal-analogies', 'word-bubbles', 'word-snatchers', 'synonym-search', 'antonym-challenge', 'verbal-association'];
 export const LOGIC_WORD_SLUGS = ['syllogisms', 'argument-analyzer'];
 export function makeAnalogyQuestion(slug = 'verbal-analogies') {
+  if (slug === 'reading-comprehension') {
+    const item = pick(READING_ITEMS);
+    const correct = item.options[item.answer];
+    const options = shuffle([correct, ...item.options.filter((_, i) => i !== item.answer)]);
+    return { q: `${item.passage}\n\n${item.question}`, options, answer: options.indexOf(correct), kind: 'reading', explanation: item.explanation };
+  }
   if (LOGIC_WORD_SLUGS.includes(slug)) {
     const q = pick(QUIZ_BANK.logic);
     return { q: q.q, options: q.options, answer: q.answer, kind: 'logic' };
@@ -2168,7 +2175,7 @@ export const ENGINE_META = {
       'Verbal Association': 'Identify the association in the first pair, then choose the word that makes the second pair match it.',
       'Vocabulary Builder': 'Read the question about a word, its meaning or its use, then choose the best answer.',
       'Context Clues': 'Read the sentence or question carefully and choose the word that fits it best.',
-      'Reading Comprehension': 'Read the whole sentence or question, then choose the answer that fits the meaning.',
+      'Reading Comprehension': 'Read the short original passage, then choose the best answer to the question. You can re-read the passage as often as you need.',
       'Sentence Builder': 'Read the question about wording or sentence use, then pick the clearest correct answer.',
       'Word Roots': 'Use word meaning or word parts to choose the best answer to the short question.',
       'Verbal Fluency': 'Read the short vocabulary question and choose the word that fits best.',
@@ -2184,7 +2191,7 @@ export const ENGINE_META = {
       'Verbal Association': 'Find the link between two words and complete a second pair.',
       'Vocabulary Builder': 'Answer a short question about a word and choose the best option.',
       'Context Clues': 'Use the sentence or question to choose the word that fits.',
-      'Reading Comprehension': 'Read carefully and pick the answer that fits the meaning.',
+      'Reading Comprehension': 'Read a short original passage and pick the best answer.',
       'Sentence Builder': 'Read the wording question and choose the clearest correct answer.',
       'Word Roots': 'Use meaning or word parts to answer the short question.',
       'Verbal Fluency': 'Choose the word that best answers the short vocabulary question.',

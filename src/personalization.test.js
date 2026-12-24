@@ -147,11 +147,25 @@ describe('difficulty adaptation', () => {
     expect(recommendDifficulty(mixed, 'mental-math', NOW).action).toBe('hold');
   });
 
-  it('does not raise the level above 10', () => {
+  it('does not raise the level above 10 and explains the top-level hold', () => {
     const data = baseData({ gameStats: { 'mental-math': { bestLevel: 10 } }, sessions: [ses('mental-math', { correct: 12, date: daysAgo(1) }), ses('mental-math', { correct: 12, date: daysAgo(2) }), ses('mental-math', { correct: 12, date: daysAgo(3) })] });
     const d = recommendDifficulty(data, 'mental-math', NOW);
     expect(d.level).toBe(10);
     expect(d.action).toBe('hold');
+    expect(d.reason).toMatch(/top level \(10\)/);
+    expect(d.reason).not.toMatch(/training load is already high/);
+  });
+
+  it('keeps the high-load hold and its reason at level 10', () => {
+    const many = Array.from({ length: 8 }, (_, i) => ses('go-no-go', { correct: 6, date: new Date(NOW.getTime() - (i + 1) * 600000).toISOString() }));
+    const strong = [ses('mental-math', { correct: 12, date: daysAgo(1) }), ses('mental-math', { correct: 12, date: daysAgo(2) }), ses('mental-math', { correct: 12, date: daysAgo(3) })];
+    const data = baseData({ gameStats: { 'mental-math': { bestLevel: 10 } }, sessions: [...many, ...strong] });
+    expect(fatigueProfile(data, NOW).level).toBe('high');
+    const d = recommendDifficulty(data, 'mental-math', NOW);
+    expect(d.action).toBe('hold');
+    expect(d.level).toBe(10);
+    expect(d.reason).toMatch(/top level \(10\)/);
+    expect(d.reason).toMatch(/training load is already high/);
   });
 
   it('steps down after two sessions under 50% and never below level 1', () => {
@@ -302,6 +316,26 @@ describe('baseline reassessment', () => {
     expect(s.due).toBe(true);
     expect(s.intervalDays).toBe(RETEST_INTERVAL_DAYS);
     expect(s.note).toMatch(/not taken the baseline/);
+  });
+
+  it('reads a saved fitTest record that has no history list', () => {
+    const recent = reassessmentStatus(baseData({ fitTest: { date: daysAgo(4), overall: 60 } }), NOW);
+    expect(recent.hasBaseline).toBe(true);
+    expect(recent.daysSince).toBe(4);
+    expect(recent.due).toBe(false);
+    expect(recent.note).toMatch(/Next suggested retake/);
+    const old = reassessmentStatus(baseData({ fitTest: { date: daysAgo(20), overall: 60 } }), NOW);
+    expect(old.hasBaseline).toBe(true);
+    expect(old.daysSince).toBe(20);
+    expect(old.due).toBe(true);
+    expect(old.note).toMatch(/last baseline check was 20 days ago/);
+  });
+
+  it('combines fitTest.date with a history list without double counting', () => {
+    const dated = daysAgo(6);
+    const s = reassessmentStatus(baseData({ fitTest: { date: dated, history: [{ date: dated }, { date: daysAgo(10) }] } }), NOW);
+    expect(s.daysSince).toBe(6);
+    expect(s.due).toBe(false);
   });
 
   it('is not due within the retest interval and becomes due afterward', () => {

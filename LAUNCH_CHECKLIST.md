@@ -1,7 +1,7 @@
 # WIASTRO Mind Trainer — launch checklist
 
 Status of every item between the current code and a launch-ready product.
-Last updated: 24 December 2026 (after Phase 4). The Phase 4 section near the end is the newest status.
+Last updated: 24 December 2026 (after Phase 5). The Phase 5 section near the end is the newest status.
 
 Legend: `[x]` done and checked · `[~]` partly done · `[ ]` not done.
 Priority: **P0** = launch blocker · **P1** = needed before public launch · **P2** = after launch.
@@ -256,7 +256,7 @@ This section is newer than every row above. Where they conflict, this section wi
 |---|---|---|---|
 | Competitive product audit | P1 | `[x]` | `docs/COMPETITIVE_ANALYSIS.md` compares Lumosity, Elevate, Peak, BrainHQ, CogniFit, Impulse and NeuroNation from public pages/listings, with source links, strengths/weaknesses, differentiation ideas and the 2016 FTC caution. Desk research only; no competitor app was run. |
 | Advanced personalization engine | P0 | `[x]` | `src/personalization.js`: skill profiles (accuracy, recent vs earlier trend, response time, recency, exposure), priority formula using accuracy gap, neglect, falling trend, user goals and low exposure; exercise choice that avoids same-day repeats, recent plays, over-used exercises and repeated engines; starting-level rule (step up after 3 strong sessions, step down after repeated struggle, block step-up on high measured load); measurable load and consistency indicators; explanations on every step. 27 unit tests. Documented in `docs/PERSONALIZATION.md`. Integrated in `buildDailyWorkout`, Workouts page, workout summary and Analytics. |
-| Differentiate shared game templates | P1 | `[x]` | `src/games.jsx`: path planner now has 5 real variants (classic route, key-and-door, ice slide, collect-all, ordered stars); spatial rotation has 3 (rotation match, exact mirror, odd-one-out); target tracker has 5 tracking modes plus a no-motion still mode; Go/No-Go has 5 modes; N-back has 3 variants (letters, dual letter+position, colour) with HUD score fixed; Stroop has ink-colour and word-reading tasks. Distinct behaviour families rose from 40 to 57. Updated `GAME_AUDIT.md`, `docs/EXERCISE_QUALITY.md`, audit tests. Remaining: names within the same variant still share a template. |
+| Differentiate shared game templates | P1 | `[x]` | `src/games.jsx`: path planner now has 5 real variants (classic route, key-and-door, ice slide, collect-all, ordered stars); spatial rotation has 3 (rotation match, exact mirror, odd-one-out); target tracker has 5 tracking modes plus a no-motion still mode; Go/No-Go has 5 modes; N-back has 3 variants (letters, dual letter+position, colour) with HUD score fixed; Stroop has ink-colour and word-reading tasks. Distinct behaviour families rose from 40 to 58. Updated `GAME_AUDIT.md`, `docs/EXERCISE_QUALITY.md`, audit tests. Remaining: names within the same variant still share a template. |
 | Improve all 126 exercises | P1 | `[~]` | Registry audit checks every exercise for engine, instructions, card, how-to-play, scoring and format; generators tested; copy updated for every changed rule; 16 representative engines pass full browser sessions; new variant logic covered by 8 unit tests. **Not done:** a browser session for each of the 126 exercises, and content upgrades such as real passages for Reading Comprehension, real faces/names, audio or 3D. Weak items listed honestly in `docs/EXERCISE_QUALITY.md`. |
 | Advanced cognitive assessments | P1 | `[~]` | Existing baseline fit test (3 exercises), program pre/post assessments, Trail Making, digit span and digit-symbol coding kept. Analytics adds baseline reassessment status with a 14-day suggested retest interval, history comparison through `fitTest.history`, and program before/after tables. All copy labels results as in-app performance, not IQ, diagnosis or brain age. **Not done:** a full 12-skill standalone assessment battery; fit test still covers 3 skills. |
 | Premium analytics dashboard | P1 | `[x]` | `src/analytics.js` + rewritten `AnalyticsPage`: weekly and monthly summaries with change vs previous period, 12-week training calendar, 8-week accuracy trend, per-skill accuracy and response-time trends, strengths and improvement areas, personal bests, difficulty progression, program before-and-after comparisons, recommended next sessions, baseline check status, empty states for new users. Real saved data only. 8 unit tests. Documented in `docs/ANALYTICS.md`. Premium server insights card remains. |
@@ -290,3 +290,37 @@ Remaining 14%:
 2. Stripe live mode later: live keys, live prices, live webhook secret, `ALLOW_LIVE_PAYMENTS=true` only after explicit approval.
 3. Lawyer review and business identity details for the legal pages.
 4. Optional free uptime monitor account (owner action) and a support inbox process.
+
+
+## Phase 5 — Final product validation and commercial launch preparation (24 December 2026)
+
+This section is newer than every row above. Several Phase 5 items are deliberately marked partial or not done; do not treat the section as a claim that all Phase 5 work is complete.
+
+| Item | Priority | Status | Completion criteria / notes |
+|---|---|---|---|
+| Correctness fix: baseline retest fallback | P1 | `[x]` | `reassessmentStatus` now also reads `data.fitTest.date` when `fitTest.history` is missing, and merges it with history dates. Tests cover fitTest without history (recent and old) and combined date+history. |
+| Correctness fix: level-10 high-load hold reason | P1 | `[x]` | `recommendDifficulty` now evaluates the high-load hold before the level-cap branch. At level 10 with strong recent sessions and high load, the action is hold, the level stays 10, and the reason states both the top level and the high load. A normal top-level hold has its own reason. Two tests added. |
+| Stripe validation | P0 | `[~]` | Reviewed implementation and tests; added out-of-order webhook protection (`0004_billing_event_order.sql`: event creation time + subscription subject; older events return `stale:true` and do not overwrite newer state) with a mocked test. Duplicate, failure, grace, recovery, cancellation, expiration, reactivation, deletion-cancel and entitlement tests pass (71 API tests). **Not done:** real Stripe test-mode lifecycle because no test keys/prices exist. Complete matrix in `docs/STRIPE_TEST_PLAN.md`. Live payments remain off. |
+| Assessments across all 12 skills | P0 | `[ ]` | **Not implemented in Phase 5.** Baseline check still covers 3 skills (flexibility, number skills, working memory), plus Trail Making, digit span, digit-symbol coding and program pre/post assessments. No short/extended 12-skill battery, no skill-specific response-time profile saved from one assessment. Remains a launch/product gap. |
+| Exercise content depth | P1 | `[~]` | Added 10 original reading passages with four-option inference questions and written explanations for Reading Comprehension; shuffled options; copy and audit family updated (58 families). Tests in `src/readingContent.test.js`. **Not done:** new vocabulary, analogy, logic/deduction, memory and visual-attention item banks; no audio, face photos or 3D content. |
+| Premium visual quality audit | P1 | `[ ]` | **Not performed in Phase 5.** No browser screenshot review was done in this phase; no visual redesign. Existing UI and Phase 4 analytics layout remain. |
+| Complete onboarding | P1 | `[~]` | Existing 10-step setup, optional skip on final questions, separate fit test and first workout remain. The requested 8-step cohesive flow (including optional baseline inside onboarding and first-workout handoff) was **not** rebuilt. Journey registration → setup → first workout is covered by existing Playwright tests. |
+| Accessibility and device validation | P0 | `[~]` | Automated axe/keyboard/layout checks and tracker still mode remain from Phase 4; analytics uses real tables and labelled calendar. **Not done:** manual keyboard-only pass by a person, screen-reader testing, tablet/physical-device testing, specialist review. Automated tests are not a substitute. |
+| Production monitoring and support | P1 | `[~]` | Documented uptime, alerting, support workflow and recovery procedures in `docs/RUNBOOK.md`; Account has a beta feedback email link. **Not done:** external uptime monitor, automated error/payment/email alert emails or pager; no paid service added. |
+| Controlled beta preparation | P1 | `[~]` | `docs/BETA_PLAN.md` gives invite plan, privacy-conscious measures, feedback flow, two-week script, exit criteria and limits. Account has "Send beta feedback" mailto link. **Not done:** no testers recruited, no in-app survey/analytics tracker, no beta data yet. |
+| Legal readiness | P0 | `[~]` | `LEGAL_REVIEW.md` updated for Phase 5 (original reading content, beta feedback handling, no new data categories). Six pages remain launch drafts; no lawyer review. |
+| Comprehensive regression testing | P0 | `[x]` | Web: 145 passed (14 files). API: 71 passed (3 files). Production build passed. **Not run in Phase 5:** full Playwright browser suite locally (no UI flow changed except Reading Comprehension content and Account feedback link; E2E runs in GitHub Actions gate). **Not done:** browser session for all 126 exercises individually; real Stripe test mode; manual device tests. |
+| Final production deployment | P0 | `[x]` | Commit pushed to `main`; GitHub Actions pipeline passed before deploy; migration `0004` applied to dev and production D1; Worker and Pages deployed; live checks and deployment IDs recorded in `DEPLOY.md`. |
+
+### Launch readiness estimate after Phase 5: 88%
+
+Closed since Phase 4 (86%): the two personalization correctness gaps, out-of-order billing webhook handling, one meaningful content gap (original reading passages), and written beta and Stripe test plans with a beta feedback link.
+
+Remaining 12% and blockers to paying customers:
+
+1. **Real Stripe test-mode validation and live approval.** Largest commercial blocker. Needs test keys/prices/webhook secret and an approval window.
+2. **Legal review and business identity.** Six drafts, 14 open items; no lawyer has approved them.
+3. **Real-user beta.** No testers have used the product; retention and willingness to pay are unmeasured.
+4. **12-skill assessment battery and deeper content** (vocab, logic, memory, attention banks; audio/faces/3D).
+5. **Onboarding rebuild and visual polish audit** requested in Phase 5 were not done; manual accessibility and physical-device testing still open.
+6. **External operations alerting** (uptime monitor, error/payment/email alerts) not configured.

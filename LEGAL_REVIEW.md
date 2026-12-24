@@ -107,3 +107,11 @@ form (`AuthPages.jsx`) and at the bottom of every legal page.
 - **Analytics and personalisation disclosures.** The app now shows a training calendar, weekly/monthly summaries, response-time trends and explainable recommendations calculated in the browser from the user's own saved sessions. No new personal data is collected and no third-party analytics were added. The Privacy Policy's list of stored data still matches. If a lawyer wants the local processing described explicitly, add one sentence under "How we use your data".
 - **Baseline check interval.** Analytics suggests retaking the baseline check after 14 days as a practice suggestion only. Copy says it is not an IQ test, diagnosis or brain-age measure. Confirm this wording with the reviewer.
 - **Card payments remain closed.** Stripe test-mode and live flows still need credentials and approval.
+
+
+## Update after Phase 5 (24 December 2026)
+
+- **Reading comprehension content:** 10 original passages and questions were written for WIASTRO. No third-party text is used. Confirm ownership wording with the reviewer when trademark/content ownership is reviewed.
+- **Beta feedback:** Account has a plain email link to `support@wiastro.com` with a subject prefix. It stores no data in the app. Beta tester emails and feedback responses are handled by the owner outside the product; the beta plan requires deleting that list when the beta closes.
+- **Analytics and assessments:** no new personal data categories are collected. Existing disclosures still match the implementation.
+- **Draft status unchanged.** No legal approval has been obtained. The six pages remain launch drafts and the 14 open items still apply.

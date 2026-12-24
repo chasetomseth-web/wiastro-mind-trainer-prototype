@@ -387,3 +387,11 @@ Point alerts at the support mailbox. Do not add a paid plan without owner approv
 - Pages rollback: Cloudflare dashboard → Pages → deployments → select the previous production deployment. Record its ID before each deploy.
 - Phase 4 rollback targets are in `DEPLOY.md`. Additive migrations mean an older Worker ignores the new columns/tables.
 - Rollback has not been exercised in production in Phase 4; verify the target version appears in `wrangler versions list` and deployment list rather than by rolling back the live site.
+
+
+## Phase 5 additions
+
+- Billing webhook ordering: migration `0004_billing_event_order.sql` adds `event_created` and `subject_id` to `stripe_events`. If a late event is older than the newest processed event for the same subscription, the webhook returns `{received:true, stale:true}` and records `webhook.stale` in billing events. Duplicate events still return `duplicate:true`.
+- Reading comprehension now serves original passages; a report about passage wording is a content issue, not a data issue.
+- Beta support uses `support@wiastro.com` and the Account "Send beta feedback" email link. See `docs/BETA_PLAN.md`.
+- Stripe test-mode steps are listed in `docs/STRIPE_TEST_PLAN.md`; they are still blocked on credentials.

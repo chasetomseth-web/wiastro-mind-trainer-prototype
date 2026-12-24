@@ -86,8 +86,13 @@ function sessionsOf(data) {
 // Plain-English label for the last-fit-test age. No clinical meaning is attached.
 export function reassessmentStatus(data, now = new Date()) {
   const nowMs = (now instanceof Date ? now : new Date(now)).getTime();
-  const hist = (data && data.fitTest && Array.isArray(data.fitTest.history)) ? data.fitTest.history : [];
-  const dated = hist.map((h) => Date.parse(h.date || '')).filter(Number.isFinite).sort((a, b) => a - b);
+  const fitTest = data && data.fitTest ? data.fitTest : null;
+  const hist = fitTest && Array.isArray(fitTest.history) ? fitTest.history : [];
+  const dates = hist.map((h) => Date.parse((h && h.date) || '')).filter(Number.isFinite);
+  // Older saved records can hold fitTest without a history list. Read its own date too.
+  const ownDate = fitTest ? Date.parse(fitTest.date || '') : NaN;
+  if (Number.isFinite(ownDate)) dates.push(ownDate);
+  const dated = dates.sort((a, b) => a - b);
   const last = dated.length ? dated[dated.length - 1] : 0;
   const daysSince = last ? Math.max(0, Math.floor((nowMs - last) / 86400000)) : null;
   const due = last === 0 || daysSince >= RETEST_INTERVAL_DAYS;
@@ -363,13 +368,22 @@ export function recommendDifficulty(data, slug, now = new Date()) {
     level = base - 1;
     action = 'step_down';
     reason = `You scored under half in your last ${recent.length >= 3 && avg(recent) < 0.5 ? 3 : 2} sessions here. This drill opens at level ${level} to rebuild accuracy.`;
-  } else if (ready && base < MAX_LEVEL) {
+  } else if (ready) {
     if (fatigue.level === 'high') {
-      reason = `Your last 3 sessions here were strong (${pct(avg(recent))}). The level stays at ${base} today because your training load is already high.`;
-    } else {
+      // High load blocks an increase at every level, including level 10.
+      level = base;
+      action = 'hold';
+      reason = base >= MAX_LEVEL
+        ? `Your last 3 sessions here were strong (${pct(avg(recent))}) and you are already at the top level (${MAX_LEVEL}). The level stays at ${base} today because your training load is already high.`
+        : `Your last 3 sessions here were strong (${pct(avg(recent))}). The level stays at ${base} today because your training load is already high.`;
+    } else if (base < MAX_LEVEL) {
       level = base + 1;
       action = 'step_up';
       reason = `You scored ${pct(avg(recent))} or better in your last 3 sessions here. This drill opens one level higher, at level ${level}.`;
+    } else {
+      level = base;
+      action = 'hold';
+      reason = `You scored ${pct(avg(recent))} or better in your last 3 sessions here, and you are already at the top level (${MAX_LEVEL}). The level stays at ${base}.`;
     }
   } else if (!rows.length) {
     reason = `First session here, so it opens at level ${base}.`;

@@ -1,6 +1,6 @@
 # WIASTRO exercise and engine audit
 
-Generated from the real registry on 24 December 2026: **126 exercises**, **16 engines**, **57 distinct behaviour families** after the Phase 4 template update.
+Generated from the real registry on 24 December 2026: **126 exercises**, **16 engines**, **58 distinct behaviour families** after the Phase 4 template update.
 
 This file comes from `src/gameAudit.js`. `src/gameAudit.test.js` checks the same rules on every test run, so the numbers below cannot drift from the code without a test failure.
 
@@ -337,7 +337,7 @@ Session format: 12 trials. Behaviours: 1.
 
 ## Phase 4 update — differentiated shared templates
 
-The per-engine tables above describe the Phase 2/3 state for the six families. This section replaces those rows for the changed engines. The registry audit now reports **57 distinct behaviour families**.
+The per-engine tables above describe the Phase 2/3 state for the six families. This section replaces those rows for the changed engines. The registry audit now reports **58 distinct behaviour families**.
 
 | Engine | Exercises | Phase 4 variants | What really differs |
 |---|---:|---|---|

@@ -50,6 +50,7 @@ export function behaviourOf(game) {
     case 'sequence-logic':
       return LOGIC_SEQUENCE_SLUGS.includes(slug) ? 'logic-problem' : 'number-sequence';
     case 'word-analogy':
+      if (slug === 'reading-comprehension') return 'reading-passage';
       if (LOGIC_WORD_SLUGS.includes(slug)) return 'logic-problem';
       if (ANALOGY_PAIR_SLUGS.includes(slug)) return 'word-analogy';
       return 'vocab-question';

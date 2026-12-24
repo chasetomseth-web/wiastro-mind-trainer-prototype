@@ -1836,6 +1836,9 @@ export function AccountPage() {
         <p className="muted small">Download a JSON file with your account details and all your training progress.</p>
         {exportErr && <div className="error">{exportErr}</div>}
         <button className="btn ghost sm" onClick={doExport}>Download my data</button>
+        <h3 style={{ marginTop: 18 }}>Beta feedback</h3>
+        <p className="muted small">Taking part in the beta? Tell us what felt useful, confusing or broken. This opens your email app to support@wiastro.com with a short subject. Do not include your password.</p>
+        <a className="btn ghost sm" href="mailto:support@wiastro.com?subject=WIASTRO%20beta%20feedback" style={{ textDecoration: 'none' }}>Send beta feedback</a>
         <h3 style={{ marginTop: 18 }}>Delete my account</h3>
         <p className="muted small">This removes your account, your progress, your sessions and your saved data from the server. It cannot be undone. If you have a paid subscription, it is canceled at Stripe before deletion so you will not be charged again. If Stripe cannot confirm the cancellation, we do not delete the account and tell you to try again.</p>
         {isPremium && user.role !== 'admin' && !(billing && billing.subscription && ['canceled', 'incomplete_expired'].includes(billing.subscription.status)) && <p className="muted small"><b>Note:</b> you have an active subscription. Deleting your account cancels it now and ends any paid time you have left.</p>}

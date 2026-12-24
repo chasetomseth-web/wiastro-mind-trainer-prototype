@@ -10,7 +10,7 @@ was clicked through manually in a browser.
   no duplicate slugs or names, every exercise has an engine, an instruction, a
   card line, how-to-play steps, scoring rules and a session format. Instruction
   and card text are not repeated across engines. Exercise names match
-  `ENGINE_GROUPS`. 57 distinct behaviour families exist today (up from 40).
+  `ENGINE_GROUPS`. 58 distinct behaviour families exist today (up from 40).
 - **Generator checks** (`src/gameAudit.test.js`): many generated rounds per level
   for every math exercise (unique options, valid answer, whole-number people),
   speed-match pair flags, logic-bank selection, analogy/vocabulary/logic bank
@@ -73,7 +73,7 @@ play on both pages. Every engine's timers are cleared on unmount (`useTimers`).
 | Emotion recognition | 6 | 2 | Phase 2 work: feeling set vs response set | Text scenarios only; no face images |
 | Sequence recall | 5 | 4 | Phase 2 work: forward, reverse, number, letter tiles | Spatial Sequence shares the plain tile layout |
 | Visual search | 5 | 3 | Phase 2 work: three symbol pools | Same odd-symbol template for all five |
-| **Total** | **126** | **57** | | |
+| **Total** | **126** | **58** | | |
 
 ## Score integrity, instructions and feedback
 
@@ -86,9 +86,12 @@ play on both pages. Every engine's timers are cleared on unmount (`useTimers`).
   between HUD and final score was fixed so both show the same points.
 - All engines clear timers on unmount. Pause/resume works through the shared clock.
 
+## Content added in Phase 5
+
+- **Reading Comprehension** now uses 10 original passages written for WIASTRO, each with one four-option inference question, a valid answer and a written explanation. Options are shuffled per question and the passage is shown above the question. Tests: `src/readingContent.test.js` (5 cases). This adds a reading-passage behaviour family (total 58).
+
 ## Weak exercises still needing content work
 
-- Read Comprehension exercises do not show a real passage.
 - Synonym Search and Antonym Challenge use mixed word relations rather than only
   synonyms or antonyms.
 - Name Recall, Face Recall and Face Facts use symbols/emoji or text rather than

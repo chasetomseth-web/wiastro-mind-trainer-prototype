@@ -679,10 +679,28 @@ async function stripeWebhook(request, env) {
   if (!event || typeof event.id !== 'string' || typeof event.type !== 'string') {
     throw new HttpError(400, 'Invalid webhook event.');
   }
-  const ins = await env.DB.prepare('INSERT OR IGNORE INTO stripe_events (event_id, type, received_at) VALUES (?, ?, ?)')
-    .bind(event.id, event.type, now()).run();
+  // Subject and creation time let a late, older event be ignored after a newer
+  // event for the same subscription has already been applied.
+  function subjectOf(ev) {
+    const obj = (ev.data && ev.data.object) || {};
+    if (ev.type.startsWith('customer.subscription.')) return objectId(obj.id);
+    if (ev.type === 'checkout.session.completed') return objectId(obj.subscription) || objectId(obj.id);
+    if (ev.type.startsWith('invoice.')) return invoiceSubscriptionId(obj);
+    return null;
+  }
+  const subject = subjectOf(event);
+  const created = Number.isFinite(Number(event.created)) ? Number(event.created) : null;
+  const ins = await env.DB.prepare('INSERT OR IGNORE INTO stripe_events (event_id, type, received_at, event_created, subject_id) VALUES (?, ?, ?, ?, ?)')
+    .bind(event.id, event.type, now(), created, subject).run();
   if (!ins.meta || ins.meta.changes !== 1) {
     return json(request, env, { received: true, duplicate: true });
+  }
+  if (subject && created !== null) {
+    const latest = await env.DB.prepare('SELECT MAX(event_created) AS latest FROM stripe_events WHERE subject_id = ? AND event_id != ?').bind(subject, event.id).first();
+    if (latest && latest.latest !== null && Number(latest.latest) > created) {
+      await billingEvent(env, 'webhook.stale', null, event.type);
+      return json(request, env, { received: true, stale: true });
+    }
   }
   try {
     await applyStripeEvent(env, event);
