@@ -639,8 +639,18 @@ export function AppProvider({ children }) {
     if (!res.ok) return res.data.error || 'Could not log in. Try again.';
     if (typeof res.data.emailConfigured === 'boolean') setEmailConfigured(res.data.emailConfigured);
     setAuthToken(res.data.token || null);
+    // Hold the app in its loading state until the cloud copy (and any old local
+    // progress) is in place. No save can start before that, so an empty tab can
+    // never race the one-time local import and overwrite it.
+    setStatus('loading');
     applyUser(res.data.user);
-    try { await loadProgress(res.data.user); } catch (e) { return e.message; }
+    try {
+      await loadProgress(res.data.user);
+    } catch (e) {
+      setStatus('ready');
+      return e.message;
+    }
+    setStatus('ready');
     return null;
   };
 
@@ -649,8 +659,15 @@ export function AppProvider({ children }) {
     if (!res.ok) return res.data.error || 'Could not create the account. Try again.';
     if (typeof res.data.emailConfigured === 'boolean') setEmailConfigured(res.data.emailConfigured);
     setAuthToken(res.data.token || null);
+    setStatus('loading');
     applyUser(res.data.user);
-    try { await loadProgress(res.data.user); } catch (e) { return e.message; }
+    try {
+      await loadProgress(res.data.user);
+    } catch (e) {
+      setStatus('ready');
+      return e.message;
+    }
+    setStatus('ready');
     window.__wiastroDevVerifyLink = res.data.devVerifyLink || null;
     return null;
   };
