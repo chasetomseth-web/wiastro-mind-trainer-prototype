@@ -260,3 +260,17 @@ that email (`localStorage` key `wiastro_data_v1:<email>`), the app uploads it on
 (`POST /api/data/import-local`). Existing old *passwords* cannot move because the old
 copy did not store them securely; those players register again with the same email and
 their progress follows.
+
+## Phase 4 deployment record (24 December 2026)
+
+- **Source commit:** `b046193` (Phase 4 code, tests and docs). GitHub Actions run `51675703331` completed **success** (unit, API and E2E test gate, Pages build, mirror deploy) before production deploy.
+- **Production Worker `wiastro-api-prod`:** new version `1a6cb61d-f439-4f11-9a19-d5f7a9714162` (commit `b046193`). Includes account-deletion Stripe cancellation and all Phase 3 billing/ops/insight routes. No new D1 migration was needed in Phase 4; `0002_billing.sql` and `0003_ops_reminders.sql` remain applied. **Rollback target:** `7b471746-f8f2-46f6-b7c5-487cef42181c` (Phase 3 code plus `REMINDER_SIGNING_KEY`; the Phase 4 Worker change is additive API behaviour and needs no schema rollback).
+- **Dev Worker `wiastro-api`:** new version `4bae31e8-0f45-4350-ab58-6b8f2fb91ba2` (commit `b046193`). **Rollback target:** `599e5b10-d944-4424-b2fb-287b9a52b770` (Phase 3).
+- **Production Pages:** deployment `2d065e42-d3d1-45e9-810c-0cfb7d30aba4`, source `b046193`, live at `https://app.wiastro.com` (bundle `assets/index-kOugXDH8.js`, CSS `assets/index-JL2HigR1.css`). **Rollback target:** `cb0b78db-20c1-4598-a671-6169a5e8cd21` (Phase 3, commit `a203c78`).
+- **Preview Pages:** not redeployed in Phase 4; the Phase 3 preview `de6eacd9-0ecc-4bb0-9074-e491de0185a4` remains. Add a preview deploy before sharing with testers outside production.
+- **Live checks after deploy:**
+  - `GET https://wiastro-api-prod.chasetomseth.workers.dev/api/health` → `{"ok":true,"env":"production","emailConfigured":true,"paymentsConfigured":false,"paymentsEnabled":false,"paymentsMode":"off"}`.
+  - `GET /api/billing/config` → `configured:false`, `paymentsEnabled:false`, `mode:"off"`, display prices `$7.99/month` and `$59/year`.
+  - `DELETE /api/account` without a token → 401; `GET https://app.wiastro.com/privacy` and `/subscription-policy` → 200.
+  - Live bundle contains the Phase 4 strings: "Training calendar", "Why this set", "Skip remaining questions", "Recommended next sessions", "still mode", "cancels it at Stripe" and the personalization fields. No live browser session was run against the production account for the new UI in Phase 4; browser coverage was local Playwright (56 passed, 2 skipped).
+- **Live payments remain disabled.** No `PAYMENTS_ENABLED` or Stripe keys were added.
