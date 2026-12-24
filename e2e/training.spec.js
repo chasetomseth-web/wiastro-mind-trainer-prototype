@@ -126,7 +126,8 @@ test.describe('workouts and programs', () => {
     test.setTimeout(200_000);
     const errors = trackPageErrors(page);
     const user = await createReadyUser(request, page, { email: uniqueEmail('e2e.program') });
-    const program = PROGRAM_MAP['number-confidence'];
+    // Free accounts can enroll in the two starter programs. Memory Foundations is one of them.
+    const program = PROGRAM_MAP['memory-foundations'];
     expect(program).toBeTruthy();
 
     await page.goto(`/app/programs/${program.id}`);

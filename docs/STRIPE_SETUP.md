@@ -1,0 +1,156 @@
+# Stripe subscription setup (Phase 3)
+
+The Worker has a complete Stripe subscription backend. It stays **closed by default**:
+with no Stripe environment values, `/api/billing/config` returns
+`{ "configured": false, "paymentsEnabled": false, "mode": "off" }`, checkout and the
+billing portal return `503` with `code: "payments_disabled"`, and the Premium page shows
+"Payments not open yet". Nothing simulates a payment.
+
+No Stripe account credentials exist in the workspace yet. Everything below is the exact
+configuration still required.
+
+## What the backend does
+
+| Route | Auth | Purpose |
+|---|---|---|
+| `GET /api/billing/config` | public | `{ configured, paymentsEnabled, mode, display }`. `mode` is `off`, `test`, `live-blocked` or `live`. |
+| `GET /api/billing/status` | user | `{ plan, premium, configured, paymentsEnabled, mode, subscription, hasCustomer, canManage }`. |
+| `POST /api/billing/checkout` | user | JSON `{ interval: "monthly" \| "yearly" }`. Creates or reuses the Stripe customer, creates a hosted Checkout Session, returns `{ url }`. Never grants Premium itself. |
+| `POST /api/billing/portal` | user | Creates a Stripe customer portal session, returns `{ url }` (cancel, reactivate, update card). Works whenever Stripe is configured, even if new checkouts are closed. |
+| `POST /api/billing/webhook` | Stripe signature | Raw-body webhook. Verifies `stripe-signature`, stores event ids in `stripe_events` for idempotency, syncs `users.plan` and subscription fields. |
+| `GET /api/health` | public | Adds `paymentsConfigured`, `paymentsEnabled`, `paymentsMode` (no key names or values). |
+
+Webhook events handled:
+
+- `checkout.session.completed` – links the Stripe customer and subscription to the user, then reads the subscription and syncs it.
+- `customer.subscription.created` / `updated` – syncs status, interval, period end and `cancel_at_period_end`.
+- `customer.subscription.deleted` – sets status `canceled` and plan `free`.
+- `invoice.payment_failed` – sets status `past_due`. Premium stays on as a grace period until Stripe sends an end state (`unpaid`, `canceled`, `incomplete_expired`, `paused`).
+- `invoice.paid` – re-reads the subscription and syncs it back to `active` / Premium.
+
+Plan mapping:
+
+| Stripe subscription status | `users.plan` |
+|---|---|
+| `active`, `trialing` | `premium` |
+| `past_due` | keeps current plan (grace period) |
+| `canceled`, `unpaid`, `incomplete_expired`, `paused`, `incomplete` | `free` |
+
+`cancel_at_period_end = true` with status `active` keeps Premium until Stripe sends the final `deleted` / `canceled` update.
+
+Display prices (also returned by `/api/billing/config`, matching the frontend):
+
+- Monthly: **$7.99** per month (`amount: 799`, `usd`, interval `month`)
+- Yearly: **$59** per year (`amount: 5900`, `usd`, interval `year`, notes "$4.92/month")
+
+## Backend program entitlements
+
+Free accounts can use all exercises, workouts and the two starter programs
+`memory-foundations` and `focus-reset`. Enrolling in any other program needs
+`plan = 'premium'`. `PUT /api/data` and `POST /api/data/import-local` reject a free
+account that **adds** a premium program key with:
+
+```
+402 { "error": "That training program needs Premium.", "code": "premium_required" }
+```
+
+Premium programs already saved by an account that later returns to `free` are
+grandfathered, so downgrades do not break progress saves. The plan comes only from
+the database (`users.plan`), which users cannot change themselves; only Stripe webhooks
+or an admin (`PATCH /api/admin/users/:id`) can change it.
+
+## Required Stripe dashboard setup (test mode first)
+
+1. Create a Stripe account or open an existing one, and switch the dashboard to **Test mode**.
+2. **Product catalog → Add product**: name `WIASTRO Premium`.
+   - Add recurring price **$7.99 USD / month**. Copy its price id (`price_...`).
+   - Add recurring price **$59 USD / year**. Copy its price id (`price_...`).
+   - The amounts must match the display prices above, because the page shows `$7.99` and `$59`.
+3. **Developers → Webhooks → Add endpoint**:
+   - Endpoint URL (dev): `https://wiastro-api.chasetomseth.workers.dev/api/billing/webhook`
+   - Endpoint URL (production): `https://wiastro-api-prod.chasetomseth.workers.dev/api/billing/webhook`
+   - Events: `checkout.session.completed`, `customer.subscription.created`, `customer.subscription.updated`, `customer.subscription.deleted`, `invoice.paid`, `invoice.payment_failed`.
+   - Copy the signing secret (`whsec_...`). Each endpoint has its own secret.
+4. **Settings → Billing → Customer portal**: activate the portal and allow customers to cancel subscriptions, update payment methods and view invoices. Set the cancellation behavior in Stripe (at period end is the common choice; the backend follows what Stripe sends). The portal return URL is set by the API to `${APP_URL}/account`.
+5. **Test cards (test mode only)**: success `4242 4242 4242 4242`, any future expiry, any CVC and postcode; decline `4000 0000 0000 0002`; 3-D Secure `4000 0027 6000 3184`. For a failed-payment test, Stripe test clocks or the card `4000 0000 0000 0341` (attaches, then fails on renewal) work well.
+
+## Environment values to set
+
+Set secrets with Wrangler. Never write values into `wrangler.toml`, files, chat or logs.
+The value is read from the environment variable so it is not echoed.
+
+```sh
+# Production Worker secrets (test-mode values first)
+printf '%s' "$STRIPE_SECRET_KEY" | npx wrangler secret put STRIPE_SECRET_KEY -c worker/wrangler.toml --env production
+printf '%s' "$STRIPE_WEBHOOK_SECRET" | npx wrangler secret put STRIPE_WEBHOOK_SECRET -c worker/wrangler.toml --env production
+printf '%s' "$STRIPE_PRICE_MONTHLY" | npx wrangler secret put STRIPE_PRICE_MONTHLY -c worker/wrangler.toml --env production
+printf '%s' "$STRIPE_PRICE_YEARLY" | npx wrangler secret put STRIPE_PRICE_YEARLY -c worker/wrangler.toml --env production
+```
+
+Non-secret flags are Worker variables. Set only the ones you need in `wrangler.toml`
+(under `[env.production].vars`) or with `wrangler secret put` if you prefer:
+
+| Name | Value | Meaning |
+|---|---|---|
+| `STRIPE_SECRET_KEY` | `sk_test_...` first | Test mode works with a test key. A `sk_test_` key reports `mode: "test"`. |
+| `STRIPE_WEBHOOK_SECRET` | `whsec_...` | Signing secret for that endpoint. |
+| `STRIPE_PRICE_MONTHLY` | `price_...` | Monthly recurring price id. |
+| `STRIPE_PRICE_YEARLY` | `price_...` | Yearly recurring price id. |
+| `PAYMENTS_ENABLED` | `"true"` | Opens new checkouts. Leave unset/`false` to keep them closed even with keys present. |
+| `ALLOW_LIVE_PAYMENTS` | `"true"` | Only after explicit approval. A `sk_live_` key without this stays `mode: "live-blocked"` and `configured: false`. |
+
+Environment `APP_URL` must already be the site URL (`https://app.wiastro.com` in
+production, `http://localhost:3000` in dev). It is used for the Checkout success/cancel
+URLs and the portal return URL.
+
+Apply database migration `worker/migrations/0002_billing.sql` before deploying the
+updated Worker:
+
+```sh
+npm run db:migrate:dev:remote     # dev D1
+npm run db:migrate:prod           # production D1
+```
+
+Then deploy the Worker as usual (`npm run api:deploy:dev` / `npm run api:deploy:prod`).
+
+## How to check it
+
+- `curl -s https://wiastro-api-prod.chasetomseth.workers.dev/api/billing/config`
+  - Before setup: `configured: false`, `paymentsEnabled: false`, `mode: "off"`.
+  - After test keys with `PAYMENTS_ENABLED` unset: `configured: true`, `paymentsEnabled: false`, `mode: "test"`.
+  - After `PAYMENTS_ENABLED=true`: `paymentsEnabled: true`, `mode: "test"`.
+- `curl -s https://wiastro-api-prod.chasetomseth.workers.dev/api/health` – shows
+  `paymentsConfigured`, `paymentsEnabled`, `paymentsMode`.
+- In the app: Premium page → choose a plan → Stripe hosted checkout → test card →
+  returns to `/premium/thank-you` → account plan becomes Premium after the webhook
+  arrives. Then Account → Manage billing → cancel → plan returns to free when Stripe
+  sends the cancellation.
+- `wrangler tail wiastro-api-prod` shows sanitized billing log lines
+  (`checkout-failed`, `portal-failed`, `webhook-failed`) without keys, emails or card data.
+  `billing_events` in D1 holds event type, opaque user id and status only.
+
+## Going live (only after explicit approval)
+
+1. Complete live-mode Stripe onboarding and create live prices for $7.99/month and $59/year.
+2. Create a live webhook endpoint for `https://wiastro-api-prod.chasetomseth.workers.dev/api/billing/webhook` with the same six events; copy its live `whsec_...`.
+3. Replace the four production secrets with the live values (repeat the `wrangler secret put` commands above).
+4. Add `ALLOW_LIVE_PAYMENTS = "true"` and `PAYMENTS_ENABLED = "true"` to `[env.production].vars` (or set them as secrets) and redeploy.
+5. Run a real low-value checkout and refund, check the portal, then confirm `/api/billing/config` shows `mode: "live"`, `paymentsEnabled: true`.
+
+Until step 4 the live key stays `live-blocked` even if it is pasted into a secret.
+
+## Rolling back
+
+- Close new payments immediately: unset `PAYMENTS_ENABLED` (or set it to `"false"`) and redeploy. Existing subscribers can still use the portal to cancel.
+- Roll back the Worker: `npx wrangler rollback -c worker/wrangler.toml --env production` (pick the previous version).
+- The migration only adds nullable columns, indexes and new tables, so an older Worker still works on the migrated database. Do not drop the billing columns while subscriptions exist.
+- If webhooks fail, the user stays on their previous plan; fix the endpoint/secret and use **Resend** in the Stripe dashboard for the failed events (the backend removes the idempotency row when processing fails, so retries are safe).
+- Manual safety valve: an admin can set `plan` with `PATCH /api/admin/users/:id` (`{ "plan": "premium" }` or `"free"`). This does not cancel the Stripe subscription, so cancel it in Stripe too.
+
+## What was not tested here
+
+No real Stripe test-mode call was made because no Stripe keys exist in this workspace.
+The Stripe API calls, signature verification, webhook state changes, checkout/portal
+gating and entitlement enforcement are covered by `worker/test/stripe.test.js` with a
+mocked Stripe API. A real test-mode checkout and webhook delivery still need to be run
+after the keys above are set.

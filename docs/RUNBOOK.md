@@ -1,0 +1,342 @@
+# WIASTRO Mind Trainer — operations runbook
+
+Practical steps for monitoring, backups, recovery and incidents. Commands run from the
+repository root. No secret values belong in this file, in logs or in git.
+
+Live setup: frontend on Cloudflare Pages (`wiastro-mind-trainer`, `app.wiastro.com`), API on
+Cloudflare Workers (`wiastro-api-prod`, production; `wiastro-api`, dev), database on Cloudflare
+D1 (`wiastro-production`, `wiastro-dev`), email through Resend, payments through Stripe (not open
+yet). See `DEPLOY.md` and `docs/STRIPE_SETUP.md`.
+
+## 1. Health checks
+
+Public, safe to call without a key:
+
+```sh
+curl -sS https://wiastro-api-prod.chasetomseth.workers.dev/api/health
+# {"ok":true,"env":"production","emailConfigured":true,"paymentsConfigured":false,"paymentsEnabled":false,"paymentsMode":"off"}
+```
+
+- `ok` — the D1 database answered `SELECT 1`.
+- `emailConfigured` — `RESEND_API_KEY` is set on the Worker (or the Worker is in dev mode).
+- `paymentsConfigured` / `paymentsEnabled` / `paymentsMode` — Stripe keys are complete, checkouts
+  are open (`PAYMENTS_ENABLED=true`), and the mode is `off`, `test`, `live-blocked` or `live`.
+- The endpoint never returns keys, key names, user counts or error details.
+
+Dev: `curl -sS https://wiastro-api.chasetomseth.workers.dev/api/health`.
+
+Local check after deploying a Worker:
+
+```sh
+curl -sS https://wiastro-api-prod.chasetomseth.workers.dev/api/health | node -e "let s='';process.stdin.on('data',d=>s+=d).on('end',()=>console.log(JSON.parse(s)))"
+```
+
+## 2. Admin operations view
+
+`GET /api/admin/ops` needs a signed-in admin account. It returns counts by event kind and level
+(last 24 hours and 7 days), email failure details and the 50 newest sanitized ops events.
+
+Promote an existing account to admin (use the email of a real account; keep the list small):
+
+```sh
+npx wrangler d1 execute wiastro-production -c worker/wrangler.toml --env production --remote \
+  --command "UPDATE users SET role='admin' WHERE email='owner@example.com';"
+```
+
+Read the ops view with an admin session token (create one by logging in through
+`POST /api/auth/login`; do not paste tokens into shared logs):
+
+```sh
+curl -sS https://wiastro-api-prod.chasetomseth.workers.dev/api/admin/ops \
+  -H "Authorization: Bearer $ADMIN_SESSION_TOKEN"
+```
+
+Response shape: `generatedAt`, `health` (same flags as `/api/health`), `counts`
+(`[{ kind, level, last24h, last7d }]`), `email` (`failures24h`, `lastFailureAt`,
+`lastFailureRoute`), `recent` (`[{ id, kind, level, route, message, createdAt }]`).
+
+Useful queries:
+
+```sh
+# Last 20 ops events
+npx wrangler d1 execute wiastro-production -c worker/wrangler.toml --env production --remote \
+  --command "SELECT id, kind, level, route, message, created_at FROM ops_events ORDER BY id DESC LIMIT 20;"
+
+# Email failures in the last day
+npx wrangler d1 execute wiastro-production -c worker/wrangler.toml --env production --remote \
+  --command "SELECT route, message, created_at FROM ops_events WHERE kind='email' AND level='error' AND created_at >= datetime('now','-1 day') ORDER BY id DESC LIMIT 20;"
+```
+
+Data stored in ops tables is sanitized: no emails, names, IP addresses, session tokens,
+passwords or card data. `ops_events` is for diagnostics, not analytics. It can grow without
+bound; delete rows older than 90 days when needed:
+
+```sh
+npx wrangler d1 execute wiastro-production -c worker/wrangler.toml --env production --remote \
+  --command "DELETE FROM ops_events WHERE created_at < datetime('now','-90 day');"
+```
+
+## 3. Logs and error reporting
+
+**Where logs live:** Cloudflare dashboard → Workers & Pages → `wiastro-api-prod` → Logs
+(Workers Logs), or stream them:
+
+```sh
+npx wrangler tail -c worker/wrangler.toml --env production --format pretty
+npx wrangler tail -c worker/wrangler.toml --env production --format json --status error
+```
+
+**Log format:** one JSON line per event. Examples:
+
+- `{"ops":"email","level":"error","route":"reset","message":"resend failed (status 500)"}`
+- `{"ops":"api","level":"error","route":"PUT /api/data","message":"..."}`
+- `{"ops":"billing","level":"error","route":"billing/webhook","message":"webhook failed (invoice.paid)"}`
+- `{"ops":"client_error","level":"error","route":"/app/workouts","message":"TypeError: ... line 12 [source]"}`
+
+**Backend errors:** unexpected API errors are caught in `handleRequest`, logged as `kind:"api"`,
+stored in `ops_events` and returned to the client as a generic 500 message. Stack traces are not
+returned to the browser and are not stored.
+
+**Frontend error reporting:** the browser sends uncaught errors and unhandled promise rejections to
+`POST /api/client-errors` (JSON `{ message, source, path, line }`, rate limited to 20 per hour per
+address). The Worker redacts emails, bearer tokens and long token-like strings, drops query
+strings from paths, then stores and logs the sanitized text. Client reports are never linked to
+a user id or IP in storage. The endpoint returns `202 {ok:true}`; a failed report never breaks
+the app.
+
+**Not configured:** no external error-tracking service (for example Sentry) and no uptime pager.
+Monitoring is Cloudflare Workers Logs plus the admin ops endpoint. Add a pager or external
+synthetic check before relying on 24/7 alerting.
+
+## 4. Email delivery (Resend)
+
+- Provider: Resend HTTP API, sender `WIASTRO <support@wiastro.com>` in production.
+- Configuration: `RESEND_API_KEY` on the Worker. `GET /api/health` shows `emailConfigured`.
+- Send attempts using Resend are recorded in `ops_events` as `kind:"email"` with `route` =
+  `verify`, `reset` or `reminder`, `level:"info"` (`sent`) or `level:"error"`
+  (`resend failed (status NNN)` or `network error`). Recipient addresses and message bodies are
+  not logged when Resend fails.
+- Failure behavior: register still returns 201 with `emailSent:false`; resend-verification and
+  forgot-password return 502 when Resend fails in production. `/api/auth/forgot-password` still
+  answers the same for unknown emails.
+- Check the admin ops view (`email.failures24h`, `lastFailureAt`, `lastFailureRoute`) or filter
+  `ops_events` for `kind='email' AND level='error'`.
+- Also check the Resend dashboard for delivery, bounce and complaint status, and confirm the
+  sending domain is still verified.
+
+Steps when email fails:
+
+1. Call `/api/health`. If `emailConfigured` is false, the key is missing; set it:
+   `printf '%s' "$RESEND_API_KEY" | npx wrangler secret put RESEND_API_KEY -c worker/wrangler.toml --env production`
+2. Check `admin/ops` for the Resend status code. 401/403 = bad or revoked key; 429 = rate limit;
+   5xx = Resend outage. Check the Resend status page.
+3. If Resend is down, tell users to retry later. Account creation and training still work; email
+   verification and password reset wait until email returns.
+4. Test with a real temporary mailbox (not `example.com`; Resend rejects it) after any fix.
+
+Rotate a leaked key: create a new key in Resend, `wrangler secret put RESEND_API_KEY`, then
+revoke the old key. Note: the reminder unsubscribe links fall back to `RESEND_API_KEY` as their
+signing key unless `REMINDER_SIGNING_KEY` is set. Set `REMINDER_SIGNING_KEY` to a random 32+ byte
+string so key rotation does not invalidate old unsubscribe links.
+
+## 5. Payments and Stripe monitoring
+
+Status today: **payments are closed** (`paymentsEnabled:false`, `mode:"off"`). Billing code and
+routes exist, but no Stripe keys are set in production. Setup steps are in `docs/STRIPE_SETUP.md`.
+Do not set live keys or `ALLOW_LIVE_PAYMENTS` without explicit approval.
+
+Tables:
+
+- `stripe_events` — processed Stripe webhook event ids (idempotency). An event id is inserted
+  before handling; a failed handler removes the row so Stripe can retry.
+- `billing_events` — audit trail (`event_type`, `user_id`, `status`, `created_at`), no PII.
+- `ops_events` — `kind:"billing"` for checkout/portal/webhook failures and payment failures.
+
+Monitor Stripe in the Stripe dashboard → Developers → Webhooks (delivery attempts and response
+codes) and → Events. Check local records:
+
+```sh
+# Recent billing events
+npx wrangler d1 execute wiastro-production -c worker/wrangler.toml --env production --remote \
+  --command "SELECT event_type, status, created_at FROM billing_events ORDER BY rowid DESC LIMIT 20;"
+
+# Recent webhook event ids
+npx wrangler d1 execute wiastro-production -c worker/wrangler.toml --env production --remote \
+  --command "SELECT event_id, type, received_at FROM stripe_events ORDER BY received_at DESC LIMIT 20;"
+
+# Billing errors in ops
+npx wrangler d1 execute wiastro-production -c worker/wrangler.toml --env production --remote \
+  --command "SELECT route, message, created_at FROM ops_events WHERE kind='billing' ORDER BY id DESC LIMIT 20;"
+```
+
+Failure handling: Stripe retries failed webhook deliveries. If a webhook fails repeatedly, check
+`ops_events` (`kind='billing'`) and Worker logs, confirm `STRIPE_WEBHOOK_SECRET` matches the
+endpoint, then resend the event from the Stripe dashboard. Entitlement rules: `active` and
+`trialing` = Premium; `past_due` keeps Premium during the grace period (`invoice.payment_failed`
+records a warning); `canceled`, `unpaid` and `incomplete_expired` = Free. `cancel_at_period_end`
+keeps Premium until Stripe sends the update that ends the period.
+
+## 6. Training reminder cron
+
+Optional daily email: "A short WIASTRO session today?". Rules:
+
+- Sent only when `ENVIRONMENT=production` **and** `RESEND_API_KEY` is set. Dev and local runs skip.
+- Only to accounts with `reminders_enabled=1` (explicit opt-in from Account settings) **and**
+  `email_verified=1`.
+- Skipped when the account already has a saved session dated today (UTC).
+- Each email links to `/app/workout?source=plan` and to a one-click unsubscribe URL
+  (`/api/reminders/unsubscribe?token=<userId>.<hmac>`). Unsubscribe turns reminders off; the
+  token is signed (`REMINDER_SIGNING_KEY`, else `RESEND_API_KEY`) and is not stored in the DB.
+- Cron schedule: `0 19 * * *` (19:00 UTC), configured in `worker/wrangler.toml` for top level and
+  `[env.production.triggers]`.
+- Run summary: `ops_events` row with `kind='reminders'`, `route='scheduled'`, message
+  `candidates N, sent N, skipped N, failed N`; each send is also an `email` / `reminder` op event.
+
+Test locally without sending real email (dev environment skips sending):
+
+```sh
+npx wrangler dev -c worker/wrangler.toml --test-scheduled
+# in another terminal:
+curl -sS "http://localhost:8787/__scheduled?cron=0+19+*+*+*"
+```
+
+The log shows `{"reminders":"skipped","reason":"not-production"}`. Automated tests cover the
+production path with a mocked Resend call:
+
+```sh
+npm run test:api -- worker/test/ops.test.js
+```
+
+Optional secrets/vars (worker/wrangler.toml comments): set `REMINDER_SIGNING_KEY` as a secret on
+production; `API_URL` defaults to `https://wiastro-api-prod.chasetomseth.workers.dev` for
+unsubscribe links.
+
+## 7. Database backup and restore
+
+D1 binding: `DB` → database `wiastro-production` (production) and `wiastro-dev` (dev).
+Migrations live in `worker/migrations/` and are additive. Apply them **before** deploying a
+Worker that needs new columns/tables:
+
+```sh
+npm run db:migrate:prod
+npm run db:migrate:dev:remote
+```
+
+### Time Travel (quick recovery)
+
+Cloudflare D1 Time Travel keeps point-in-time history: **7 days on the Workers Free plan, 30 days
+on Workers Paid**. Confirm the current window and bookmarks:
+
+```sh
+npx wrangler d1 time-travel info wiastro-production -c worker/wrangler.toml --env production
+```
+
+Restore the whole database to a timestamp or bookmark (check the timestamp twice; this replaces
+current data):
+
+```sh
+npx wrangler d1 time-travel restore wiastro-production -c worker/wrangler.toml --env production \
+  --timestamp "2026-12-24T12:00:00Z"
+# or
+npx wrangler d1 time-travel restore wiastro-production -c worker/wrangler.toml --env production \
+  --bookmark "<bookmark-from-info>"
+```
+
+The command prints the bookmark of the state before the restore. Keep it: it is the undo point.
+After a restore, check `/api/health`, sign in with a test account, and confirm `GET /api/data`
+returns the expected version.
+
+### Manual export (off-site copy)
+
+```sh
+npx wrangler d1 export wiastro-production -c worker/wrangler.toml --env production --remote \
+  --output backup-$(date +%Y%m%d-%H%M).sql
+```
+
+The export contains personal data (emails, names, password hashes, progress). Store it encrypted
+and access-controlled; do not commit it or leave it in a shared workspace. Delete old copies when
+no longer needed. For a schema-only copy add `--no-data`; for specific tables add
+`--table users --table user_data`.
+
+### Restore from a manual SQL export
+
+Do not import a full dump over the live database: it contains `CREATE TABLE` statements and
+would conflict with existing tables. Instead:
+
+1. Create a recovery database: `npx wrangler d1 create wiastro-recovery`.
+2. Import the SQL file: `npx wrangler d1 execute wiastro-recovery -c worker/wrangler.toml --remote --file backup-YYYYMMDD-HHMM.sql`
+   (check the export header for the target name and follow the prompt).
+3. Verify row counts and a test login against the recovery database.
+4. Point the production binding at the recovery database: change `database_id` under
+   `[[env.production.d1_databases]]` in `worker/wrangler.toml`, apply any missing migrations, then
+   deploy the production Worker and check `/api/health`. Keep the old database until the recovery
+   is confirmed.
+
+## 8. Rollback
+
+- **Worker:** list versions and roll back to a previous version id:
+
+  ```sh
+  npx wrangler deployments list -c worker/wrangler.toml --env production
+  npx wrangler rollback <version-id> -c worker/wrangler.toml --env production -m "reason"
+  ```
+
+  Migrations are forward-only. If a new Worker version expects new columns and you roll back the
+  code, keep the new columns (additive migrations do not break older code). Never drop tables or
+  columns as part of a quick rollback; use Time Travel if data itself is wrong.
+
+- **Frontend (Cloudflare Pages):** list deployments, then use the Cloudflare dashboard
+  (Workers & Pages → `wiastro-mind-trainer` → Deployments → Rollback) on the deployment to
+  restore. Previous build ids and rollback targets are kept in `DEPLOY.md` and
+  `LAUNCH_CHECKLIST.md`. GitHub Pages mirror: re-run or revert the workflow commit.
+- **Secrets:** rolling back code does not restore secrets. Keep the previous value of a rotated
+  secret in a password manager until the change is confirmed.
+
+## 9. Incident procedures
+
+1. **Bad deploy (site or API errors):** confirm with `/api/health` and a login. Roll back the
+   Worker and/or Pages deployment (section 8). Re-run the local tests (`npm run test:all`) before
+   deploying a fix.
+2. **Resend outage or key failure:** follow section 4. Auth and training still work. If the key
+   was revoked, replace it; if Resend is down, wait and advise users to retry.
+3. **Stripe webhook failures:** follow section 5. Check the Stripe dashboard deliveries, the
+   webhook secret, `ops_events` and Worker logs. Resend failed events from Stripe after a fix.
+   If payments were live, pause checkout only if needed by unsetting `PAYMENTS_ENABLED` (keep the
+   portal working so subscribers can manage billing).
+4. **D1 unavailable or corrupt data:** `/api/health` returns 500/`ok:false`. Check Cloudflare D1
+   status. Restore with Time Travel (section 7) or restore the latest export into a recovery
+   database. Do not run destructive SQL against production without a fresh export or bookmark.
+5. **Leaked secret (Resend, Stripe, Cloudflare token, GitHub token):** revoke it at the provider,
+   create a new one, `wrangler secret put` it for the affected environment, redeploy if needed,
+   check logs/ops for misuse. Rotate `REMINDER_SIGNING_KEY` too if it was the leaked value.
+6. **Abusive or buggy account:** use admin routes to inspect (`GET /api/admin/users`,
+   `PATCH /api/admin/users/:id`), or delete the account through the app/support flow. Do not
+   store extra personal data in ops logs.
+7. **Site down, database healthy:** check the Pages deployment and DNS; roll back Pages if the
+   newest frontend build is the cause. Frontend errors show up as `client_error` ops events.
+
+## 10. Privacy rules for operators
+
+- Never log or paste passwords, session tokens, full email bodies, card data or API keys.
+- Ops events and Worker logs must stay sanitized: use `recordOp` / `sanitizeText`; do not add
+  `console.log` calls that print request bodies, headers or user rows.
+- Admin access is limited to named accounts with `role='admin'`. Remove admin rights from
+  accounts that no longer need them:
+  `UPDATE users SET role='user' WHERE email='...';`
+- Exports and D1 backups contain personal data. Store them encrypted, limit access and delete
+  them when no longer needed.
+- Account deletion (Account → Delete account) removes the user row, sessions, email tokens,
+  progress and subscription link rows. Billing/tax records in Stripe (when payments are live)
+  and email delivery logs in Resend follow those providers' policies; see the Privacy Policy.
+- Reminder emails require explicit opt-in and include an unsubscribe link. Do not enable
+  reminders for users yourself.
+
+## 11. Release checklist (operations side)
+
+1. Apply any new migrations for dev and production before deploying the new Worker.
+2. Run `npm run test:all && npm run build`; all tests must pass.
+3. Deploy Worker (if changed) and Pages (preview then production) as described in `DEPLOY.md`.
+4. Check `/api/health`, sign in, play one exercise, and check `/api/admin/ops` for errors.
+5. Record Worker version ids and Pages deployment ids as rollback targets.
+6. Keep payments closed (`PAYMENTS_ENABLED` unset) until checkout has been tested in Stripe test
+   mode and live payments are explicitly approved.

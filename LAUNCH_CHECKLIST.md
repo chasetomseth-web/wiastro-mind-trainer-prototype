@@ -52,7 +52,7 @@ The dev API is `https://wiastro-api.chasetomseth.workers.dev`; preview site is
 | Difficulty adapts during play; levels kept | P0 | `[x]` | Each engine adapts level, shows it and saves the level for the next session; audit fixes and 16-engine E2E cover completion and saved sessions. |
 | Results, bests and statistics update from real play | P0 | `[x]` | Every engine run saves a session through `recordSession`; personal bests, game stats, skill stats and trophies come from those records. E2E checks cloud export and reload. |
 | Restart, exit and replay | P1 | `[x]` | GamePage has Restart drill and Exit drill during play, Play again after a session, and discards nothing unrecorded. Workouts have exit/resume and repeat. |
-| Pause during a game | P2 | `[ ]` | Not implemented. Exit/restart cover leaving safely; a true pause would need timer handling in all 16 engines. |
+| Pause during a game | P2 | `[x]` | Done in Phase 3: Pause/Resume freezes engine timers, frame callbacks and reaction timing through `src/clock.js`, on the game page and inside workouts. E2E covers both. |
 | Visual feedback and touch targets | P1 | `[~]` | Correct/wrong/selected feedback exists across engines; layout and overflow checks pass on mobile and desktop. Full touch-device and accessibility pass is still open. |
 | Mobile, tablet and desktop layouts | P0 | `[x]` | Playwright runs desktop 1440×900 and mobile 390×844; layout spec checks no horizontal overflow; screenshots reviewed. |
 | Dynamic daily workouts | P0 | `[x]` | `src/workouts.js` builds the daily set from real results: focus areas, lowest accuracy, neglected skills, balanced across domains, length from settings. Unit tests. |
@@ -71,7 +71,68 @@ The dev API is `https://wiastro-api.chasetomseth.workers.dev`; preview site is
 | Accessible controls | P1 | `[~]` | Go/No-Go now works with keyboard; inputs have labels; no full WCAG/accessibility audit yet. |
 | Scientific integrity | P0 | `[x]` | `SCORING.md` documents every score formula and what the numbers do **not** claim. `src/science.test.js` guards content against unsupported IQ, brain-age, dementia/clinical, guarantee and fake-competition claims. Charts use only real answer data. |
 
-## Phase 3 — Adaptive training engine
+## Phase 3 — Commercial launch readiness (24 December 2026)
+
+This section records the work done in the commercial launch readiness phase. Where it
+conflicts with an older row above, this section is newer.
+
+| Item | Priority | Status | Completion criteria / notes |
+|---|---|---|---|
+| Stripe subscriptions (monthly $7.99, yearly $59) | P0 | `[~]` | Hosted Checkout Session, customer portal, webhook status sync (checkout completed, subscription created/updated/deleted, invoice paid/failed), idempotent webhook events, `billing_events` audit rows, customer/subscription columns in D1 (`0002_billing.sql`). Live key blocked unless `ALLOW_LIVE_PAYMENTS=true`. API tests mock Stripe; **no real Stripe test-mode call has been run** because no Stripe keys exist here. **Live payments are disabled** (`PAYMENTS_ENABLED` not set). |
+| Backend entitlements | P0 | `[x]` | Server plan is the source of truth (`/api/auth/me`, `/api/billing/status`). `GET /api/premium/insights` returns 403 for free accounts. `PUT /api/data` and `/api/data/import-local` reject new premium program keys for free accounts with 402 (`premium_required`); existing premium programs are grandfathered. Admin plan changes still work. |
+| Subscription cancellation, reactivation, expiration, failed payments | P1 | `[~]` | Logic implemented and covered by mocked API tests: cancel at period end keeps access until Stripe cancels; past_due keeps Premium with a warning during retries; canceled/unpaid/incomplete_expired drops to Free; resubscribe works through Checkout. Needs real Stripe test-mode verification. |
+| Pricing and billing disclosures | P0 | `[x]` | Premium page shows $7.99/month and $59/year, free vs Premium matrix, Stripe hosted checkout note (only when open), test-mode notice when `mode=test`, and links to Terms and Subscription Policy. Buttons are disabled and say "Payments not open yet" while closed. No fake checkout or simulated success. |
+| Free/Premium matrix | P0 | `[x]` | `docs/PREMIUM_MATRIX.md`. Free: all 126 exercises/16 game types, workouts up to 10 minutes, two starter programs (Memory Foundations, Focus Reset), progress, history, challenges, trophies, lessons, memory decks, two-week analytics, export. Premium: all 12 programs, workouts up to 45 minutes, advanced 28-day analytics with server-calculated skill breakdown and next steps, rule-based coach. Every advertised Premium feature works. |
+| Upgrade prompts | P1 | `[x]` | Shown on Premium, Account, locked program pages, Workouts program cards and Analytics. Not shown inside active games, workouts or assessments. |
+| Pause and resume | P1 | `[x]` | Game page and workout runner have Pause/Resume with a dialog, Escape to resume, `inert`/hidden engine while paused, and focus move to Resume. `src/clock.js` freezes pending timeouts, frame callbacks and reaction timing (`performance.now` becomes active play time). Engine state stays mounted. E2E passes on desktop and mobile in a standalone drill and inside a plan workout, and the run still saves 12/12 trials. |
+| Full program completion in a browser | P0 | `[x]` | Live production run: Word Power at Foundation level (3-drill initial assessment, 10 sessions of 3 drills, 3-drill final assessment). Before/after card showed real values (Verbal Analogies 17% → 50%, Vocabulary Builder 0% → 25%, Synonym Search 25% → 0%, overall +11 points accuracy); "Completed" and 10 of 10 sessions stayed after reload; no page errors; test account deleted. Local opt-in Playwright test `FULL_PROGRAM=1 ... e2e/program-full.spec.js` passed (1 test, 7.4 minutes). |
+| Shared game templates / exercise variety | P1 | `[~]` | Shared templates are documented honestly in `GAME_AUDIT.md` (40 behaviour families across 16 engines; path-planner and spatial-rotation still share one template each). No new content/template differentiation was added in this phase. Remains a P1 product task. |
+| Cross-device progress accuracy | P1 | `[x]` | Existing compare-and-set save, three-way merge for sessions/workouts/programs and API tests still pass (64 API tests). Browser profile sync was verified in Phase 1; no new cross-device browser test was added in this phase. |
+| Legal pages | P0 | `[x]` | `src/LegalPages.jsx`: Privacy Policy (`/privacy`), Terms of Service (`/terms`), Subscription & Cancellation Policy (`/subscription-policy`), Brain-training & Scientific Disclaimer (`/disclaimer`), Contact & Support (`/contact`), Account Deletion & Data Requests (`/data-requests`). Linked in signup (Terms + Privacy line), all auth screens, the legal pages and the app footer. Contents reflect Cloudflare Pages/Workers/D1, Resend (support@wiastro.com), Stripe when open, localStorage token, rate-limit IP table, optional reminders, sanitized ops events, deletion and export, with no unsupported claims. |
+| Legal review | P0 | `[ ]` | `LEGAL_REVIEW.md` lists 14 items for a qualified lawyer (operator identity/address, governing law, liability limits, refund/cancellation statutory rights, privacy bases and rights, international transfers, retention periods, children's age, cookies, subprocessor agreements, accessibility statement, taxes, reminders, trademarks). All legal pages show a "Launch draft" note until reviewed. |
+| Accessibility (WCAG 2.2 AA) | P0 | `[~]` | `src/styles.css` fixes: focus-visible rings, skip link, sr-only, reduced-motion block, contrast fixes for Go/No-Go and dark-mode feedback/errors, 44px mobile touch targets, 320px overflow safeguards. Skip link and main landmark added; password toggle text fixed; auth errors use `role="alert"`; auth panel is a `<main>`. Axe scans pass with zero serious/critical on register and 7 app pages; 10 accessibility E2E cases pass on desktop and mobile. **Not done:** manual screen-reader testing, an audio/text alternative for the Canvas Target Tracker, and physical touch-device testing. See `ACCESSIBILITY.md`. |
+| Monitoring and operational visibility | P0 | `[x]` | Frontend `src/monitor.js`: sanitized error reports (no emails, tokens or long token-like strings) and max 5 per page session, plus a render ErrorBoundary. API: `POST /api/client-errors`, sanitized `ops_events`, admin-only `GET /api/admin/ops` (counts, email failures, recent events), `GET /api/health` (ok, env, emailConfigured, payments fields), sanitized billing and API error events, `trackEmail` records Resend failures without addresses. `docs/RUNBOOK.md` covers health, logs, Resend/Stripe checks, D1 Time Travel backup/restore, manual export, Worker/Pages rollback, incident steps and privacy rules. **Not configured:** external error-tracking SaaS, uptime checks or a pager. |
+| Onboarding and retention | P1 | `[x]` | Existing guided 10-step setup (goals, starting difficulty, personalisation, fit test), first plan workout and real streaks/trophies remain. Optional daily training reminders added with explicit checkbox consent in Account; PATCH `/api/account` stores consent and time; Worker cron at 19:00 UTC emails only verified production accounts with reminders on and no session that day; signed unsubscribe link works without login; reminders are off by default. No manipulative tactics or medical claims. |
+| Account lifecycle | P0 | `[x]` | Default E2E account suite passes (register → verify → setup → login/logout → password reset → name/password change → export → delete → re-register with empty progress) on desktop and mobile. Reminder consent save/reload passes E2E. Subscription lifecycle is covered only by mocked API tests until Stripe keys are configured; account deletion does not cancel a Stripe subscription yet — users must cancel in Manage billing before deleting, and the policy says so. |
+| Automated tests | P0 | `[x]` | Web unit/integration: 94 passed (11 files). API: 64 passed (37 account/progress + 15 Stripe + 12 ops/premium/reminders). Playwright default suite: 56 passed, 2 skipped (the mobile project skips the 16-engine sweep); includes accounts, progress, 16 engines, workouts, programs, pause, free/Premium gates, legal links, reminders, layout and 10 accessibility cases. Opt-in full program test: 1 passed (7.4 min). Production build passes. Regression coverage: `gameAudit.test.js` checks all 126 registry entries and 16 engines; E2E plays one real session on each of the 16 engines (not 126 separate browser sessions). **Not run:** real Stripe test-mode lifecycle with live test keys. |
+| Deployment and CI | P0 | `[x]` | Commit pushed to `main`; GitHub Actions test gate runs npm test, build and Playwright E2E before the Pages mirror deploys. Cloudflare: migrations `0002_billing.sql` and `0003_ops_reminders.sql` applied to dev and production D1; Worker (`wiastro-api` and `wiastro-api-prod`) deployed with billing, insights, ops and reminder cron; frontend deployed to preview and production. Live smoke tests and deployment ids are recorded in `DEPLOY.md`. Rollback targets: previous prod Worker version `892b7e63-c31a-4fbb-892d-50bcba8aa9fe`, previous dev Worker `f5425c20-0ea3-4d56-a73a-207eeeeee3e0`, previous Pages production `a54b38db-fb48-4345-ba9d-5d3e2f8a0532` and preview `44f603ea-2a39-44d4-a475-c9b8597404cf`. Migrations are additive; rolling the Worker back leaves the new columns and tables unused and harmless. |
+
+### Launch readiness estimate: 78%
+
+The product is functional, secure and well tested for a free launch: cloud accounts, 126
+exercises, 16 working engines, dynamic workouts, 12 programs, pause, accessibility
+basics, monitoring, legal drafts, reminder consent and a tested release pipeline.
+The remaining 22% is mostly external or specialist work: real Stripe test-mode and
+live validation plus payment approval, professional legal review, an exercise-variety
+pass, manual screen-reader/device testing, external alerting, and final public-launch
+validation with real users.
+
+### External credentials and approvals required
+
+1. **Stripe test mode:** `STRIPE_SECRET_KEY` (test key), `STRIPE_PRICE_MONTHLY`,
+   `STRIPE_PRICE_YEARLY`, `STRIPE_WEBHOOK_SECRET`, then `PAYMENTS_ENABLED=true` on the
+   Worker. Run the full subscription lifecycle with the Stripe test card before approval.
+   See `docs/STRIPE_SETUP.md`.
+2. **Stripe live mode (later):** live keys, live prices, live webhook secret, and
+   `ALLOW_LIVE_PAYMENTS=true` only after business, pricing and legal approval.
+3. **Legal review:** a qualified lawyer must review `privacy`, `terms`,
+   `subscription-policy`, `disclaimer`, `contact` and `data-requests`, and fill the open
+   items in `LEGAL_REVIEW.md`.
+4. **Optional but recommended:** a separate random `REMINDER_SIGNING_KEY` Worker secret
+   (fallback is the Resend key hash key); external uptime/error alerting.
+
+### Recommended Phase 4 priorities
+
+1. Complete Stripe test-mode validation, then approve and enable live payments after
+   legal review.
+2. Differentiate the remaining shared game templates and add content depth.
+3. Manual screen-reader audit and physical iOS/Android device pass; text alternative for
+   Target Tracker.
+4. External error/uptime alerting and a simple support workflow.
+5. Advanced personalisation (adaptive recommendation engine, richer assessments) and
+   final public-launch validation with a small beta group.
+
+## Phase 3 (old roadmap) — Adaptive training engine
 
 | Item | Priority | Status | Completion criteria / notes |
 |---|---|---|---|
@@ -111,7 +172,7 @@ The dev API is `https://wiastro-api.chasetomseth.workers.dev`; preview site is
 
 | Item | Priority | Status | Completion criteria / notes |
 |---|---|---|---|
-| Stripe checkout, portal, cancellation | P0 | `[ ]` | `users.plan` is ready; Premium page says payments are not open and buttons are disabled. |
+| Stripe checkout, portal, cancellation | P0 | `[~]` | Implemented in Phase 3 (code, tests with mocked Stripe, payments closed). Real Stripe test-mode validation still needs credentials. See the Phase 3 section. |
 | Trial management and entitlements | P0 | `[ ]` | Not built. |
 
 ## Phase 9 — Social competition and challenges
@@ -139,16 +200,38 @@ The dev API is `https://wiastro-api.chasetomseth.workers.dev`; preview site is
 | CI test gate | P0 | `[x]` | `.github/workflows/deploy.yml` runs unit, API, build and Playwright tests before the Pages mirror deploys; `ci.yml` does the same on pull requests. |
 | Resend sender and key | P0 | `[x]` | Key set on production Worker; real verify and reset emails verified with a test mailbox; support@wiastro.com sender. |
 | Rollback capability | P0 | `[x]` | Pages dashboard rollback, Worker `wrangler rollback`, D1 Time Travel; documented in DEPLOY.md. |
-| Privacy policy | P0 | `[ ]` | Not written. Needed before public signups. |
-| Terms of service | P0 | `[ ]` | Not written. |
+| Privacy policy | P0 | `[x]` | Draft written in Phase 3 at `/privacy`, linked in signup and the app footer. Needs lawyer review before paid public launch. |
+| Terms of service | P0 | `[x]` | Draft written in Phase 3 at `/terms`. Needs lawyer review. |
 | Health and performance disclaimers page | P1 | `[~]` | Short disclaimers appear in setup, game results and `SCORING.md`; no dedicated page. |
 | Cookie and analytics consent | P1 | `[ ]` | Session token in `localStorage` on cross-site setup; no consent banner or analytics yet. |
 | Error monitoring | P1 | `[ ]` | Worker errors are logged to Cloudflare only; no external alerting. |
 | Accessibility review | P1 | `[ ]` | Not done. |
 | Sound and animation settings | P2 | `[ ]` | Not built. |
-| Final program completion browser check | P1 | `[ ]` | Run one program through to the final assessment and check the before/after comparison on the live site. |
+| Final program completion browser check | P1 | `[x]` | Done in Phase 3: Word Power at Foundation level ran on the live site through the initial assessment, 10 sessions and the final assessment; the before/after card matched real scores and survived reload. See the Phase 3 section. |
 
-## Known limits to tell the user
+## Known limits to tell the user (updated 24 December 2026)
+
+- **Payments are implemented but closed.** Stripe Checkout, portal, webhooks and
+  entitlements are coded and tested with mocked Stripe calls. No real Stripe test-mode
+  run has happened because there are no Stripe keys yet. `PAYMENTS_ENABLED` is not set,
+  so no one can be charged and checkout buttons stay disabled.
+- **Legal pages are drafts.** A lawyer must review them before paid public launch.
+- **Account deletion and Stripe:** when payments open, deleting a WIASTRO account does
+  not automatically cancel a Stripe subscription. Cancel in Manage billing first; the
+  Subscription Policy tells users this.
+- **Accessibility is not fully audited.** Automated checks pass; manual screen-reader
+  and physical device testing are still needed.
+- **Monitoring is Cloudflare-native only.** There is no external error-tracking service,
+  uptime check or pager. See `docs/RUNBOOK.md`.
+- **Exercise variety:** some exercises still share a gameplay template (listed in
+  `GAME_AUDIT.md`). This phase did not add new template differentiation.
+- **Email reminders:** off by default; only sent in production when the Resend key is set
+  and the user has verified their email and opted in. A daily cron runs at 19:00 UTC.
+- **Existing limits:** AI coach not built (coach is rule-based); no global leaderboards or
+  friends; no PWA/offline or native app; no active-session cross-device takeover (one
+  active workout is stored per account and last save wins for the active workout).
+
+## Original known limits (Phase 2)
 
 - **Email works in production.** Real verification and reset mail arrived at a test mailbox on
   24 December 2026. Dev and preview still show links in the page because no real mail is sent there.

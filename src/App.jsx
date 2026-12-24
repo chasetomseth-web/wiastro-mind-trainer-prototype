@@ -13,6 +13,9 @@ import {
   WelcomePage, PlanPage, PersonalizePage, PremiumPage, PremiumThanksPage, FitTestPage,
   TrailMakingPage, SpanTestPage, DigitSymbolTestPage, TestsReportPage, TopicDetailPage, ResetPasswordPage, VerifyEmailPage,
 } from './extraPages.jsx';
+import {
+  PrivacyPolicyPage, TermsPage, SubscriptionPolicyPage, DisclaimerPage, ContactPage, DataRequestsPage,
+} from './LegalPages.jsx';
 
 const SETUP_OPEN = ['/welcome', '/app/welcome', '/account', '/app/account'];
 
@@ -86,6 +89,14 @@ export default function App() {
         <Route path="/forgot-password" element={<ForgotPasswordPage />} />
         <Route path="/reset-password" element={<ResetPasswordPage />} />
         <Route path="/verify-email" element={<VerifyEmailPage />} />
+
+        {/* Public legal and support pages. These must work without login. */}
+        <Route path="/privacy" element={<PrivacyPolicyPage />} />
+        <Route path="/terms" element={<TermsPage />} />
+        <Route path="/subscription-policy" element={<SubscriptionPolicyPage />} />
+        <Route path="/disclaimer" element={<DisclaimerPage />} />
+        <Route path="/contact" element={<ContactPage />} />
+        <Route path="/data-requests" element={<DataRequestsPage />} />
 
         {/* /app/... routes */}
         <Route path="/app" element={<Protected><AppLayout /></Protected>}>

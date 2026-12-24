@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { setTimeoutPaused, clearTimeoutPaused, requestFrame, cancelFrame, now as clockNow, isPaused as clockPaused } from './clock.js';
 import { QUIZ_BANK } from './data.js';
 
 /* ================= Scoring rules =================
@@ -90,9 +91,9 @@ const finish = (onFinish, scorer, times, minutes, extra) => {
 // session must never set state afterward.
 function useTimers() {
   const ids = useRef(new Set());
-  useEffect(() => () => { ids.current.forEach(clearTimeout); ids.current.clear(); }, []);
+  useEffect(() => () => { ids.current.forEach(clearTimeoutPaused); ids.current.clear(); }, []);
   const set = (fn, ms) => {
-    const id = setTimeout(() => { ids.current.delete(id); fn(); }, ms);
+    const id = setTimeoutPaused(() => { ids.current.delete(id); fn(); }, ms);
     ids.current.add(id);
     return id;
   };
@@ -102,8 +103,8 @@ function useTimers() {
 function useMeasure() {
   const ref = useRef(0);
   return {
-    reset: () => { ref.current = performance.now(); },
-    lap: () => { const t = performance.now() - ref.current; ref.current = performance.now(); return t; },
+    reset: () => { ref.current = clockNow(); },
+    lap: () => { const t = clockNow() - ref.current; ref.current = clockNow(); return t; },
   };
 }
 
@@ -152,14 +153,14 @@ function SequenceEngine({ game, level, onFinish }) {
     const step = () => {
       if (k > 0) setActive(-1);
       if (k >= s.length) {
-        timers.push(setTimeout(() => { m.reset(); setPhase('input'); }, 320));
+        timers.push(setTimeoutPaused(() => { m.reset(); setPhase('input'); }, 320));
         return;
       }
       const idx = s[k];
-      timers.push(setTimeout(() => { setActive(idx); k += 1; timers.push(setTimeout(step, 560)); }, 380));
+      timers.push(setTimeoutPaused(() => { setActive(idx); k += 1; timers.push(setTimeoutPaused(step, 560)); }, 380));
     };
     step();
-    return () => timers.forEach(clearTimeout);
+    return () => timers.forEach(clearTimeoutPaused);
   }, [runNo]);
 
   const nextRun = () => {
@@ -302,8 +303,8 @@ function GridEngine({ game, level, onFinish }) {
     setChosen([]);
     setFeedback(null);
     setPhase('show');
-    const t1 = setTimeout(() => { m.reset(); setPhase('input'); }, 600 + count * 190);
-    return () => clearTimeout(t1);
+    const t1 = setTimeoutPaused(() => { m.reset(); setPhase('input'); }, 600 + count * 190);
+    return () => clearTimeoutPaused(t1);
   }, [round]);
 
   const finishGrid = () => {
@@ -480,9 +481,9 @@ function TrackEngine({ game, level, onFinish }) {
       x: 40 + Math.random() * (W - 80), y: 40 + Math.random() * (H - 80),
       vx: (Math.random() - 0.5) * 220 + (Math.random() < 0.5 ? 70 : -70), vy: (Math.random() - 0.5) * 220 + (Math.random() < 0.5 ? 70 : -70),
     }));
-    stateRef.current = { dots, target: rnd(dotsCount), raf: 0, highlightAt: performance.now() };
+    stateRef.current = { dots, target: rnd(dotsCount), raf: 0, highlightAt: clockNow() };
     m.reset();
-    let last = performance.now();
+    let last = clockNow();
     let raf = 0;
     const draw = (now) => {
       const dt = Math.min(0.05, (now - last) / 1000);
@@ -505,11 +506,11 @@ function TrackEngine({ game, level, onFinish }) {
         ctx.strokeStyle = '#fff';
         ctx.stroke();
       });
-      raf = requestAnimationFrame(draw);
+      raf = requestFrame(draw);
       stateRef.current.raf = raf;
     };
-    raf = requestAnimationFrame(draw);
-    return () => cancelAnimationFrame(raf);
+    raf = requestFrame(draw);
+    return () => cancelFrame(raf);
   }, []);
 
   const onClick = (e) => {
@@ -536,7 +537,7 @@ function TrackEngine({ game, level, onFinish }) {
     let next = rnd(dots.length);
     if (next === stateRef.current.target && dots.length > 1) next = (next + 1) % dots.length;
     stateRef.current.target = next;
-    stateRef.current.highlightAt = performance.now();
+    stateRef.current.highlightAt = clockNow();
     m.reset();
     setMsg(ok ? 'Caught it — new target marked. Follow it.' : 'Missed — new target marked. Follow it.');
   };
@@ -593,6 +594,7 @@ function GoNoGoEngine({ game, level, onFinish }) {
   // Space or Enter works as the GO tap, as the instruction line says.
   useEffect(() => {
     const onKey = (e) => {
+      if (clockPaused()) return;
       if (e.code === 'Space' || e.key === ' ' || e.key === 'Enter') {
         e.preventDefault();
         if (!e.repeat) hit();

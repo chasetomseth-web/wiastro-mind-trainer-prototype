@@ -5,6 +5,7 @@ import { api, apiFetch, setAuthToken } from './api.js';
 import { readLocalProgress, clearLocalProgress } from './migrate.js';
 import { mergeProgress, cloneProgress } from './merge.js';
 import { buildDailyWorkout, buildPlanWorkout, buildProgramWorkout, buildProgramAssessmentSteps, makeActiveWorkout, makeHistoryRecord, summarizeAssessment, currentDateKey } from './workouts.js';
+import { effectiveSessionMinutes, programNeedsPremium } from './entitlements.js';
 import { PROGRAM_MAP, getDifficulty, programProgress } from './programs.js';
 
 const dayKey = (d) => {
@@ -719,6 +720,24 @@ export function AppProvider({ children }) {
     return null;
   };
 
+  const refreshUser = async () => {
+    const res = await api('/api/auth/me');
+    if (res.ok && res.data.user) {
+      applyUser(res.data.user);
+      if (typeof res.data.emailConfigured === 'boolean') setEmailConfigured(res.data.emailConfigured);
+      return res.data.user;
+    }
+    return null;
+  };
+
+  // Turn optional daily training reminder emails on or off (explicit consent).
+  const updateReminders = async (enabled) => {
+    const res = await api('/api/account', { method: 'PATCH', body: { reminders: !!enabled } });
+    if (!res.ok) return res.data.error || 'Could not save the reminder setting.';
+    applyUser(res.data.user);
+    return null;
+  };
+
   const changePassword = async (currentPassword, newPassword) => {
     const res = await api('/api/account/password', { method: 'POST', body: { currentPassword, newPassword } });
     if (!res.ok) return res.data.error || 'Could not change the password.';
@@ -952,7 +971,12 @@ export function AppProvider({ children }) {
   };
 
   const startDailyWorkout = () => {
-    const w = buildDailyWorkout(dataRef.current);
+    const cur = dataRef.current;
+    const u = userRef.current;
+    const premium = !!u && (u.role === 'admin' || u.plan === 'premium');
+    // Free accounts get workouts up to 10 minutes. Premium accounts get up to 45.
+    const dataForBuild = premium ? cur : { ...cur, settings: { ...(cur.settings || {}), sessionLength: effectiveSessionMinutes(cur.settings && cur.settings.sessionLength, false) } };
+    const w = buildDailyWorkout(dataForBuild);
     return startWorkout({ kind: 'workout', source: 'daily', title: w.title, steps: w.steps, date: w.date });
   };
 
@@ -1089,6 +1113,9 @@ export function AppProvider({ children }) {
     const diff = getDifficulty(difficulty, false);
     if (!diff) return 'Pick Foundation, Standard or Advanced.';
     if (programStateOf(programId)) return null;
+    const u = userRef.current;
+    const premium = !!u && (u.role === 'admin' || u.plan === 'premium');
+    if (programNeedsPremium(programId, premium, false)) return 'That training program is part of Premium. See Premium to unlock all 12 programs.';
     const stamp = new Date().toISOString();
     const state = { programId, difficulty: diff.key, enrolledAt: stamp, updatedAt: stamp, baseline: null, final: null, completedSessions: [], completedAt: null };
     saveData((d) => ({ ...d, programs: { ...(d.programs || {}), [programId]: state } }));
@@ -1190,7 +1217,7 @@ export function AppProvider({ children }) {
     status, user, data, derived, sync, emailConfigured,
     isPremium: !!user && (user.role === 'admin' || user.plan === 'premium'),
     login, register, logout, verifyEmail, resendVerification, requestPasswordReset, resetPassword,
-    updateName, changePassword, deleteAccount, exportData,
+    updateName, changePassword, deleteAccount, exportData, refreshUser, updateReminders,
     recordSession, recordFitSession, toggleFavorite, markLesson, markArticle, reviewCard, addCoach, addDeck, updateSettings,
     saveSetup, savePersonalize, setFocus, saveFitTest, saveFitBaseline, saveTest,
     startWorkout, startDailyWorkout, startPlanWorkout, completeWorkoutStep, skipWorkoutStep, discardWorkout, repeatWorkout,

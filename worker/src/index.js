@@ -3,7 +3,13 @@
 // version number, so two browsers cannot silently overwrite each other.
 
 import { hashPassword, verifyPassword, randomToken, sha256Hex, newId } from './crypto.js';
-import { sendEmail, verifyEmailMessage, resetPasswordMessage } from './email.js';
+import { sendEmail, verifyEmailMessage, resetPasswordMessage, reminderMessage } from './email.js';
+import {
+  DISPLAY_PRICES, stripeMode, stripeConfigured, paymentsEnabled, verifyStripeSignature,
+  createCustomer, createCheckoutSession, createPortalSession, retrieveSubscription,
+} from './stripe.js';
+import { recordOp, trackEmail, sanitizeText, sanitizeRoute } from './ops.js';
+import { buildInsights } from './insights.js';
 
 const SESSION_DAYS = 30;
 const VERIFY_HOURS = 24;
@@ -87,8 +93,14 @@ function publicUser(row) {
     email: row.email,
     role: row.role,
     plan: row.plan,
+    premium: row.plan === 'premium',
     emailVerified: !!row.email_verified,
+    remindersEnabled: !!row.reminders_enabled,
     created: row.created_at,
+    subscriptionStatus: row.subscription_status || null,
+    subscriptionInterval: row.subscription_interval || null,
+    currentPeriodEnd: row.current_period_end || null,
+    cancelAtPeriodEnd: !!row.cancel_at_period_end,
   };
 }
 
@@ -210,6 +222,7 @@ async function register(request, env) {
   const token = await issueToken(env, user, 'verify', VERIFY_HOURS * 3600000);
   const link = `${env.APP_URL}/verify-email?token=${encodeURIComponent(token)}`;
   const sent = await sendEmail(env, { to: user.email, ...verifyEmailMessage(user.name, link) });
+  await trackEmail(env, 'verify', sent);
   const { token: sessionToken, expires } = await createSession(request, env, user);
   return json(request, env, { user: publicUser(user), expires, token: sessionToken, devVerifyLink: devLink(env, '/verify-email', token), emailConfigured: emailConfigured(env), emailSent: sent.delivered }, 201, {
     'Set-Cookie': sessionCookie(request, sessionToken, SESSION_DAYS * 86400),
@@ -264,6 +277,7 @@ async function resendVerification(request, env) {
   const token = await issueToken(env, user, 'verify', VERIFY_HOURS * 3600000);
   const link = `${env.APP_URL}/verify-email?token=${encodeURIComponent(token)}`;
   const sent = await sendEmail(env, { to: user.email, ...verifyEmailMessage(user.name, link) });
+  await trackEmail(env, 'verify', sent);
   if (!sent.delivered && env.ENVIRONMENT !== 'dev') throw new HttpError(502, 'Could not send the email now. Try again later.');
   return json(request, env, { ok: true, devVerifyLink: devLink(env, '/verify-email', token) });
 }
@@ -280,6 +294,7 @@ async function forgotPassword(request, env) {
     const token = await issueToken(env, user, 'reset', RESET_MINUTES * 60000);
     const link = `${env.APP_URL}/reset-password?token=${encodeURIComponent(token)}`;
     const sent = await sendEmail(env, { to: user.email, ...resetPasswordMessage(user.name, link) });
+    await trackEmail(env, 'reset', sent);
     if (!sent.delivered && env.ENVIRONMENT !== 'dev') throw new HttpError(502, 'Could not send the email now. Try again later.');
     dev = devLink(env, '/reset-password', token);
   }
@@ -310,7 +325,21 @@ async function updateAccount(request, env) {
   const name = body.name !== undefined ? clean(body.name) : user.name;
   if (!name) throw new HttpError(400, 'Please enter your name.');
   if (name.length > 80) throw new HttpError(400, 'Keep your name under 80 characters.');
-  await env.DB.prepare('UPDATE users SET name = ?, updated_at = ? WHERE id = ?').bind(name, now(), user.id).run();
+  if (body.reminders !== undefined && typeof body.reminders !== 'boolean') {
+    throw new HttpError(400, 'The reminders setting must be true or false.');
+  }
+  const stamp = now();
+  let remindersEnabled = user.reminders_enabled ? 1 : 0;
+  let remindersConsentAt = user.reminders_consent_at || null;
+  if (body.reminders === true) {
+    remindersEnabled = 1;
+    if (!remindersConsentAt) remindersConsentAt = stamp;
+  } else if (body.reminders === false) {
+    remindersEnabled = 0;
+    remindersConsentAt = null;
+  }
+  await env.DB.prepare('UPDATE users SET name = ?, reminders_enabled = ?, reminders_consent_at = ?, updated_at = ? WHERE id = ?')
+    .bind(name, remindersEnabled, remindersConsentAt, stamp, user.id).run();
   const fresh = await env.DB.prepare('SELECT * FROM users WHERE id = ?').bind(user.id).first();
   void tokenHash;
   return json(request, env, { user: publicUser(fresh) });
@@ -365,6 +394,290 @@ async function exportAccount(request, env) {
   });
 }
 
+/* ================= Billing routes (Stripe) ================= */
+
+// Starter programs any account can use. Other program ids need the backend plan
+// to be 'premium'. Existing entries are grandfathered if a plan drops to free.
+const FREE_PLAN_PROGRAM_IDS = ['memory-foundations', 'focus-reset'];
+
+function billingConfig(env) {
+  return {
+    configured: stripeConfigured(env),
+    paymentsEnabled: paymentsEnabled(env),
+    mode: stripeMode(env),
+    display: DISPLAY_PRICES,
+  };
+}
+
+async function billingEvent(env, eventType, userId, status) {
+  try {
+    await env.DB.prepare('INSERT INTO billing_events (event_type, user_id, status, created_at) VALUES (?, ?, ?, ?)')
+      .bind(String(eventType).slice(0, 100), userId || null, String(status || '').slice(0, 120), now()).run();
+  } catch (e) { /* audit logging must never break a request */ }
+}
+
+async function getBillingConfig(request, env) {
+  return json(request, env, billingConfig(env));
+}
+
+async function getBillingStatus(request, env) {
+  const { user } = await requireUser(request, env);
+  const hasSubscription = !!(user.stripe_subscription_id || user.subscription_status);
+  return json(request, env, {
+    plan: user.plan,
+    premium: user.plan === 'premium',
+    ...billingConfig(env),
+    subscription: hasSubscription ? {
+      status: user.subscription_status || null,
+      interval: user.subscription_interval || null,
+      currentPeriodEnd: user.current_period_end || null,
+      cancelAtPeriodEnd: !!user.cancel_at_period_end,
+    } : null,
+    hasCustomer: !!user.stripe_customer_id,
+    canManage: stripeConfigured(env) && !!user.stripe_customer_id,
+  });
+}
+
+const ACTIVE_SUB_STATUSES = ['active', 'trialing'];
+const GRACE_SUB_STATUSES = ['past_due'];
+const ENDED_SUB_STATUSES = ['canceled', 'unpaid', 'incomplete_expired', 'paused', 'incomplete'];
+
+function planForStatus(status, currentPlan) {
+  if (ACTIVE_SUB_STATUSES.includes(status)) return 'premium';
+  if (GRACE_SUB_STATUSES.includes(status)) return currentPlan === 'premium' ? 'premium' : 'free';
+  return 'free';
+}
+
+function objectId(value) {
+  if (!value) return null;
+  if (typeof value === 'string') return value;
+  if (typeof value === 'object' && typeof value.id === 'string') return value.id;
+  return null;
+}
+
+function unixToIso(value) {
+  const n = Number(value);
+  return Number.isFinite(n) && n > 0 ? new Date(n * 1000).toISOString() : null;
+}
+
+function subscriptionInterval(sub, env) {
+  const price = sub && sub.items && Array.isArray(sub.items.data) && sub.items.data[0] && sub.items.data[0].price;
+  let raw = price && price.recurring && price.recurring.interval;
+  if (!raw && price && price.id) {
+    if (price.id === env.STRIPE_PRICE_MONTHLY) raw = 'month';
+    else if (price.id === env.STRIPE_PRICE_YEARLY) raw = 'year';
+  }
+  if (raw === 'month' || raw === 'monthly') return 'monthly';
+  if (raw === 'year' || raw === 'yearly') return 'yearly';
+  return null;
+}
+
+async function findBillingUser(env, { userId, customerId, subscriptionId }) {
+  if (userId) {
+    const u = await env.DB.prepare('SELECT * FROM users WHERE id = ?').bind(userId).first();
+    if (u) return u;
+  }
+  if (subscriptionId) {
+    const u = await env.DB.prepare('SELECT * FROM users WHERE stripe_subscription_id = ?').bind(subscriptionId).first();
+    if (u) return u;
+  }
+  if (customerId) {
+    const u = await env.DB.prepare('SELECT * FROM users WHERE stripe_customer_id = ?').bind(customerId).first();
+    if (u) return u;
+  }
+  return null;
+}
+
+async function syncSubscription(env, sub, hints = {}) {
+  const customerId = objectId(sub.customer) || hints.customerId || null;
+  const userIdHint = (sub.metadata && sub.metadata.user_id) || hints.userId || null;
+  const user = await findBillingUser(env, { userId: userIdHint, customerId, subscriptionId: sub.id });
+  if (!user) {
+    await billingEvent(env, 'subscription.unknown-user', null, hints.status || sub.status || 'unknown');
+    return null;
+  }
+  const status = String(hints.status || sub.status || 'incomplete');
+  const plan = planForStatus(status, user.plan);
+  const interval = subscriptionInterval(sub, env);
+  const periodEnd = unixToIso(sub.current_period_end || (sub.items && sub.items.data && sub.items.data[0] && sub.items.data[0].current_period_end));
+  await env.DB.prepare(
+    `UPDATE users SET stripe_customer_id = COALESCE(stripe_customer_id, ?), stripe_subscription_id = ?,
+       subscription_status = ?, subscription_interval = COALESCE(?, subscription_interval),
+       current_period_end = ?, cancel_at_period_end = ?, plan = ?, updated_at = ? WHERE id = ?`
+  ).bind(
+    customerId, sub.id || user.stripe_subscription_id || null, status, interval, periodEnd,
+    sub.cancel_at_period_end ? 1 : 0, plan, now(), user.id
+  ).run();
+  await billingEvent(env, 'subscription.synced', user.id, status);
+  return user.id;
+}
+
+async function createBillingCheckout(request, env) {
+  const { user } = await requireUser(request, env);
+  await rateLimit(request, env, 'checkout', 30, 3600);
+  if (!paymentsEnabled(env)) throw new HttpError(503, 'Card payments are not open yet.', { code: 'payments_disabled' });
+  const body = await readJson(request);
+  const interval = body.interval === 'monthly' || body.interval === 'yearly' ? body.interval : null;
+  if (!interval) throw new HttpError(400, 'Choose monthly or yearly billing.');
+  if (user.stripe_subscription_id && (ACTIVE_SUB_STATUSES.includes(user.subscription_status) || GRACE_SUB_STATUSES.includes(user.subscription_status))) {
+    throw new HttpError(409, 'You already have an active Premium subscription. Manage it in the billing portal.');
+  }
+  try {
+    let customerId = user.stripe_customer_id;
+    if (!customerId) {
+      const customer = await createCustomer(env, { email: user.email, name: user.name, userId: user.id });
+      if (!customer || !customer.id) throw new Error('Stripe did not return a customer id.');
+      customerId = customer.id;
+      await env.DB.prepare('UPDATE users SET stripe_customer_id = ?, updated_at = ? WHERE id = ?').bind(customerId, now(), user.id).run();
+    }
+    const priceId = interval === 'monthly' ? env.STRIPE_PRICE_MONTHLY : env.STRIPE_PRICE_YEARLY;
+    const session = await createCheckoutSession(env, {
+      customerId,
+      priceId,
+      userId: user.id,
+      successUrl: `${env.APP_URL}/premium/thank-you?session_id={CHECKOUT_SESSION_ID}`,
+      cancelUrl: `${env.APP_URL}/premium`,
+    });
+    if (!session || !session.url) throw new Error('Stripe did not return a checkout URL.');
+    await billingEvent(env, 'checkout.created', user.id, interval);
+    return json(request, env, { url: session.url, id: session.id || null });
+  } catch (err) {
+    if (err instanceof HttpError) throw err;
+    console.error(JSON.stringify({ billing: 'checkout-failed', user_id: user.id, status: err.status || 0, type: err.stripeType || 'error' }));
+    await recordOp(env, { kind: 'billing', level: 'error', route: 'billing/checkout', message: `checkout failed (status ${err.status || 'unknown'}, type ${err.stripeType || 'error'})` });
+    await billingEvent(env, 'checkout.failed', user.id, String(err.status || 'error'));
+    throw new HttpError(502, 'Could not open the payment page. Try again later.');
+  }
+}
+
+async function createBillingPortal(request, env) {
+  const { user } = await requireUser(request, env);
+  if (!stripeConfigured(env)) throw new HttpError(503, 'Card payments are not open yet.', { code: 'payments_disabled' });
+  if (!user.stripe_customer_id) throw new HttpError(400, 'You do not have a billing account yet.');
+  try {
+    const session = await createPortalSession(env, { customerId: user.stripe_customer_id, returnUrl: `${env.APP_URL}/account` });
+    if (!session || !session.url) throw new Error('Stripe did not return a portal URL.');
+    return json(request, env, { url: session.url });
+  } catch (err) {
+    console.error(JSON.stringify({ billing: 'portal-failed', user_id: user.id, status: err.status || 0, type: err.stripeType || 'error' }));
+    await recordOp(env, { kind: 'billing', level: 'error', route: 'billing/portal', message: `portal failed (status ${err.status || 'unknown'}, type ${err.stripeType || 'error'})` });
+    await billingEvent(env, 'portal.failed', user.id, String(err.status || 'error'));
+    throw new HttpError(502, 'Could not open the billing portal. Try again later.');
+  }
+}
+
+function invoiceSubscriptionId(invoice) {
+  return objectId(invoice.subscription) || objectId(invoice.parent && invoice.parent.subscription_details && invoice.parent.subscription_details.subscription);
+}
+
+async function handleCheckoutCompleted(env, session) {
+  const userId = session.client_reference_id || (session.metadata && session.metadata.user_id) || null;
+  const customerId = objectId(session.customer);
+  const subscriptionId = objectId(session.subscription);
+  const user = await findBillingUser(env, { userId, customerId });
+  if (!user) {
+    await billingEvent(env, 'checkout.unknown-user', null, 'ignored');
+    return;
+  }
+  if (customerId) {
+    await env.DB.prepare('UPDATE users SET stripe_customer_id = ?, updated_at = ? WHERE id = ? AND stripe_customer_id IS NULL')
+      .bind(customerId, now(), user.id).run();
+  }
+  if (subscriptionId) {
+    const sub = await retrieveSubscription(env, subscriptionId);
+    await syncSubscription(env, sub, { userId: user.id, customerId });
+  }
+}
+
+async function handleInvoiceFailed(env, invoice) {
+  const customerId = objectId(invoice.customer);
+  const subscriptionId = invoiceSubscriptionId(invoice);
+  const user = await findBillingUser(env, { customerId, subscriptionId });
+  if (!user) {
+    await billingEvent(env, 'invoice.payment_failed', null, 'unknown-user');
+    return;
+  }
+  // Keep Premium during the dunning grace period. Stripe later sends
+  // customer.subscription.updated/deleted if the payment never succeeds.
+  await env.DB.prepare(
+    'UPDATE users SET subscription_status = ?, stripe_subscription_id = COALESCE(stripe_subscription_id, ?), updated_at = ? WHERE id = ?'
+  ).bind('past_due', subscriptionId, now(), user.id).run();
+  await recordOp(env, { kind: 'billing', level: 'warn', route: 'billing/webhook', message: 'invoice.payment_failed (past_due grace period)' });
+  await billingEvent(env, 'invoice.payment_failed', user.id, 'past_due');
+}
+
+async function handleInvoicePaid(env, invoice) {
+  const subscriptionId = invoiceSubscriptionId(invoice);
+  if (!subscriptionId) return;
+  try {
+    const sub = await retrieveSubscription(env, subscriptionId);
+    await syncSubscription(env, sub, { customerId: objectId(invoice.customer) });
+  } catch (err) {
+    // The subscription.updated event will also carry the new state. Do not fail
+    // the webhook forever because a follow-up read failed.
+    console.error(JSON.stringify({ billing: 'invoice-sync-failed', status: err.status || 0, type: err.stripeType || 'error' }));
+    await recordOp(env, { kind: 'billing', level: 'error', route: 'billing/webhook', message: `invoice sync failed (status ${err.status || 'unknown'})` });
+    await billingEvent(env, 'invoice.paid.sync-failed', null, String(err.status || 'error'));
+  }
+}
+
+async function applyStripeEvent(env, event) {
+  const obj = (event.data && event.data.object) || {};
+  switch (event.type) {
+    case 'checkout.session.completed':
+      await handleCheckoutCompleted(env, obj);
+      break;
+    case 'customer.subscription.created':
+    case 'customer.subscription.updated':
+      await syncSubscription(env, obj);
+      break;
+    case 'customer.subscription.deleted':
+      await syncSubscription(env, obj, { status: 'canceled' });
+      break;
+    case 'invoice.payment_failed':
+      await handleInvoiceFailed(env, obj);
+      break;
+    case 'invoice.paid':
+      await handleInvoicePaid(env, obj);
+      break;
+    default:
+      // Event id is stored so a replay is still idempotent; no state change.
+      break;
+  }
+}
+
+async function stripeWebhook(request, env) {
+  if (!env.STRIPE_WEBHOOK_SECRET) throw new HttpError(503, 'Card payments are not open yet.', { code: 'payments_disabled' });
+  const raw = await request.text();
+  const signature = request.headers.get('stripe-signature');
+  if (!(await verifyStripeSignature(raw, signature, env.STRIPE_WEBHOOK_SECRET))) {
+    throw new HttpError(400, 'Invalid webhook signature.');
+  }
+  let event;
+  try { event = JSON.parse(raw); } catch (e) { throw new HttpError(400, 'Invalid webhook payload.'); }
+  if (!event || typeof event.id !== 'string' || typeof event.type !== 'string') {
+    throw new HttpError(400, 'Invalid webhook event.');
+  }
+  const ins = await env.DB.prepare('INSERT OR IGNORE INTO stripe_events (event_id, type, received_at) VALUES (?, ?, ?)')
+    .bind(event.id, event.type, now()).run();
+  if (!ins.meta || ins.meta.changes !== 1) {
+    return json(request, env, { received: true, duplicate: true });
+  }
+  try {
+    await applyStripeEvent(env, event);
+  } catch (err) {
+    // Let Stripe retry this event. Remove the idempotency marker first.
+    await env.DB.prepare('DELETE FROM stripe_events WHERE event_id = ?').bind(event.id).run();
+    console.error(JSON.stringify({ billing: 'webhook-failed', event_type: event.type, message: err && err.message }));
+    await recordOp(env, { kind: 'billing', level: 'error', route: 'billing/webhook', message: `webhook failed (${event.type})` });
+    await billingEvent(env, 'webhook.failed', null, event.type);
+    throw new HttpError(500, 'Webhook processing failed.');
+  }
+  await recordOp(env, { kind: 'billing', level: 'info', route: 'billing/webhook', message: `${event.type}` });
+  await billingEvent(env, 'webhook.' + event.type, null, 'ok');
+  return json(request, env, { received: true });
+}
+
 /* ================= Progress routes ================= */
 
 function checkDataPayload(body) {
@@ -372,7 +685,29 @@ function checkDataPayload(body) {
   if (!data || typeof data !== 'object' || Array.isArray(data)) throw new HttpError(400, 'The data field must be a progress object.');
   const text = JSON.stringify(data);
   if (text.length > MAX_DATA_BYTES) throw new HttpError(413, 'Your progress data is larger than the 1.5 MB limit.');
-  return text;
+  return { text, data };
+}
+
+function premiumProgramKeys(data) {
+  if (!data || typeof data !== 'object' || Array.isArray(data)) return [];
+  const programs = data.programs;
+  if (!programs || typeof programs !== 'object' || Array.isArray(programs)) return [];
+  return Object.keys(programs).filter((key) => !FREE_PLAN_PROGRAM_IDS.includes(key) && programs[key] && typeof programs[key] === 'object');
+}
+
+// Server-side plan gate for new premium program enrollments. A free account can
+// save its progress, free programs and any premium program it already had before.
+async function assertProgramEntitlement(env, user, incomingData, existingJson) {
+  if (user.plan === 'premium') return;
+  const incoming = premiumProgramKeys(incomingData);
+  if (incoming.length === 0) return;
+  let existing = [];
+  if (existingJson) {
+    try { existing = premiumProgramKeys(JSON.parse(existingJson)); } catch (e) { existing = []; }
+  }
+  if (incoming.some((key) => !existing.includes(key))) {
+    throw new HttpError(402, 'That training program needs Premium.', { code: 'premium_required' });
+  }
 }
 
 async function getData(request, env) {
@@ -396,12 +731,13 @@ async function conflictReply(request, env, userId) {
 async function putData(request, env) {
   const { user } = await requireUser(request, env);
   const body = await readJson(request);
-  const text = checkDataPayload(body);
+  const { text, data } = checkDataPayload(body);
   const clientVersion = Number(body.version);
   if (!Number.isInteger(clientVersion) || clientVersion < 0) throw new HttpError(400, 'A whole-number version is required.');
   const row = await env.DB.prepare('SELECT data, version, updated_at FROM user_data WHERE user_id = ?').bind(user.id).first();
   const serverVersion = row ? row.version : 0;
   if (serverVersion !== clientVersion) return conflictReply(request, env, user.id);
+  await assertProgramEntitlement(env, user, data, row ? row.data : null);
   const stamp = now();
   const nextVersion = serverVersion + 1;
   if (row) {
@@ -426,11 +762,179 @@ async function putData(request, env) {
 async function importLocal(request, env) {
   const { user } = await requireUser(request, env);
   const body = await readJson(request);
-  const text = checkDataPayload(body);
+  const { text, data } = checkDataPayload(body);
   const row = await env.DB.prepare('SELECT version FROM user_data WHERE user_id = ?').bind(user.id).first();
   if (row) return json(request, env, { imported: false, version: row.version, reason: 'Cloud data already exists.' }, 200);
+  await assertProgramEntitlement(env, user, data, null);
   await env.DB.prepare('INSERT INTO user_data (user_id, data, version, updated_at) VALUES (?, ?, 1, ?)').bind(user.id, text, now()).run();
   return json(request, env, { imported: true, version: 1 });
+}
+
+/* ================= Premium routes ================= */
+
+// Advanced analytics are computed on the server from the user's own saved
+// sessions, and the plan check happens here, not only in the browser.
+async function premiumInsights(request, env) {
+  const { user } = await requireUser(request, env);
+  if (user.plan !== 'premium' && user.role !== 'admin') {
+    throw new HttpError(403, 'Advanced analytics is part of Premium.', { code: 'premium_required' });
+  }
+  const row = await env.DB.prepare('SELECT data FROM user_data WHERE user_id = ?').bind(user.id).first();
+  let data = null;
+  if (row) {
+    try { data = JSON.parse(row.data); } catch (e) { data = null; }
+  }
+  return json(request, env, buildInsights(data));
+}
+
+/* ================= Client error reports and ops visibility ================= */
+
+const OPS_DAY_MS = 86400000;
+
+// Public endpoint for the browser error reporter. Stores sanitized text only:
+// no IP address, no email, no token, no user id.
+async function reportClientError(request, env) {
+  await rateLimit(request, env, 'clienterr', 20, 3600);
+  const body = await readJson(request);
+  const rawMessage = typeof body.message === 'string' ? body.message : '';
+  if (!rawMessage.trim()) throw new HttpError(400, 'A message is required.');
+  const message = sanitizeText(rawMessage, 260);
+  const source = typeof body.source === 'string' ? sanitizeText(body.source, 80) : '';
+  const pagePath = typeof body.path === 'string' ? sanitizeRoute(body.path, 160) : 'client';
+  const line = Number.isFinite(Number(body.line)) ? ` line ${Math.trunc(Number(body.line))}` : '';
+  const where = `${message}${line}${source ? ` [${source}]` : ''}`;
+  await recordOp(env, { kind: 'client_error', level: 'error', route: pagePath || 'client', message: sanitizeText(where, 300) });
+  return json(request, env, { ok: true }, 202);
+}
+
+async function adminOps(request, env) {
+  await requireAdmin(request, env);
+  const stamp = now();
+  const since24 = new Date(Date.now() - OPS_DAY_MS).toISOString();
+  const since7 = new Date(Date.now() - 7 * OPS_DAY_MS).toISOString();
+  const counts = await env.DB.prepare(
+    "SELECT kind, level, SUM(CASE WHEN created_at >= ? THEN 1 ELSE 0 END) AS last24h, COUNT(*) AS last7d FROM ops_events WHERE created_at >= ? GROUP BY kind, level ORDER BY kind, level"
+  ).bind(since24, since7).all();
+  const failCount = await env.DB.prepare("SELECT COUNT(*) AS c FROM ops_events WHERE kind = 'email' AND level = 'error' AND created_at >= ?").bind(since24).first();
+  const lastFail = await env.DB.prepare("SELECT created_at, route FROM ops_events WHERE kind = 'email' AND level = 'error' ORDER BY id DESC LIMIT 1").first();
+  const recent = await env.DB.prepare('SELECT id, kind, level, route, message, created_at FROM ops_events ORDER BY id DESC LIMIT 50').all();
+  return json(request, env, {
+    generatedAt: stamp,
+    health: {
+      env: env.ENVIRONMENT || 'dev',
+      emailConfigured: emailConfigured(env),
+      paymentsConfigured: stripeConfigured(env),
+      paymentsEnabled: paymentsEnabled(env),
+      paymentsMode: stripeMode(env),
+    },
+    counts: (counts.results || []).map((r) => ({ kind: r.kind, level: r.level, last24h: Number(r.last24h) || 0, last7d: Number(r.last7d) || 0 })),
+    email: {
+      failures24h: Number(failCount && failCount.c) || 0,
+      lastFailureAt: (lastFail && lastFail.created_at) || null,
+      lastFailureRoute: (lastFail && lastFail.route) || null,
+    },
+    recent: (recent.results || []).map((r) => ({ id: r.id, kind: r.kind, level: r.level, route: r.route, message: r.message, createdAt: r.created_at })),
+  });
+}
+
+/* ================= Optional training reminders ================= */
+
+// Unsubscribe links use a signed stateless token (user id + HMAC). The database
+// never stores a raw token, and links survive Worker restarts while the key is stable.
+const reminderSigningKey = (env) => String(env.REMINDER_SIGNING_KEY || env.RESEND_API_KEY || 'wiastro-local-reminder-signing-key');
+
+async function hmacHex(secret, text) {
+  const enc = new TextEncoder();
+  const key = await crypto.subtle.importKey('raw', enc.encode(secret), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+  const mac = new Uint8Array(await crypto.subtle.sign('HMAC', key, enc.encode(text)));
+  return [...mac].map((b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+async function unsubscribeToken(env, userId) {
+  return `${userId}.${await hmacHex(reminderSigningKey(env), userId)}`;
+}
+
+async function verifyUnsubscribeToken(env, token) {
+  const raw = String(token || '');
+  const cut = raw.indexOf('.');
+  if (cut <= 0 || cut >= raw.length - 1) return null;
+  const userId = raw.slice(0, cut);
+  const sig = raw.slice(cut + 1);
+  if (!/^[A-Za-z0-9_]+$/.test(userId) || !/^[a-f0-9]{64}$/.test(sig)) return null;
+  const expected = await hmacHex(reminderSigningKey(env), userId);
+  let diff = 0;
+  for (let i = 0; i < expected.length; i++) diff |= expected.charCodeAt(i) ^ sig.charCodeAt(i);
+  return diff === 0 ? userId : null;
+}
+
+function escapeHtml(value) {
+  return String(value).replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+}
+
+function htmlPage(title, message, linkHref, linkLabel, status = 200) {
+  const body = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${escapeHtml(title)}</title></head><body style="font-family:system-ui,sans-serif;max-width:600px;margin:40px auto;padding:0 18px;line-height:1.5"><h1>${escapeHtml(title)}</h1><p>${escapeHtml(message)}</p><p><a href="${escapeHtml(linkHref)}">${escapeHtml(linkLabel)}</a></p></body></html>`;
+  return new Response(body, { status, headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' } });
+}
+
+async function unsubscribeReminders(request, env) {
+  const url = new URL(request.url);
+  const appLink = `${env.APP_URL || 'https://app.wiastro.com'}/account`;
+  const userId = await verifyUnsubscribeToken(env, url.searchParams.get('token'));
+  if (!userId) {
+    return htmlPage('Link not valid', 'This reminder link is not valid. Sign in and turn reminders off in Account settings.', appLink, 'Open your account', 400);
+  }
+  const user = await env.DB.prepare('SELECT id FROM users WHERE id = ?').bind(userId).first();
+  if (user) {
+    await env.DB.prepare('UPDATE users SET reminders_enabled = 0, reminders_consent_at = NULL, updated_at = ? WHERE id = ?').bind(now(), userId).run();
+  }
+  return htmlPage('Reminders stopped', 'You will no longer get training reminder emails from WIASTRO.', appLink, 'Open your account', 200);
+}
+
+// Daily cron job (19:00 UTC). Sends only to verified production accounts that
+// switched reminders on and have not saved a session since 00:00 UTC.
+async function sendTrainingReminders(env) {
+  const result = { candidates: 0, sent: 0, skipped: 0, failed: 0 };
+  if (env.ENVIRONMENT !== 'production') {
+    console.log(JSON.stringify({ reminders: 'skipped', reason: 'not-production' }));
+    return { ...result, reason: 'not-production' };
+  }
+  if (!env.RESEND_API_KEY) {
+    await recordOp(env, { kind: 'email', level: 'warn', route: 'reminder', message: 'not configured' });
+    return { ...result, reason: 'email-not-configured' };
+  }
+  const apiOrigin = String(env.API_URL || 'https://wiastro-api-prod.chasetomseth.workers.dev').replace(/\/+$/, '');
+  const rows = await env.DB.prepare('SELECT id, email, name FROM users WHERE reminders_enabled = 1 AND email_verified = 1 ORDER BY created_at ASC LIMIT 500').all();
+  const dayStart = new Date();
+  dayStart.setUTCHours(0, 0, 0, 0);
+  const dayStartMs = dayStart.getTime();
+  for (const user of rows.results || []) {
+    result.candidates += 1;
+    const row = await env.DB.prepare('SELECT data FROM user_data WHERE user_id = ?').bind(user.id).first();
+    let sessions = [];
+    if (row) {
+      try {
+        const parsed = JSON.parse(row.data);
+        sessions = parsed && Array.isArray(parsed.sessions) ? parsed.sessions : [];
+      } catch (e) { sessions = []; }
+    }
+    const trainedToday = sessions.some((s) => {
+      const t = Date.parse((s && (s.date || s.completedAt)) || '');
+      return Number.isFinite(t) && t >= dayStartMs;
+    });
+    if (trainedToday) { result.skipped += 1; continue; }
+    const token = await unsubscribeToken(env, user.id);
+    const unsubscribeUrl = `${apiOrigin}/api/reminders/unsubscribe?token=${encodeURIComponent(token)}`;
+    const workoutUrl = `${String(env.APP_URL || 'https://app.wiastro.com').replace(/\/+$/, '')}/app/workout?source=plan`;
+    const sent = await sendEmail(env, { to: user.email, ...reminderMessage(user.name, workoutUrl, unsubscribeUrl) });
+    await trackEmail(env, 'reminder', sent);
+    if (sent.delivered) result.sent += 1;
+    else result.failed += 1;
+  }
+  await recordOp(env, {
+    kind: 'reminders', level: result.failed ? 'warn' : 'info', route: 'scheduled',
+    message: `candidates ${result.candidates}, sent ${result.sent}, skipped ${result.skipped}, failed ${result.failed}`,
+  });
+  return result;
 }
 
 /* ================= Admin routes ================= */
@@ -476,8 +980,26 @@ export async function handleRequest(request, env) {
   try {
     if (path === '/api/health' && method === 'GET') {
       const row = await env.DB.prepare('SELECT 1 AS ok').first();
-      return json(request, env, { ok: !!row, env: env.ENVIRONMENT || 'dev', emailConfigured: emailConfigured(env) });
+      return json(request, env, {
+        ok: !!row,
+        env: env.ENVIRONMENT || 'dev',
+        emailConfigured: emailConfigured(env),
+        paymentsConfigured: stripeConfigured(env),
+        paymentsEnabled: paymentsEnabled(env),
+        paymentsMode: stripeMode(env),
+      });
     }
+
+    // Client error reports and reminders unsubscribe (public, rate limited)
+    if (path === '/api/client-errors' && method === 'POST') return await reportClientError(request, env);
+    if (path === '/api/reminders/unsubscribe' && method === 'GET') return await unsubscribeReminders(request, env);
+
+    // Billing
+    if (path === '/api/billing/config' && method === 'GET') return await getBillingConfig(request, env);
+    if (path === '/api/billing/status' && method === 'GET') return await getBillingStatus(request, env);
+    if (path === '/api/billing/checkout' && method === 'POST') return await createBillingCheckout(request, env);
+    if (path === '/api/billing/portal' && method === 'POST') return await createBillingPortal(request, env);
+    if (path === '/api/billing/webhook' && method === 'POST') return await stripeWebhook(request, env);
 
     // Auth
     if (path === '/api/auth/register' && method === 'POST') return await register(request, env);
@@ -500,7 +1022,11 @@ export async function handleRequest(request, env) {
     if (path === '/api/data' && method === 'PUT') return await putData(request, env);
     if (path === '/api/data/import-local' && method === 'POST') return await importLocal(request, env);
 
+    // Premium
+    if (path === '/api/premium/insights' && method === 'GET') return await premiumInsights(request, env);
+
     // Admin
+    if (path === '/api/admin/ops' && method === 'GET') return await adminOps(request, env);
     if (path === '/api/admin/users' && method === 'GET') return await adminListUsers(request, env);
     const m = path.match(/^\/api\/admin\/users\/([A-Za-z0-9_]+)$/);
     if (m && method === 'PATCH') return await adminUpdateUser(request, env, m[1]);
@@ -510,13 +1036,27 @@ export async function handleRequest(request, env) {
     if (err instanceof HttpError) {
       return json(request, env, { error: err.message, ...(err.extra || {}) }, err.status);
     }
-    console.error(JSON.stringify({ api: 'error', path, method, message: err && err.message }));
+    await recordOp(env, { kind: 'api', level: 'error', route: `${method} ${path}`, message: sanitizeText((err && err.message) || 'unexpected error', 300) });
     return json(request, env, { error: 'Something went wrong on our side. Try again.' }, 500);
   }
 }
 
+async function scheduled(event, env, ctx) {
+  const task = sendTrainingReminders(env).catch((err) => {
+    console.error(JSON.stringify({ reminders: 'failed', message: sanitizeText((err && err.message) || 'error', 200) }));
+    return { error: true };
+  });
+  if (ctx && typeof ctx.waitUntil === 'function') ctx.waitUntil(task);
+  return task;
+}
+
+export { sendTrainingReminders };
+
 export default {
   async fetch(request, env) {
     return handleRequest(request, env);
+  },
+  async scheduled(event, env, ctx) {
+    return scheduled(event, env, ctx);
   },
 };

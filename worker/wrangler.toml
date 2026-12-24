@@ -6,6 +6,24 @@
 #
 # Secrets (set with: npx wrangler secret put NAME -c worker/wrangler.toml --env <env>):
 #   RESEND_API_KEY  - optional. Without it, email links are written to the worker log.
+#
+# Billing secrets and vars (see docs/STRIPE_SETUP.md; never commit values):
+#   STRIPE_SECRET_KEY     - Stripe API key. Use a test key (sk_test_...) first.
+#   STRIPE_WEBHOOK_SECRET - signing secret for /api/billing/webhook (whsec_...).
+#   STRIPE_PRICE_MONTHLY  - recurring price id for $7.99 per month.
+#   STRIPE_PRICE_YEARLY   - recurring price id for $59 per year.
+#   PAYMENTS_ENABLED      - set to "true" to open new checkouts. Leave unset to keep them closed.
+#   ALLOW_LIVE_PAYMENTS   - set to "true" only after approval. A live key (sk_live_...) stays
+#                           blocked (mode "live-blocked") without this flag.
+#
+# Operational vars and secrets (see docs/RUNBOOK.md):
+#   REMINDER_SIGNING_KEY  - optional secret used to sign reminder unsubscribe links. If unset,
+#                           RESEND_API_KEY is used as the signing key. Set a random 32+ byte
+#                           string so rotating the email key does not invalidate old links.
+#   API_URL               - optional public origin of this Worker, used for unsubscribe links
+#                           in reminder emails. Defaults to the production Worker origin.
+#   Reminders send only when ENVIRONMENT=production AND RESEND_API_KEY is set. The daily cron
+#   triggers below are safe in dev because the scheduled handler returns early outside production.
 
 name = "wiastro-api"
 main = "src/index.js"
@@ -19,6 +37,10 @@ binding = "DB"
 database_name = "wiastro-dev"
 database_id = "b5c0d8f8-1aed-47f6-8adb-082d53996761"
 
+# Daily training reminder check at 19:00 UTC. The handler exits early in dev.
+[triggers]
+crons = ["0 19 * * *"]
+
 [env.production]
 name = "wiastro-api-prod"
 vars = { ENVIRONMENT = "production", APP_URL = "https://app.wiastro.com", EMAIL_FROM = "WIASTRO <support@wiastro.com>", APP_ORIGINS = "https://app.wiastro.com,https://wiastro-mind-trainer.pages.dev,https://preview.wiastro-mind-trainer.pages.dev,https://chasetomseth-web.github.io" }
@@ -27,3 +49,7 @@ vars = { ENVIRONMENT = "production", APP_URL = "https://app.wiastro.com", EMAIL_
 binding = "DB"
 database_name = "wiastro-production"
 database_id = "241bd772-62fc-4dff-9887-e315274d639b"
+
+# Daily training reminder email check at 19:00 UTC (production only).
+[env.production.triggers]
+crons = ["0 19 * * *"]

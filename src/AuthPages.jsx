@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useApp } from './store.jsx';
+import { LegalFooterLinks } from './LegalPages.jsx';
 
 export function AuthShell({ children }) {
   return (
@@ -15,10 +16,11 @@ export function AuthShell({ children }) {
           <li>Every session, answer and card rating kept in your own record</li>
         </ul>
       </div>
-      <div className="authpanel">
+      <main className="authpanel">
         {children}
         <p className="privacy"><span className="lock">🔒</span> Your training history is private to your account. We store scores and answer data so you can see progress — never to sell.</p>
-      </div>
+        <LegalFooterLinks compact />
+      </main>
     </div>
   );
 }
@@ -72,11 +74,16 @@ export function LoginPage() {
             <span>Password <b>*</b></span>
             <div className="passrow">
               <input type={show ? 'text' : 'password'} placeholder="Enter Password" value={pass} onChange={(e) => setPass(e.target.value)} required autoComplete={mode === 'login' ? 'current-password' : 'new-password'} />
-              <button type="button" className="showbtn" onClick={() => setShow((s) => !s)} aria-label="Show password">{show ? 'Hide' : 'Show'}</button>
+              <button type="button" className="showbtn" onClick={() => setShow((s) => !s)}>{show ? 'Hide password' : 'Show password'}</button>
             </div>
           </label>
-          {error && <div className="error">{error}</div>}
+          {error && <div className="error" role="alert">{error}</div>}
           <button type="submit" className="btn primary full" disabled={busy || status === 'loading'}>{busy ? 'Please wait…' : mode === 'login' ? 'Log in' : 'Create account'}</button>
+          {mode === 'register' && (
+            <p className="muted small" style={{ marginTop: 12 }}>
+              By creating an account, you agree to our <Link to="/terms" style={{ textDecoration: 'underline' }}>Terms of Service</Link> and <Link to="/privacy" style={{ textDecoration: 'underline' }}>Privacy Policy</Link>.
+            </p>
+          )}
         </form>
         <p className="switchline">
           {mode === 'login' ? "Don't have an account? " : 'Already have an account? '}
@@ -137,7 +144,7 @@ export function ForgotPasswordPage() {
               <span>Email address <b>*</b></span>
               <input type="email" placeholder="Enter your email" value={email} onChange={(e) => setEmail(e.target.value)} required />
             </label>
-            {error && <div className="error">{error}</div>}
+            {error && <div className="error" role="alert">{error}</div>}
             <button type="submit" className="btn primary full" disabled={busy}>{busy ? 'Please wait…' : 'Send reset link'}</button>
           </form>
         )}

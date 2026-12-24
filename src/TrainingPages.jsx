@@ -3,7 +3,9 @@ import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { useApp } from './store.jsx';
 import { GAME_MAP, SKILL_MAP } from './data.js';
 import { ENGINES } from './games.jsx';
+import { pauseClock, resumeClock, resetClock } from './clock.js';
 import { buildDailyWorkout, buildPlanWorkout, currentDateKey, sessionLengthOf, targetStepsForLength } from './workouts.js';
+import { effectiveSessionMinutes, programNeedsPremium, FREE_MAX_SESSION_MINUTES, PREMIUM_MAX_SESSION_MINUTES, FREE_PROGRAM_IDS } from './entitlements.js';
 import {
   PROGRAMS, PROGRAM_MAP, DIFFICULTIES, DIFFICULTY_KEYS,
   programProgress, programRecommendation, completionCriteria,
@@ -46,19 +48,19 @@ function StepMeta({ step }) {
 
 /* ================= /workouts — today's workout, programs, history ================= */
 export function WorkoutsPage() {
-  const { data, updateSettings, startDailyWorkout, startPlanWorkout, discardWorkout, repeatWorkout } = useApp();
+  const { data, isPremium, updateSettings, startDailyWorkout, startPlanWorkout, discardWorkout, repeatWorkout } = useApp();
   const nav = useNavigate();
   const [tab, setTab] = useState('today');
   const [error, setError] = useState('');
 
   const tz = data.setup && data.setup.timezone;
   const todayKey = currentDateKey(new Date(), tz);
-  const settings = data.settings || {};
-  const sessionLength = sessionLengthOf(data);
+  const sessionLength = effectiveSessionMinutes(sessionLengthOf(data), isPremium);
+  const maxLen = isPremium ? PREMIUM_MAX_SESSION_MINUTES : FREE_MAX_SESSION_MINUTES;
   const active = data.activeWorkout;
   const history = data.workouts || [];
   const programStates = data.programs || {};
-  const daily = useMemo(() => buildDailyWorkout(data), [data]);
+  const daily = useMemo(() => buildDailyWorkout(isPremium ? data : { ...data, settings: { ...(data.settings || {}), sessionLength: effectiveSessionMinutes(sessionLengthOf(data), false) } }), [data, isPremium]);
   const planWorkout = useMemo(() => buildPlanWorkout(data), [data]);
   const planDrills = data.plan && Array.isArray(data.plan.items)
     ? data.plan.items.filter((it) => it.type === 'drill' && GAME_MAP[it.slug])
@@ -135,13 +137,13 @@ export function WorkoutsPage() {
               Built {daily.date}. One exercise for each of your neediest brain skills. Skills you score low on, skills you have not trained for a few days, and your focus areas come first. The set changes each day.
             </p>
             <label className="field">
-              <span>Workout length: <b>{sessionLength} minutes</b> (3 to 45)</span>
+              <span>Workout length: <b>{sessionLength} minutes</b> (3 to {maxLen})</span>
               <input
-                type="range" min="3" max="45" step="1" value={sessionLength}
-                onChange={(e) => updateSettings({ sessionLength: e.target.value })}
-                aria-label="Workout length in minutes"
+                type="range" min="3" max={maxLen} step="1" value={sessionLength}
+                onChange={(e) => updateSettings({ sessionLength: effectiveSessionMinutes(e.target.value, isPremium) })}
+                aria-label={`Workout length in minutes, up to ${maxLen}`}
               />
-              <em className="muted small">At {sessionLength} minutes your daily workout has {target} exercise{target === 1 ? '' : 's'}. Longer sessions add more exercises from other skills.</em>
+              <em className="muted small">At {sessionLength} minutes your daily workout has {target} exercise{target === 1 ? '' : 's'}. Longer sessions add more exercises from other skills. Free workouts are capped at {FREE_MAX_SESSION_MINUTES} minutes; <Link to="/premium" style={{ textDecoration: 'underline' }}>Premium</Link> raises the cap to {PREMIUM_MAX_SESSION_MINUTES}.</em>
             </label>
             {error && <div className="error">{error}</div>}
             <div className="setlist">
@@ -194,7 +196,7 @@ export function WorkoutsPage() {
         <>
           <div className="card">
             <div className="cardhead"><h2>Structured training programs</h2><span className="pill">12 programs</span></div>
-            <p className="muted small">Each program has a goal, an initial assessment, a scheduled set of sessions, a final assessment and a before-and-after comparison from real exercises. Pick one and start with its initial assessment.</p>
+            <p className="muted small">Each program has a goal, an initial assessment, a scheduled set of sessions, a final assessment and a before-and-after comparison from real exercises. Memory Foundations and Focus Reset are free. The other ten programs are part of Premium.</p>
           </div>
           <div className="twocol">
             {[...enrolledPrograms, ...otherPrograms].map((p) => {
@@ -204,7 +206,10 @@ export function WorkoutsPage() {
                 <div key={p.id} className="card">
                   <div className="row between wrap">
                     <h2 style={{ margin: 0 }}>{p.name}</h2>
-                    {prog ? <span className="pill">{prog.completed ? 'Completed' : `${prog.completedCount} of ${prog.required} sessions`}</span> : <span className="pill">{p.weeks} weeks</span>}
+                    <span className="row gap wrap">
+                      {!isPremium && !FREE_PROGRAM_IDS.includes(p.id) && !st && <span className="pill">Premium</span>}
+                      {prog ? <span className="pill">{prog.completed ? 'Completed' : `${prog.completedCount} of ${prog.required} sessions`}</span> : <span className="pill">{p.weeks} weeks</span>}
+                    </span>
                   </div>
                   <p className="muted" style={{ marginTop: 6 }}>{p.tagline}</p>
                   <div className="row gap wrap">
@@ -276,10 +281,29 @@ export function WorkoutSessionPage() {
   const [summary, setSummary] = useState(null);
   const [roundKey, setRoundKey] = useState(0);
   const [error, setError] = useState('');
+  const [paused, setPaused] = useState(false);
+  const wrapRef = useRef(null);
+  const resumeRef = useRef(null);
   const autoRef = useRef(false);
   const active = data.activeWorkout;
   const source = params.get('source');
   const setupDone = !!(data.setup && data.setup.done);
+
+  useEffect(() => {
+    if (wrapRef.current) wrapRef.current.inert = paused;
+    if (paused && resumeRef.current) resumeRef.current.focus();
+  }, [paused]);
+
+  useEffect(() => () => { resetClock(); }, []);
+
+  useEffect(() => {
+    if (!paused) return undefined;
+    const onKey = (e) => {
+      if (e.key === 'Escape') { e.preventDefault(); resumeClock(); setPaused(false); }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [paused]);
 
   // The Home page button opens /app/workout?source=plan. Build the plan workout once.
   useEffect(() => {
@@ -295,26 +319,36 @@ export function WorkoutSessionPage() {
     }
   }, [status, setupDone, active, source, nav, startPlanWorkout]);
 
-  const exitActive = () => nav('/app/workouts');
+  const togglePause = () => {
+    if (paused) { resumeClock(); setPaused(false); } else { pauseClock(); setPaused(true); }
+  };
+
+  const exitActive = () => { resetClock(); setPaused(false); nav('/app/workouts'); };
 
   const discardActive = () => {
     if (!window.confirm('Discard this unfinished workout? Exercises you already finished stay in your history.')) return;
+    resetClock();
+    setPaused(false);
     discardWorkout();
     nav('/app/workouts');
   };
 
-  const restartExercise = () => setRoundKey((k) => k + 1);
+  const restartExercise = () => { resetClock(); setPaused(false); setRoundKey((k) => k + 1); };
 
   const skipExercise = () => {
     if (!active || active.kind === 'assessment') return;
     if (!window.confirm('Skip this exercise? Skipped exercises do not count, and a program session with a skipped exercise is saved as partial.')) return;
     setError('');
+    resetClock();
+    setPaused(false);
     const rec = skipWorkoutStep();
     if (rec) setSummary(rec);
   };
 
   const onFinish = (res) => {
     setError('');
+    resumeClock();
+    setPaused(false);
     const rec = completeWorkoutStep(res);
     if (rec) setSummary(rec);
   };
@@ -322,7 +356,7 @@ export function WorkoutSessionPage() {
   const repeatSummary = () => {
     if (!summary) return;
     const w = repeatWorkout(summary);
-    if (w) { setSummary(null); setRoundKey((k) => k + 1); }
+    if (w) { resetClock(); setPaused(false); setSummary(null); setRoundKey((k) => k + 1); }
   };
 
   if (status === 'loading') {
@@ -412,6 +446,7 @@ export function WorkoutSessionPage() {
               <span className="muted small">{step.minutes} min</span>
             </div>
             <div className="row gap wrap">
+              {!paused && <button className="btn ghost sm" type="button" onClick={togglePause}>Pause exercise</button>}
               <button className="btn ghost sm" type="button" onClick={restartExercise}>Restart exercise</button>
               {!isAssessment && <button className="btn ghost sm" type="button" onClick={skipExercise}>Skip exercise</button>}
               <button className="btn ghost sm" type="button" onClick={exitActive}>Exit and save</button>
@@ -421,8 +456,19 @@ export function WorkoutSessionPage() {
             <div className="notice">Assessment drills use a fixed level. They are saved to this program only and do not change your game stats.</div>
           )}
           {step.reason && <p className="muted small">{step.reason}</p>}
-          {error && <div className="error">{error}</div>}
-          <div style={{ marginTop: 14 }}>
+          {error && <div className="error" role="alert">{error}</div>}
+          {paused && (
+            <div className="pausebox" role="dialog" aria-modal="true" aria-label="Exercise paused">
+              <div className="kicker">PAUSED</div>
+              <h2>Exercise paused</h2>
+              <p className="muted">The timer, scoring and game state are frozen. Resume when you are ready. Press Escape to resume.</p>
+              <div className="row gap wrap">
+                <button className="btn primary" type="button" ref={resumeRef} onClick={togglePause}>Resume exercise</button>
+                <button className="btn ghost" type="button" onClick={exitActive}>Exit and save</button>
+              </div>
+            </div>
+          )}
+          <div ref={wrapRef} className={'engine-wrap' + (paused ? ' paused' : '')} aria-hidden={paused || undefined} style={{ marginTop: 14 }}>
             {Engine ? (
               <Engine
                 key={`${active.id}:${active.currentIndex}:${roundKey}`}
@@ -467,7 +513,7 @@ export function ProgramPage() {
   const { programId } = useParams();
   const program = PROGRAM_MAP[programId];
   const {
-    data, derived, enrollProgram, setProgramDifficulty, resetProgram,
+    data, derived, isPremium, enrollProgram, setProgramDifficulty, resetProgram,
     startProgramSession, startProgramAssessment, discardWorkout,
   } = useApp();
   const nav = useNavigate();
@@ -475,6 +521,7 @@ export function ProgramPage() {
   const [error, setError] = useState('');
   const state = (data.programs || {})[programId] || null;
   const active = data.activeWorkout;
+  const premiumOnly = programNeedsPremium(programId, isPremium, !!state);
 
   if (!program) {
     return (
@@ -564,6 +611,7 @@ export function ProgramPage() {
         </div>
       </div>
 
+      {!premiumOnly && (
       <div className="card">
         <div className="cardhead"><h2>Difficulty level</h2><span className="muted small">{state ? 'Saved with your program' : 'Choose before you enroll'}</span></div>
         <div className="row gap wrap">
@@ -582,6 +630,7 @@ export function ProgramPage() {
         <p className="muted small" style={{ marginTop: 8 }}>{diff.desc}</p>
         {state && locked && <p className="muted small">Level is locked while this program has progress. Use Reset program below to start it again at another level.</p>}
       </div>
+      )}
 
       {activeHere && (
         <div className="notice" role="status">
@@ -600,15 +649,26 @@ export function ProgramPage() {
 
       {!state ? (
         <div className="card">
-          <h2>How this program works</h2>
-          <ol className="howlist">
-            <li>Take the <b>initial assessment</b>: {program.assessment.pre.length} short drills at level {diff.baseLevel}. It sets your starting score.</li>
-            <li>Complete <b>{diff.sessionsRequired} scheduled sessions</b>, one at a time. Each session runs {program.perSession} exercises at your program level, and the level rises as you go.</li>
-            <li>Take the <b>final assessment</b>: the same {program.assessment.pre.length} drills at the same level, so the before-and-after comparison is fair.</li>
-            <li>See your real scores side by side, plus a suggested next step.</li>
-          </ol>
-          <p className="muted small">{program.assessment.description} The assessment results belong to this program and do not change your normal game statistics.</p>
-          <button className="btn primary" type="button" onClick={enroll}>Enroll in {program.name} ({diff.label})</button>
+          {premiumOnly ? (
+            <>
+              <div className="row between wrap"><h2>This program is part of Premium</h2><span className="pill">Premium</span></div>
+              <p className="muted">Free accounts can use Memory Foundations and Focus Reset. Premium unlocks all 12 programs, including {program.name}, with every assessment and before/after comparison.</p>
+              <div className="row gap wrap"><Link className="btn primary" to="/premium">See Premium</Link><Link className="btn ghost" to="/app/workouts">Back to Workouts</Link></div>
+              <p className="muted small" style={{ marginTop: 10 }}>Card payments are not open yet. Premium is switched on by the WIASTRO team for selected accounts.</p>
+            </>
+          ) : (
+            <>
+              <h2>How this program works</h2>
+              <ol className="howlist">
+                <li>Take the <b>initial assessment</b>: {program.assessment.pre.length} short drills at level {diff.baseLevel}. It sets your starting score.</li>
+                <li>Complete <b>{diff.sessionsRequired} scheduled sessions</b>, one at a time. Each session runs {program.perSession} exercises at your program level, and the level rises as you go.</li>
+                <li>Take the <b>final assessment</b>: the same {program.assessment.pre.length} drills at the same level, so the before-and-after comparison is fair.</li>
+                <li>See your real scores side by side, plus a suggested next step.</li>
+              </ol>
+              <p className="muted small">{program.assessment.description} The assessment results belong to this program and do not change your normal game statistics.</p>
+              <button className="btn primary" type="button" onClick={enroll}>Enroll in {program.name} ({diff.label})</button>
+            </>
+          )}
         </div>
       ) : (
         <>

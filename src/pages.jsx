@@ -7,6 +7,10 @@ import {
   PROFILE_CARDS, COACH_SUGGESTIONS, CHALLENGES,
 } from './data.js';
 import { ENGINES, ENGINE_LABELS, ENGINE_META, gameCardText, DemoAnimation, START_LEVEL, MAX_LEVEL, SESSION_TRIALS, pointsForLevel, instructionFor, howFor, scoringFor, sessionFormatFor } from './games.jsx';
+import { pauseClock, resumeClock, resetClock } from './clock.js';
+import { LegalFooterLinks } from './LegalPages.jsx';
+import { api } from './api.js';
+import { effectiveSessionMinutes, FREE_MAX_SESSION_MINUTES, PREMIUM_MAX_SESSION_MINUTES, FREE_PROGRAM_IDS } from './entitlements.js';
 
 const dayKey = (d) => { const x = new Date(d); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`; };
 const fmt = (iso) => new Date(iso).toLocaleString('en-GB', { day: '2-digit', month: '2-digit', year: '2-digit', hour: 'numeric', minute: '2-digit' });
@@ -65,6 +69,7 @@ export function AppLayout() {
 
   return (
     <div className="shell">
+      <a className="skip-link" href="#main-content">Skip to main content</a>
       <header className="topbar">
         <Link to="/app" className="brandline small"><img className="logoimg" src={`${import.meta.env.BASE_URL}logo.png`} alt="Wiastro Mind Trainer logo" /><span className="brandcaps">MIND TRAINER</span></Link>
         <div className="topright">
@@ -95,13 +100,14 @@ export function AppLayout() {
           ))}
         </nav>
       </header>
-      <main className="content">
+      <main id="main-content" className="content" tabIndex={-1}>
         <AccountBanners />
         <Outlet />
       </main>
       <footer className="footer">
         <p>WIASTRO MIND TRAINER</p>
         <p className="muted small">Train your brain. Strengthen your mind.</p>
+        <LegalFooterLinks compact />
       </footer>
     </div>
   );
@@ -402,6 +408,25 @@ export function GamePage() {
   const [phase, setPhase] = useState('intro');
   const [result, setResult] = useState(null);
   const [roundKey, setRoundKey] = useState(0);
+  const [paused, setPaused] = useState(false);
+  const wrapRef = useRef(null);
+  const resumeRef = useRef(null);
+
+  useEffect(() => {
+    if (wrapRef.current) wrapRef.current.inert = paused;
+    if (paused && resumeRef.current) resumeRef.current.focus();
+  }, [paused]);
+
+  useEffect(() => () => { resetClock(); }, []);
+
+  useEffect(() => {
+    if (!paused) return undefined;
+    const onKey = (e) => {
+      if (e.key === 'Escape') { e.preventDefault(); resumeClock(); setPaused(false); }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [paused]);
 
   if (!game) return <NotFoundPage />;
   const Engine = ENGINES[game.engine];
@@ -412,8 +437,20 @@ export function GamePage() {
   const meta = ENGINE_META[game.engine] || {};
   const secondary = meta.secondary || [];
 
-  const begin = () => { setResult(null); setRoundKey((k) => k + 1); setPhase('play'); };
+  const begin = () => { resetClock(); setPaused(false); setResult(null); setRoundKey((k) => k + 1); setPhase('play'); };
+  const togglePause = () => {
+    if (paused) { resumeClock(); setPaused(false); } else { pauseClock(); setPaused(true); }
+  };
+  const leavePlay = (nextPhase) => {
+    resetClock();
+    setPaused(false);
+    setResult(null);
+    setRoundKey((k) => k + 1);
+    setPhase(nextPhase);
+  };
   const onFinish = (res) => {
+    resumeClock();
+    setPaused(false);
     const saved = recordSession({ gameSlug: slug, ...res });
     setResult({ ...res, ...saved });
     setPhase('done');
@@ -466,11 +503,25 @@ export function GamePage() {
           <div className="row between wrap" style={{ marginBottom: 10 }}>
             <span className="muted small">{sessionFormatFor(game)} · this attempt is saved when you finish</span>
             <div className="row gap wrap">
-              <button className="btn ghost sm" type="button" onClick={() => setRoundKey((k) => k + 1)}>Restart drill</button>
-              <button className="btn ghost sm" type="button" onClick={() => { setResult(null); setPhase('intro'); setRoundKey((k) => k + 1); }}>Exit drill</button>
+              {!paused && <button className="btn ghost sm" type="button" onClick={togglePause}>Pause drill</button>}
+              <button className="btn ghost sm" type="button" onClick={() => leavePlay('play')}>Restart drill</button>
+              <button className="btn ghost sm" type="button" onClick={() => leavePlay('intro')}>Exit drill</button>
             </div>
           </div>
-          <Engine key={roundKey} game={game} level={level} onFinish={onFinish} />
+          {paused && (
+            <div className="pausebox" role="dialog" aria-modal="true" aria-label="Drill paused">
+              <div className="kicker">PAUSED</div>
+              <h2>Drill paused</h2>
+              <p className="muted">The timer, scoring and game state are frozen. Resume when you are ready. Press Escape to resume.</p>
+              <div className="row gap wrap">
+                <button className="btn primary" type="button" ref={resumeRef} onClick={togglePause}>Resume drill</button>
+                <button className="btn ghost" type="button" onClick={() => leavePlay('intro')}>Exit drill</button>
+              </div>
+            </div>
+          )}
+          <div ref={wrapRef} className={'engine-wrap' + (paused ? ' paused' : '')} aria-hidden={paused || undefined}>
+            <Engine key={roundKey} game={game} level={level} onFinish={onFinish} />
+          </div>
         </div>
       )}
 
@@ -865,8 +916,67 @@ export function ProfilePage() {
 // Fit-test sessions use the live domain keys; map them to our local skill ids.
 const SESSION_DOMAIN_SKILL = { 'cognitive-flexibility': 'mental-flexibility', 'quantitative-reasoning': 'number-skills', 'processing-speed': 'thinking-speed' };
 
+function AdvancedInsights({ isPremium }) {
+  const [state, setState] = useState({ loading: isPremium, data: null, error: '' });
+  useEffect(() => {
+    if (!isPremium) return undefined;
+    let live = true;
+    (async () => {
+      const res = await api('/api/premium/insights');
+      if (!live) return;
+      if (res.ok) setState({ loading: false, data: res.data, error: '' });
+      else setState({ loading: false, data: null, error: res.data.error || 'Could not load advanced analytics.' });
+    })();
+    return () => { live = false; };
+  }, [isPremium]);
+
+  if (!isPremium) {
+    return (
+      <div className="card">
+        <div className="cardhead"><h2>Advanced insights</h2><span className="pill">Premium</span></div>
+        <p className="muted">Premium adds 28-day accuracy trends, a full skill breakdown and next-step suggestions. The server calculates them from your saved sessions only.</p>
+        <Link className="btn primary" to="/premium">See Premium</Link>
+      </div>
+    );
+  }
+  if (state.loading) return <div className="card"><h2>Advanced insights</h2><p className="muted">Calculating your 28-day breakdown…</p></div>;
+  if (state.error) return <div className="card"><h2>Advanced insights</h2><div className="error" role="alert">{state.error}</div></div>;
+  const d = state.data;
+  if (!d) return null;
+  const zero = d.totals && d.totals.sessions === 0;
+  return (
+    <div className="card">
+      <div className="cardhead"><h2>Advanced insights</h2><span className="pill">Last {d.window.days} days</span></div>
+      <div className="statgrid four">
+        <div className="stat"><span>SESSIONS · 28 DAYS</span><b>{d.window.sessions}</b><em>{d.window.activeDays} active day{d.window.activeDays === 1 ? '' : 's'}</em></div>
+        <div className="stat"><span>ACCURACY · 28 DAYS</span><b>{pct(d.window.accuracy)}</b><em>correct answers</em></div>
+        <div className="stat"><span>CHANGE VS EARLIER</span><b>{d.window.previousAccuracy === null ? '—' : `${d.window.accuracyDelta >= 0 ? '+' : ''}${Math.round(d.window.accuracyDelta * 100)} pts`}</b><em>last 14 days vs 14 before</em></div>
+        <div className="stat"><span>STRONGEST SKILL</span><b>{d.strongest ? pct(d.strongest.accuracy) : '—'}</b><em>{d.strongest ? d.strongest.name : 'no sessions yet'}</em></div>
+      </div>
+      {zero ? <p className="muted">Play a session and your skill breakdown will appear here.</p> : (
+        <table className="table">
+          <thead><tr><th>SKILL</th><th>SESSIONS</th><th>ACCURACY</th><th>CHANGE</th></tr></thead>
+          <tbody>
+            {d.skills.map((s) => (
+              <tr key={s.id || s.name}>
+                <td><strong>{s.name}</strong></td>
+                <td>{s.sessions}</td>
+                <td>{pct(s.accuracy)}</td>
+                <td>{s.recentAccuracy === null || s.previousAccuracy === null ? <span className="muted small">needs more sessions</span> : `${s.trend >= 0 ? '+' : ''}${Math.round(s.trend * 100)} pts`}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+      <h3>Next steps from your data</h3>
+      <ul className="howlist">{(d.recommendations || []).map((r, i) => <li key={i}>{r.reason}</li>)}</ul>
+      <p className="muted small">These numbers come from your own saved sessions. They describe task performance only, not intelligence or health.</p>
+    </div>
+  );
+}
+
 export function AnalyticsPage() {
-  const { data, derived } = useApp();
+  const { data, derived, isPremium } = useApp();
   const { summary } = derived;
   const history = data.sessions.slice(0, 20);
   const bestRows = Object.entries(data.gameStats).map(([slug, st]) => ({
@@ -907,6 +1017,7 @@ export function AnalyticsPage() {
           </div>
         ))}
       </div>
+      <AdvancedInsights isPremium={isPremium} />
     </div>
   );
 }
@@ -1370,9 +1481,45 @@ export function CoachPage() {
 
 /* ================= Account ================= */
 export function AccountPage() {
-  const { user, isPremium, logout, derived, data, updateSettings, updateName, changePassword, deleteAccount, exportData, resendVerification, sync, emailConfigured } = useApp();
+  const { user, isPremium, logout, derived, data, updateSettings, updateName, changePassword, deleteAccount, exportData, resendVerification, sync, emailConfigured, updateReminders } = useApp();
   const nav = useNavigate();
   const settings = { dailyGoal: 20, sessionLength: 8, ...(data.settings || {}) };
+  const maxLen = isPremium ? PREMIUM_MAX_SESSION_MINUTES : FREE_MAX_SESSION_MINUTES;
+  const shownLen = effectiveSessionMinutes(settings.sessionLength, isPremium);
+  const [billing, setBilling] = useState(null);
+  const [billingError, setBillingError] = useState('');
+  const [billingBusy, setBillingBusy] = useState(false);
+  const [remBusy, setRemBusy] = useState(false);
+  const [remMsg, setRemMsg] = useState('');
+  const [remErr, setRemErr] = useState('');
+
+  useEffect(() => {
+    let live = true;
+    (async () => {
+      const res = await api('/api/billing/status');
+      if (!live) return;
+      if (res.ok) setBilling(res.data);
+    })();
+    return () => { live = false; };
+  }, [user.id, user.plan]);
+
+  const openPortal = async () => {
+    if (billingBusy) return;
+    setBillingError(''); setBillingBusy(true);
+    const res = await api('/api/billing/portal', { method: 'POST', body: {} });
+    if (res.ok && res.data && res.data.url) { window.location.assign(res.data.url); return; }
+    setBillingBusy(false);
+    setBillingError((res.data && res.data.error) || 'Could not open the billing portal. Try again later.');
+  };
+
+  const toggleReminders = async (enabled) => {
+    if (remBusy) return;
+    setRemErr(''); setRemMsg(''); setRemBusy(true);
+    const err = await updateReminders(enabled);
+    setRemBusy(false);
+    if (err) setRemErr(err);
+    else setRemMsg(enabled ? 'Daily training reminders are on. We will email you on days you have not trained yet.' : 'Daily training reminders are off.');
+  };
   const plan = derived.plan;
   const [name, setName] = useState(user.name);
   const [nameMsg, setNameMsg] = useState('');
@@ -1456,6 +1603,40 @@ export function AccountPage() {
       </div>
 
       <div className="card">
+        <div className="cardhead"><h2>Plan and billing</h2><span className="pill">{isPremium ? (user.role === 'admin' ? 'Admin · Premium' : 'Premium') : 'Free plan'}</span></div>
+        {billing && billing.subscription ? (
+          <p className="muted small">
+            Subscription status: <b>{billing.subscription.status}</b>
+            {billing.subscription.interval ? ` · ${billing.subscription.interval === 'year' ? 'yearly' : 'monthly'}` : ''}
+            {billing.subscription.currentPeriodEnd ? ` · ${billing.subscription.cancelAtPeriodEnd ? 'access ends' : 'renews'} ${new Date(billing.subscription.currentPeriodEnd).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })}` : ''}.
+          </p>
+        ) : isPremium && user.role !== 'admin' ? (
+          <p className="muted small">Premium was switched on by the WIASTRO team. No paid subscription is linked to this account.</p>
+        ) : !isPremium ? (
+          <p className="muted small">You are on the Free plan: all 126 exercises, workouts up to {FREE_MAX_SESSION_MINUTES} minutes, and two starter programs. Premium adds all 12 programs, longer workouts, advanced analytics and the coach.</p>
+        ) : null}
+        {billing && !billing.configured && <p className="muted small">Card payments are not open yet. You cannot be charged here.</p>}
+        {billingError && <div className="error" role="alert">{billingError}</div>}
+        <div className="row gap wrap" style={{ marginTop: 8 }}>
+          {billing && billing.canManage && <button className="btn primary sm" type="button" onClick={openPortal} disabled={billingBusy}>{billingBusy ? 'Opening…' : 'Manage billing'}</button>}
+          {!isPremium && <Link className="btn ghost sm" to="/premium">See Premium</Link>}
+          <Link className="btn ghost sm" to="/subscription-policy">Subscription policy</Link>
+        </div>
+      </div>
+
+      <div className="card">
+        <h2>Email reminders</h2>
+        <p className="muted small">Optional. Turn this on and we will send one reminder email on a day when you have not trained yet. We send it from support@wiastro.com. You can turn it off here or use the link in the email. This is separate from account emails and marketing.</p>
+        <label className="row gap" style={{ alignItems: 'center', gap: 8 }}>
+          <input type="checkbox" checked={!!user.remindersEnabled} disabled={remBusy || !emailConfigured} onChange={(e) => toggleReminders(e.target.checked)} aria-label="Email me a training reminder on days I have not trained" />
+          <span>Email me a training reminder on days I have not trained yet</span>
+        </label>
+        {!emailConfigured && <p className="muted small">Email sending is not configured, so reminders cannot be sent.</p>}
+        {remErr && <div className="error" role="alert">{remErr}</div>}
+        {remMsg && <p className="muted small" role="status">{remMsg}</p>}
+      </div>
+
+      <div className="card">
         <div className="cardhead"><h2>Training settings</h2><span className="muted small">today's plan is {plan.goal} min</span></div>
         <p className="muted small">Your daily plan is built from these two numbers. Change them and the plan on Home updates right away.</p>
         <label className="field">
@@ -1463,9 +1644,10 @@ export function AccountPage() {
           <input type="range" min="5" max="180" step="5" value={settings.dailyGoal} onChange={(e) => updateSettings({ dailyGoal: e.target.value })} aria-label="Daily goal in minutes" />
         </label>
         <label className="field">
-          <span>Session length: <b>{settings.sessionLength} minutes</b> (3 to 45)</span>
-          <input type="range" min="3" max="45" step="1" value={settings.sessionLength} onChange={(e) => updateSettings({ sessionLength: e.target.value })} aria-label="Session length in minutes" />
+          <span>Session length: <b>{shownLen} minutes</b> (3 to {maxLen})</span>
+          <input type="range" min="3" max={maxLen} step="1" value={shownLen} onChange={(e) => updateSettings({ sessionLength: effectiveSessionMinutes(e.target.value, isPremium) })} aria-label={`Session length in minutes, up to ${maxLen}`} />
         </label>
+        {!isPremium && <p className="muted small">Free workouts are capped at {FREE_MAX_SESSION_MINUTES} minutes. <Link to="/premium" style={{ textDecoration: 'underline' }}>Premium</Link> raises the cap to {PREMIUM_MAX_SESSION_MINUTES} minutes.</p>}
         <p className="muted small">Today's plan: {plan.items.length} item{plan.items.length === 1 ? '' : 's'}, {plan.totalMinutes} minutes in total. Each item states its reason on Home.</p>
       </div>
 

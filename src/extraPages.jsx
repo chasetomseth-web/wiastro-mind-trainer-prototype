@@ -3,6 +3,8 @@ import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { useApp } from './store.jsx';
 import { SKILLS, SKILL_MAP, GAME_MAP, ARTICLES } from './data.js';
 import { ENGINES, START_LEVEL, SESSION_TRIALS, shuffle } from './games.jsx';
+import { api } from './api.js';
+import { FREE_FEATURES, PREMIUM_FEATURES, FREE_MAX_SESSION_MINUTES, PREMIUM_MAX_SESSION_MINUTES } from './entitlements.js';
 
 /* Setup (/welcome), the fit test, the three timed tests, the report, personalize and premium use the live copy.
    Plan and reset pages still use wording written by us. */
@@ -510,77 +512,195 @@ const PREMIUM_PROMISES = [
 
 export function PremiumPage() {
   const { isPremium, user } = useApp();
+  const [config, setConfig] = useState(null);
+  const [status, setStatus] = useState(null);
+  const [busy, setBusy] = useState('');
+  const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
+  const [loadError, setLoadError] = useState('');
+
+  useEffect(() => {
+    let live = true;
+    (async () => {
+      const [c, s] = await Promise.all([
+        api('/api/billing/config'),
+        user ? api('/api/billing/status') : Promise.resolve({ ok: false, data: {} }),
+      ]);
+      if (!live) return;
+      if (c.ok) setConfig(c.data); else { setConfig({ configured: false, paymentsEnabled: false, mode: 'off' }); setLoadError('Could not check payment status. Reload the page to try again.'); }
+      if (s.ok) setStatus(s.data);
+      const q = new URLSearchParams(window.location.search);
+      if (q.get('checkout') === 'cancel') setNotice('Checkout was cancelled. You were not charged.');
+    })();
+    return () => { live = false; };
+  }, [user && user.id, isPremium]);
+
+  const redirect = (url) => { window.location.assign(url); };
+
+  const openCheckout = async (interval) => {
+    if (busy) return;
+    setError(''); setNotice(''); setBusy(interval);
+    const res = await api('/api/billing/checkout', { method: 'POST', body: { interval } });
+    if (res.ok && res.data && res.data.url) { redirect(res.data.url); return; }
+    setBusy('');
+    setError((res.data && res.data.error) || 'Could not open checkout. Try again later.');
+  };
+
+  const openPortal = async () => {
+    if (busy) return;
+    setError(''); setBusy('portal');
+    const res = await api('/api/billing/portal', { method: 'POST', body: {} });
+    if (res.ok && res.data && res.data.url) { redirect(res.data.url); return; }
+    setBusy('');
+    setError((res.data && res.data.error) || 'Could not open the billing portal. Try again later.');
+  };
+
+  const paymentsOpen = !!(config && config.paymentsEnabled);
+  const testMode = config && config.mode === 'test';
+  const display = (config && config.display) || { monthly: { price: '$7.99' }, yearly: { price: '$59' } };
+  const sub = status && status.subscription;
+  const canManage = !!(status && status.canManage);
+  const periodEnd = sub && sub.currentPeriodEnd ? new Date(sub.currentPeriodEnd).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }) : null;
+  const intervalLabel = sub && sub.interval === 'year' ? 'Yearly' : sub && sub.interval === 'month' ? 'Monthly' : null;
+  const statusLabel = sub && sub.status ? sub.status.replace(/_/g, ' ') : null;
+
   return (
     <div className="page">
-      <Head kicker="Premium" title="Your own coach, on tap" sub="The one part of WIASTRO that thinks on your behalf. It reads your record the moment you ask, then tells you what to do next." />
-      <div className="statgrid three">
-        {PREMIUM_PROMISES.map(([t, d]) => (
-          <div key={t} className="card">
-            <h3>{t}</h3>
-            <p className="muted small">{d}</p>
-          </div>
-        ))}
-      </div>
+      <Head kicker="Premium" title="Premium" sub="More programs, longer workouts, deeper analytics and the coach. Free training stays free." />
 
       {isPremium ? (
         <div className="card">
           <div className="row between wrap"><h2>You are a Premium member</h2><span className="pill">{user.role === 'admin' ? 'Admin · Premium' : 'Premium'}</span></div>
-          <p className="muted">The rule-based coach is unlocked on your account. Card payments and subscriptions are not open yet.</p>
-          <div className="row gap wrap"><Link className="btn primary" to="/app/coach">Open the coach</Link><Link className="btn ghost" to="/app">Back to Home</Link></div>
+          {sub ? (
+            <p className="muted">
+              {intervalLabel ? `${intervalLabel} subscription` : 'Subscription'} · status: {statusLabel || 'active'}
+              {periodEnd ? sub.cancelAtPeriodEnd ? ` · access ends ${periodEnd}` : ` · renews ${periodEnd}` : ''}.
+            </p>
+          ) : user.role === 'admin' ? (
+            <p className="muted">Admin accounts count as Premium. No paid subscription is linked to this account.</p>
+          ) : (
+            <p className="muted">Premium was switched on by the WIASTRO team. No paid subscription is linked to this account.</p>
+          )}
+          {sub && sub.cancelAtPeriodEnd && <p className="muted small">This subscription is set to cancel at the end of the paid period. It will not renew.</p>}
+          {sub && sub.status === 'past_due' && <div className="notice">The last payment did not go through. Stripe will try again. Update your card in Manage billing to keep Premium.</div>}
+          {loadError && <div className="error" role="alert">{loadError}</div>}
+          {error && <div className="error" role="alert">{error}</div>}
+          <div className="row gap wrap" style={{ marginTop: 8 }}>
+            {canManage && <button className="btn primary" type="button" onClick={openPortal} disabled={busy === 'portal'}>{busy === 'portal' ? 'Opening…' : 'Manage billing'}</button>}
+            <Link className="btn ghost" to="/app/coach">Open the coach</Link>
+            <Link className="btn ghost" to="/app/analytics">See advanced analytics</Link>
+            <Link className="btn ghost" to="/app">Back to Home</Link>
+          </div>
         </div>
       ) : (
         <>
+          {notice && <div className="notice" role="status">{notice}</div>}
+          {paymentsOpen && testMode && (
+            <div className="notice"><b>Test mode</b><p style={{ margin: '6px 0' }}>Card payments are being tested with Stripe test cards. No real money is taken. Use card 4242 4242 4242 4242, any future date and any CVC.</p></div>
+          )}
+          {paymentsOpen && !testMode && (
+            <div className="notice"><b>Secure checkout by Stripe</b><p style={{ margin: '6px 0' }}>You will finish payment on Stripe's secure page. You can cancel any time in Account → Manage billing. See the <Link to="/subscription-policy" style={{ textDecoration: 'underline' }}>Subscription &amp; Cancellation Policy</Link>.</p></div>
+          )}
           <div className="twocol">
             <div className="card">
               <div className="kicker">Monthly</div>
-              <h2>$7.99</h2>
+              <h2>{display.monthly.price}</h2>
               <p className="muted">per month</p>
-              <p className="muted small">Planned monthly price. Payments are not open yet, so you cannot be charged.</p>
-              <button className="btn primary" type="button" disabled>Payments not open yet</button>
+              <p className="muted small">Billed each month. Cancel any time before the next renewal in Manage billing.</p>
+              {paymentsOpen ? (
+                <button className="btn primary" type="button" onClick={() => openCheckout('monthly')} disabled={!!busy}>{busy === 'monthly' ? 'Opening Stripe…' : `Subscribe monthly — ${display.monthly.price}`}</button>
+              ) : (
+                <button className="btn primary" type="button" disabled>Payments not open yet</button>
+              )}
             </div>
             <div className="card levelcard">
               <div className="row between wrap"><div className="kicker">Yearly</div><span className="pill">Best value</span></div>
-              <h2>$59</h2>
+              <h2>{display.yearly.price}</h2>
               <p className="muted">per year</p>
-              <p className="muted small">Works out at $4.92 a month — a planned saving of $36.88 over paying monthly.</p>
-              <button className="btn primary" type="button" disabled>Payments not open yet</button>
+              <p className="muted small">Works out at $4.92 a month — a saving of $36.88 over paying monthly.</p>
+              {paymentsOpen ? (
+                <button className="btn primary" type="button" onClick={() => openCheckout('yearly')} disabled={!!busy}>{busy === 'yearly' ? 'Opening Stripe…' : `Subscribe yearly — ${display.yearly.price}`}</button>
+              ) : (
+                <button className="btn primary" type="button" disabled>Payments not open yet</button>
+              )}
             </div>
           </div>
-          <div className="notice">
-            <b>Card payments are not open yet</b>
-            <p style={{ margin: '6px 0' }}>WIASTRO is still setting up card payments. Premium is switched on by the WIASTRO team for selected accounts. No card details are asked for, and you are not charged.</p>
-          </div>
+          {error && <div className="error" role="alert">{error}</div>}
+          {!paymentsOpen && config && (
+            <div className="notice">
+              <b>Card payments are not open yet</b>
+              <p style={{ margin: '6px 0' }}>WIASTRO is still setting up card payments. Premium is switched on by the WIASTRO team for selected accounts. No card details are asked for, and you are not charged.</p>
+            </div>
+          )}
+          {!paymentsOpen && !config && <p className="muted small">Checking payment status…</p>}
         </>
       )}
 
-      <div className="card">
-        <h2>Everything else stays free</h2>
-        <p className="muted">All sixteen training modes, your memory decks, learning paths, challenges, trophies, workouts and every number on your progress screens. Premium adds the coach — it takes nothing away.</p>
+      <div className="twocol">
+        <div className="card">
+          <h2>Free plan</h2>
+          <ul className="howlist">{FREE_FEATURES.map((f) => <li key={f}>{f}</li>)}</ul>
+          <p className="muted small">Free workouts are capped at {FREE_MAX_SESSION_MINUTES} minutes.</p>
+        </div>
+        <div className="card">
+          <div className="row between wrap"><h2>Premium adds</h2><span className="pill">$7.99 / month or $59 / year</span></div>
+          <ul className="howlist">{PREMIUM_FEATURES.map((f) => <li key={f}>{f}</li>)}</ul>
+          <p className="muted small">Premium workouts are capped at {PREMIUM_MAX_SESSION_MINUTES} minutes. The coach is rule-based, not AI. An AI coach is not built yet.</p>
+        </div>
       </div>
-      <p className="muted small">Prices are shown in US dollars as planned launch prices. Card payments are not open yet, so no one is charged and no card details are collected.</p>
+
+      <div className="card">
+        <h2>What Premium is not</h2>
+        <p className="muted small">Premium does not claim to raise IQ, prevent memory loss or treat any medical condition. Scores measure performance on these tasks only. Read the <Link to="/disclaimer" style={{ textDecoration: 'underline' }}>brain-training disclaimer</Link>.</p>
+      </div>
+      <p className="muted small">Prices are in US dollars. When card payments open, Stripe handles payment and billing. Cancel any time; access continues to the end of the paid period. See the <Link to="/subscription-policy" style={{ textDecoration: 'underline' }}>Subscription &amp; Cancellation Policy</Link> and <Link to="/terms" style={{ textDecoration: 'underline' }}>Terms of Service</Link>.</p>
     </div>
   );
 }
 
 export function PremiumThanksPage() {
-  const { isPremium, user } = useApp();
+  const { isPremium, user, refreshUser } = useApp();
   const nav = useNavigate();
+  const [checking, setChecking] = useState(!isPremium);
+
+  useEffect(() => {
+    if (isPremium) { setChecking(false); return undefined; }
+    let live = true;
+    let tries = 0;
+    let timer = null;
+    const tick = async () => {
+      const u = await refreshUser();
+      if (!live) return;
+      if (u && (u.role === 'admin' || u.plan === 'premium')) { setChecking(false); return; }
+      tries += 1;
+      if (tries < 8) { timer = setTimeout(tick, 1500); return; }
+      setChecking(false);
+    };
+    tick();
+    return () => { live = false; if (timer) clearTimeout(timer); };
+  }, []);
+
   return (
     <div className="page">
-      <Head kicker="PREMIUM" title="Thank you" sub="Your Premium access is ready." />
+      <Head kicker="PREMIUM" title="Thank you" sub="Your Premium access is confirmed by the server." />
       <div className="card empty">
-        <div style={{ fontSize: 46 }}>🎉</div>
-        {isPremium ? (
+        {checking ? (
+          <div role="status">
+            <h2>Confirming your payment with Stripe…</h2>
+            <p className="muted">This page updates by itself when Stripe confirms the subscription. It takes a few seconds.</p>
+          </div>
+        ) : isPremium ? (
           <>
+            <div style={{ fontSize: 46, ariaHidden: true }}>🎉</div>
             <h2>Welcome to Premium{user?.name ? `, ${user.name}` : ''}.</h2>
-            <p className="muted">The coach is open for your account. It is a rule-based coach for now; an AI coach is not built yet.</p>
-            <div className="row gap wrap"><Link className="btn primary" to="/app/coach">Open the coach</Link><Link className="btn ghost" to="/app">Back to Home</Link></div>
+            <p className="muted">Your Premium features are open: all 12 programs, longer workouts, advanced analytics and the rule-based coach. An AI coach is not built yet.</p>
+            <div className="row gap wrap"><Link className="btn primary" to="/app/workouts">Open programs</Link><Link className="btn ghost" to="/app/coach">Open the coach</Link><Link className="btn ghost" to="/app">Back to Home</Link></div>
           </>
         ) : (
           <>
-            <h2>Premium is not active yet</h2>
-            <p className="muted">Card payments are not open yet. Premium is switched on by the WIASTRO team for selected accounts. You have not been charged.</p>
-            <div className="row gap wrap"><Link className="btn primary" to="/premium">Back to Premium</Link><button className="btn ghost" onClick={() => nav('/app')}>Back to Home</button></div>
+            <h2>Payment not confirmed yet</h2>
+            <p className="muted">Stripe has not confirmed a subscription for this account. If you paid, wait a minute and reload this page, or check Manage billing on your Account page. You can also contact support@wiastro.com.</p>
+            <div className="row gap wrap"><Link className="btn primary" to="/app/account">Go to Account</Link><Link className="btn ghost" to="/premium">Back to Premium</Link><button className="btn ghost" type="button" onClick={() => nav('/app')}>Back to Home</button></div>
           </>
         )}
       </div>

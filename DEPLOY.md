@@ -36,9 +36,11 @@ that link in the UI in development mode only (`ENVIRONMENT=dev`).
 
 ```sh
 npm test          # API + web unit and integration suites
-npm run test:api  # 37 tests: real Worker + D1 in workerd, including concurrent saves and Resend calls
-npm run test:web  # 80 tests: API client, email, migration, conflict merge, game audit, science claims, workouts, programs
-npm run test:e2e  # 36 Playwright tests (desktop + mobile) against the local Worker, D1 and Vite
+npm run test:api  # 64 tests: real Worker + D1 in workerd, including concurrent saves, Resend calls, Stripe billing (mocked), ops and reminders
+npm run test:web  # 94 tests: API client, email, migration, conflict merge, game audit, legal pages, science claims, workouts, programs, entitlements, error reporting
+npm run test:e2e  # 56 passed, 2 skipped Playwright tests (desktop + mobile) against the local Worker, D1 and Vite
+npm run test:e2e -- e2e/accessibility.spec.js  # accessibility (axe) checks only
+FULL_PROGRAM=1 npm run test:e2e -- e2e/program-full.spec.js --project=desktop-chromium  # opt-in full program completion (about 7.5 minutes)
 npm run test:all  # npm test + npm run test:e2e
 npm run build     # production frontend build
 ```
@@ -46,7 +48,12 @@ npm run build     # production frontend build
 Playwright setup: `npx playwright install --with-deps chromium` once per machine. The E2E suite
 starts its own local API and Vite servers, covers accounts, progress saving, all 16 game engines,
 workouts (start, auto-advance, exit, resume, partial summary, history), programs (enroll, initial
-assessment, first session) and layout on 1440×900 and 390×844. See `e2e/README.md`.
+assessment, first session), pause and resume, free/Premium gates, legal links, reminder consent,
+accessibility (axe) and layout on 1440×900 and 390×844. The full program completion test is
+opt-in with `FULL_PROGRAM=1` because it takes about 7.5 minutes. See `e2e/README.md`.
+
+Billing setup and go-live steps are in `docs/STRIPE_SETUP.md`; free/Premium rules are in
+`docs/PREMIUM_MATRIX.md`; operations, backup and recovery steps are in `docs/RUNBOOK.md`.
 
 GitHub Actions (`.github/workflows/deploy.yml` and `ci.yml`) runs the unit, API and E2E tests
 before the GitHub Pages mirror deploys. Cloudflare Pages and Workers are deployed from this
@@ -84,9 +91,9 @@ Then check the live site (see "Verify a deployment").
 | Piece | Live value |
 |---|---|
 | Production Worker | `wiastro-api-prod` version `892b7e63-c31a-4fbb-892d-50bcba8aa9fe` plus the `RESEND_API_KEY` secret (health shows `emailConfigured: true`) |
-| Production Pages | `app.wiastro.com`, deployment `a54b38db-fb48-4345-ba9d-5d3e2f8a0532` (branch `main`, commit `43f09a5`, Phase 2) |
+| Production Pages | `app.wiastro.com` — Phase 3 `main` deployment (ids are recorded after the Phase 3 deploy below) |
 | Dev Worker | `wiastro-api` version `f5425c20-0ea3-4d56-a73a-207eeeeee3e0` |
-| Preview Pages | `preview.wiastro-mind-trainer.pages.dev`, deployment `44f603ea-2a39-44d4-a475-c9b8597404cf` (branch `preview`, commit `43f09a5`) |
+| Preview Pages | `preview.wiastro-mind-trainer.pages.dev` — Phase 3 `preview` deployment |
 | Production D1 | `0001_init.sql` applied; 0 users after the mail test |
 | Dev D1 | `0001_init.sql` applied; local E2E accounts only live in this workspace's `.wrangler/state` |
 

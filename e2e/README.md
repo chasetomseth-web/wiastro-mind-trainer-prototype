@@ -15,6 +15,8 @@ npm run test:e2e -- e2e/accounts.spec.js     # one file
 npm run test:e2e -- --project=desktop-chromium
 npm run test:e2e -- --headed --debug         # interactive debugging
 npm run test:all                             # vitest web + API + Playwright
+FULL_PROGRAM=1 npm run test:e2e -- e2e/program-full.spec.js --project=desktop-chromium --reporter=line
+                                             # opt-in full program completion (about 7.5 minutes)
 ```
 
 `playwright.config.js` starts both servers itself (`npm run db:migrate:dev && npm run api:dev`
@@ -41,6 +43,9 @@ extracted to `/tmp/pwlibs` (with a fontconfig file at `/tmp/pwfonts/fonts.conf`)
 | `games.spec.js` | desktop only | One representative exercise for each of the 16 engines plays to completion, saves to the cloud and shows one session. Includes console/network error tracking per engine |
 | `training.spec.js` | desktop + mobile | Workouts page (dynamic set, 12 programs, empty history); plan workout from `/app/workout?source=plan` starts a multi-exercise session, completes exercise 1, auto-advances, exits and resumes after reload, skips the rest to a partial summary saved in history; program enroll → initial assessment (3 real drills) → baseline saved → first session unlocked |
 | `layout.spec.js` | desktop + mobile | Login and core app pages load with no horizontal overflow and visible navigation on 1440×900 and 390×844 |
+| `accessibility.spec.js` | desktop + mobile | Axe scans (WCAG 2.0/2.1/2.2 A/AA serious and critical), labelled login fields and keyboard submit, legal links, skip link moves focus to `#main-content`, visible focus ring, seven-page scan, 320px overflow, reduced-motion behaviour |
+| `phase3.spec.js` | desktop + mobile | Honest payment state with no fake checkout, free/Premium locks (10 programs, 10-minute workout cap, locked advanced insights) and free starter program access, pause/resume in a standalone drill, pause/resume in a plan workout, legal links in signup and app footer, reminder consent saves and persists after reload |
+| `program-full.spec.js` | desktop only, opt-in | Enroll in Memory Foundations, complete the initial assessment, all sessions and the final assessment, check the before-and-after comparison and completed state after reload. Runs only when `FULL_PROGRAM=1` |
 
 Helpers:
 
@@ -55,7 +60,8 @@ Helpers:
   Playwright Chromium install, local D1 migration, `npm test`, `npm run build` and
   `npm run test:e2e`. The GitHub Pages `build` and `deploy` jobs depend on `test`, so a
   broken build or failing browser test cannot go live. The Playwright report is uploaded
-  as an artifact on failure.
+  as an artifact on failure. The full default suite is 58 cases (56 pass, 2 mobile skips for the
+  desktop-only 16-engine sweep); the opt-in full program test is not part of the default CI sweep.
 - `.github/workflows/ci.yml`: the same checks on pull requests.
 - Cloudflare (Pages and Worker) is deployed from the workspace, not by GitHub Actions.
   **Release rule:** run `npm run test:all && npm run build` locally before any Wrangler
