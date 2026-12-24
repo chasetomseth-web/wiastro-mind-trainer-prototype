@@ -284,3 +284,12 @@ their progress follows.
 - **Production Pages:** deployment `edcc6861-63a4-40e0-8978-a47a8beccbdd`, source `1b8efca`, bundle `assets/index-DgHZu9nJ.js`. **Rollback target:** `2d065e42-d3d1-45e9-810c-0cfb7d30aba4` (Phase 4).
 - **Live checks:** `/api/health` → `paymentsConfigured:false`, `paymentsEnabled:false`, `paymentsMode:"off"`; `/privacy` 200; unauthenticated `DELETE /api/account` 401; live bundle contains "Send beta feedback", the original passage text, Reading Comprehension copy and the top-level hold reason. No live browser session was run against production in Phase 5; browser E2E ran locally in the GitHub Actions gate before deploy.
 - **Live payments remain disabled.** No Stripe keys or `PAYMENTS_ENABLED` were added.
+
+## Phase 5 Batch 1 deployment record (24 December 2026)
+
+- **Source commit:** `469c9d3` (12-skill assessment battery, tests, docs). GitHub Actions run `51687269103` completed **success** (unit, API and full E2E gate including the two-check assessment test, Pages build, mirror deploy) before production deploy.
+- **Production Worker:** unchanged at version `a3c0b01e-a393-4e5d-b933-8da7f7d57f93` (no API or Worker change in this batch). Rollback target unchanged: `1a6cb61d-f439-4f11-9a19-d5f7a9714162`.
+- **Production Pages:** deployment `40ea8146-62e5-4b84-bb0f-1a82869d57a6`, source `469c9d3`, bundle `assets/index-Cp3oQQmY.js`. **Rollback target:** `edcc6861-63a4-40e0-8978-a47a8beccbdd` (previous Phase 5 deploy).
+- **D1:** no new migration. `skillAssessments` is stored in the existing progress JSON document and merged by id.
+- **Live checks:** `/api/health` still shows `paymentsConfigured:false`, `paymentsEnabled:false`, `paymentsMode:"off"`; `/app/assessment` returns 200; live bundle contains "12-skill check", the non-clinical disclaimer, "Use weakest two as my focus" and `skill-assessment`. Read-only live browser smoke: landing redirects to login with a password field; `/app/assessment` redirects to login when signed out; no page errors.
+- **Not run live:** a signed-in full check against production. The full two-check journey ran in the local browser test against the local Worker, and in the GitHub Actions E2E gate before deploy.
