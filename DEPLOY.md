@@ -274,3 +274,13 @@ their progress follows.
   - `DELETE /api/account` without a token → 401; `GET https://app.wiastro.com/privacy` and `/subscription-policy` → 200.
   - Live bundle contains the Phase 4 strings: "Training calendar", "Why this set", "Skip remaining questions", "Recommended next sessions", "still mode", "cancels it at Stripe" and the personalization fields. No live browser session was run against the production account for the new UI in Phase 4; browser coverage was local Playwright (56 passed, 2 skipped).
 - **Live payments remain disabled.** No `PAYMENTS_ENABLED` or Stripe keys were added.
+
+## Phase 5 deployment record (24 December 2026)
+
+- **Source commit:** `1b8efca` (bug fixes, out-of-order billing guard, reading content, beta and Stripe plans, checklist). GitHub Actions run `51680544376` completed **success** (unit, API and E2E gate, Pages build, mirror deploy) before production deploy.
+- **D1 migration:** `0004_billing_event_order.sql` applied to `wiastro-production` and `wiastro-dev` (adds `event_created`, `subject_id` and an index to `stripe_events`).
+- **Production Worker `wiastro-api-prod`:** version `a3c0b01e-a393-4e5d-b933-8da7f7d57f93`. Includes stale webhook ordering guard. **Rollback target:** `1a6cb61d-f439-4f11-9a19-d5f7a9714162`. The migration is additive; rolling back leaves two unused columns.
+- **Dev Worker `wiastro-api`:** version `c628f89f-8f7b-44f9-9169-6cd20f5875ba`. **Rollback target:** `4bae31e8-0f45-4350-ab58-6b8f2fb91ba2`.
+- **Production Pages:** deployment `edcc6861-63a4-40e0-8978-a47a8beccbdd`, source `1b8efca`, bundle `assets/index-DgHZu9nJ.js`. **Rollback target:** `2d065e42-d3d1-45e9-810c-0cfb7d30aba4` (Phase 4).
+- **Live checks:** `/api/health` → `paymentsConfigured:false`, `paymentsEnabled:false`, `paymentsMode:"off"`; `/privacy` 200; unauthenticated `DELETE /api/account` 401; live bundle contains "Send beta feedback", the original passage text, Reading Comprehension copy and the top-level hold reason. No live browser session was run against production in Phase 5; browser E2E ran locally in the GitHub Actions gate before deploy.
+- **Live payments remain disabled.** No Stripe keys or `PAYMENTS_ENABLED` were added.
