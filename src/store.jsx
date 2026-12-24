@@ -7,6 +7,7 @@ import { mergeProgress, cloneProgress } from './merge.js';
 import { buildDailyWorkout, buildPlanWorkout, buildProgramWorkout, buildProgramAssessmentSteps, makeActiveWorkout, makeHistoryRecord, summarizeAssessment, currentDateKey } from './workouts.js';
 import { effectiveSessionMinutes, programNeedsPremium } from './entitlements.js';
 import { PROGRAM_MAP, getDifficulty, programProgress } from './programs.js';
+import { summarizeSkillAssessment } from './skillAssessments.js';
 
 const dayKey = (d) => {
   const x = new Date(d);
@@ -176,6 +177,7 @@ const emptyData = () => ({
   setup: null,
   personalize: null,
   fitTest: null,
+  skillAssessments: [],
   tests: {},
   profile: null,
   brainProfile: null,
@@ -193,6 +195,7 @@ function normalizeData(raw) {
   const aw = raw && raw.activeWorkout;
   d.activeWorkout = aw && typeof aw === 'object' && Array.isArray(aw.steps) && aw.steps.length ? aw : null;
   d.programs = raw && raw.programs && typeof raw.programs === 'object' && !Array.isArray(raw.programs) ? raw.programs : {};
+  d.skillAssessments = Array.isArray(raw && raw.skillAssessments) ? raw.skillAssessments : [];
   return d;
 }
 
@@ -823,6 +826,55 @@ export function AppProvider({ children }) {
     });
   };
 
+  // Saves one completed 12-skill check and adds one source-tagged session row per drill.
+  // These rows feed skill trends and personalization but never touch game bests or records.
+  const recordSkillAssessment = ({ id, mode, startedAt, completedAt, drills }) => {
+    const record = summarizeSkillAssessment({ id, mode, startedAt, completedAt, drills });
+    const rows = record.drills.map((d, i) => {
+      const end = Date.parse(completedAt);
+      const rowStart = new Date(end - (d.seconds || 1) * 1000).toISOString();
+      return {
+        id: newId('s'),
+        ownerId: userRef.current?.id || null,
+        gameSlug: d.slug,
+        gameName: d.name,
+        skill: d.skill,
+        family: 'Skill assessment',
+        primaryDomain: d.skill,
+        startedAt: rowStart,
+        completedAt,
+        date: completedAt,
+        durationSeconds: d.seconds || 1,
+        minutes: Math.max(1, Math.round((d.seconds || 60) / 60)),
+        level: record.level,
+        startingDifficulty: record.level,
+        endingDifficulty: d.finalLevel,
+        finalLevel: d.finalLevel,
+        trials: d.total,
+        total: d.total,
+        correct: d.correct,
+        incorrect: Math.max(0, d.total - d.correct),
+        accuracy: d.accuracy,
+        score: d.score,
+        rawScore: d.score,
+        medianMs: d.medianMs,
+        personalBest: false,
+        completionStatus: 'completed',
+        scoreVersion: 'score-v1',
+        source: 'skill-assessment',
+        assessmentId: record.id,
+        assessmentMode: mode,
+        drillIndex: i,
+      };
+    });
+    saveData((d) => ({
+      ...d,
+      skillAssessments: [record, ...(d.skillAssessments || []).filter((r) => r.id !== record.id)],
+      sessions: [...rows, ...(d.sessions || [])],
+    }));
+    return record;
+  };
+
   const toggleFavorite = (slug) => {
     saveData((d) => {
       const prev = d.gameStats[slug] || { best: 0, sessions: 0, bestLevel: 0 };
@@ -1218,7 +1270,7 @@ export function AppProvider({ children }) {
     isPremium: !!user && (user.role === 'admin' || user.plan === 'premium'),
     login, register, logout, verifyEmail, resendVerification, requestPasswordReset, resetPassword,
     updateName, changePassword, deleteAccount, exportData, refreshUser, updateReminders,
-    recordSession, recordFitSession, toggleFavorite, markLesson, markArticle, reviewCard, addCoach, addDeck, updateSettings,
+    recordSession, recordFitSession, recordSkillAssessment, toggleFavorite, markLesson, markArticle, reviewCard, addCoach, addDeck, updateSettings,
     saveSetup, savePersonalize, setFocus, saveFitTest, saveFitBaseline, saveTest,
     startWorkout, startDailyWorkout, startPlanWorkout, completeWorkoutStep, skipWorkoutStep, discardWorkout, repeatWorkout,
     enrollProgram, setProgramDifficulty, resetProgram, startProgramSession, startProgramAssessment,

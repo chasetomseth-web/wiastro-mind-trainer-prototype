@@ -666,3 +666,19 @@ h1, h2, h3, h4, p, li, a, button, label, strong, td, th { overflow-wrap: break-w
 }
 
 .quizq { white-space: pre-line; }
+
+.assessbar { height: 8px; background: var(--line, #e5e7eb); border-radius: 999px; overflow: hidden; margin: 10px 0 14px; }
+.assessbar > span { display: block; height: 100%; background: var(--accent, #2563eb); border-radius: 999px; transition: width .3s ease; }
+.assessbar.small { height: 5px; margin: 5px 0 0; max-width: 140px; }
+.assessrow { display: grid; grid-template-columns: 1.5fr 1.2fr 1fr 1.3fr; gap: 12px; align-items: center; padding: 10px 0; border-top: 1px solid var(--line, #e5e7eb); }
+.assessrow:first-of-type { border-top: 0; }
+.assesshead { color: var(--muted, #6b7280); font-size: 12px; text-transform: uppercase; letter-spacing: .04em; font-weight: 600; }
+.assesspick { width: 100%; text-align: left; background: none; border: 0; border-top: 1px solid var(--line, #e5e7eb); color: inherit; font: inherit; cursor: pointer; }
+.assesspick:first-child { border-top: 0; }
+.assesspick.active { background: rgba(37, 99, 235, .06); }
+.assessmodes .btn { margin-top: 8px; }
+@media (max-width: 640px) {
+  .assessrow { grid-template-columns: 1fr 1fr; gap: 6px 12px; }
+  .assesshead span:nth-child(4) { display: none; }
+  .assessrow > span:nth-child(4) { grid-column: 1 / -1; }
+}

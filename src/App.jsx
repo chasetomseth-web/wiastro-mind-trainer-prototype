@@ -9,6 +9,7 @@ import {
   ForYouPage, ArticlePage, CoachPage, AccountPage, NotFoundPage,
 } from './pages.jsx';
 import { WorkoutsPage, WorkoutSessionPage, ProgramPage } from './TrainingPages.jsx';
+import { SkillAssessmentPage } from './AssessmentPage.jsx';
 import {
   WelcomePage, PlanPage, PersonalizePage, PremiumPage, PremiumThanksPage, FitTestPage,
   TrailMakingPage, SpanTestPage, DigitSymbolTestPage, TestsReportPage, TopicDetailPage, ResetPasswordPage, VerifyEmailPage,
@@ -42,6 +43,7 @@ const PAGES = [
   ['premium', <PremiumPage />],
   ['premium/thank-you', <PremiumThanksPage />],
   ['fit-test', <FitTestPage />],
+  ['assessment', <SkillAssessmentPage />],
   ['tests', <TrailMakingPage />],
   ['tests/span', <SpanTestPage />],
   ['tests/digit-symbol', <DigitSymbolTestPage />],

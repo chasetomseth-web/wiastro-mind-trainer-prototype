@@ -182,6 +182,11 @@ function mergeTests(base, local, remote) {
   });
 }
 
+function mergeSkillAssessments(base, local, remote) {
+  const union = unionList(base, local, remote, (e) => (e && e.id ? 'id:' + e.id : JSON.stringify(e)));
+  return union.sort(byDateDesc);
+}
+
 function mergeFitTest(base, local, remote) {
   if (!isObj(local) && !isObj(remote)) return pick(base, local, remote);
   const merged = pickFields(base, local, remote);
@@ -202,7 +207,7 @@ export function mergeProgress(base, local, remote) {
   const special = new Set([
     'sessions', 'gameStats', 'trophies', 'records', 'lessonsDone', 'articlesRead', 'cards',
     'reviews', 'customDecks', 'coach', 'tests', 'fitTest', 'plan', 'settings', 'focus',
-    'setup', 'personalize', 'profile', 'brainProfile', 'workouts', 'programs', 'activeWorkout',
+    'setup', 'personalize', 'profile', 'brainProfile', 'workouts', 'programs', 'activeWorkout', 'skillAssessments',
   ]);
 
   for (const k of keys) {
@@ -233,6 +238,7 @@ export function mergeProgress(base, local, remote) {
   out.profile = pickFields(b.profile, l.profile, r.profile);
   out.focus = pick(b.focus, l.focus, r.focus);
   out.fitTest = mergeFitTest(b.fitTest, l.fitTest, r.fitTest);
+  out.skillAssessments = mergeSkillAssessments(b.skillAssessments, l.skillAssessments, r.skillAssessments);
 
   // Brain profile: the newest snapshot wins.
   const bp = [b.brainProfile, l.brainProfile, r.brainProfile].filter(isObj)

@@ -238,3 +238,18 @@ The score rules above did not change. Phase 4 adds two layers on top of saved se
 - **Analytics dashboard** (`src/analytics.js`, `docs/ANALYTICS.md`): totals, weekly and monthly summaries, per-skill accuracy and response-time trends, consistency calendar, personal bests, difficulty progression, program before-and-after comparisons and next-session suggestions. All values come from saved records; missing data shows an empty state, not a score.
 
 Neither layer changes the meaning of a score: they organise and describe in-app practice only. They make no IQ, brain-age, clinical or real-world transfer claim.
+
+
+## 12-skill assessment scoring (Phase 5 Batch 1)
+
+This is an in-app performance check, not a clinical or IQ score.
+
+- Each skill has one exercise in the short check and two in the extended check, all at fixed level 3.
+- Per skill accuracy = total correct ÷ total trials over the skill's exercise(s).
+- Per skill response time = median of the exercise median response times (ms), ignoring missing values.
+- Overall accuracy = total correct ÷ total trials over all exercises.
+- Overall response time = median across all exercises with a response time.
+- Differences against the previous check: accuracy in percentage points; response time in milliseconds (negative = faster).
+- Focus areas = the two skills with the lowest accuracy in the latest check.
+- Reassessment interval = 28 days.
+- Details: `docs/ASSESSMENT.md`.

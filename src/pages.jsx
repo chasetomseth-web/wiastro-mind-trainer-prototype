@@ -12,6 +12,7 @@ import { LegalFooterLinks } from './LegalPages.jsx';
 import { api } from './api.js';
 import { effectiveSessionMinutes, FREE_MAX_SESSION_MINUTES, PREMIUM_MAX_SESSION_MINUTES, FREE_PROGRAM_IDS } from './entitlements.js';
 import { buildAnalyticsReport, speedChangeText } from './analytics.js';
+import { compareSkillAssessments, previousAssessmentFor, skillAssessmentStatus, startingProfile, formatMs } from './skillAssessments.js';
 
 const dayKey = (d) => { const x = new Date(d); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`; };
 const fmt = (iso) => new Date(iso).toLocaleString('en-GB', { day: '2-digit', month: '2-digit', year: '2-digit', hour: 'numeric', minute: '2-digit' });
@@ -1006,6 +1007,56 @@ function SummaryCard({ title, sub, block, period }) {
   );
 }
 
+function SkillAssessmentCard({ data, report }) {
+  const records = data.skillAssessments || [];
+  const status = skillAssessmentStatus(records, new Date());
+  const latest = status.latest;
+  const previous = latest ? previousAssessmentFor(records, latest) : null;
+  const cmp = latest ? compareSkillAssessments(latest, previous) : null;
+  const profile = latest ? startingProfile(latest) : null;
+  const deltaBySkill = new Map((cmp && cmp.skills ? cmp.skills : []).map((x) => [x.skill, x]));
+  return (
+    <section className="card">
+      <div className="cardhead">
+        <h2>12-skill assessment</h2>
+        <span className="pill">{status.hasAssessment ? `${status.latest.modeName} · ${status.daysSince} day${status.daysSince === 1 ? '' : 's'} ago` : 'Not taken yet'}</span>
+      </div>
+      <p className="muted small">An in-app performance check across all 12 skills. It shows accuracy and response time per skill. It is not a clinical test, an IQ test, a diagnosis or a brain-age measure.</p>
+      {!latest ? (
+        <>
+          <p className="muted">Take the short check (12 exercises, one per skill) or the extended check (24 exercises, two per skill) to get a starting training profile.</p>
+          <Link className="btn primary sm" to="/app/assessment">Take the 12-skill check</Link>
+        </>
+      ) : (
+        <>
+          <div className="row gap wrap" style={{ marginBottom: 8 }}>
+            <span className="pill">Accuracy {Math.round(latest.overall.accuracy * 100)}%</span>
+            <span className="pill">Response time {formatMs(latest.overall.medianMs)}</span>
+            {cmp && cmp.overall ? <span className="pill">{cmp.overall.accuracyDeltaPts > 0 ? '+' : ''}{cmp.overall.accuracyDeltaPts} pts vs previous</span> : null}
+            <span className="pill">{status.due ? 'Reassessment due' : `Next check by ${status.nextDate}`}</span>
+          </div>
+          {profile && <p className="muted small">{profile.summary}</p>}
+          <div className="assesslist">
+            {latest.skills.map((s) => {
+              const d = deltaBySkill.get(s.skill);
+              return (
+                <div className="historyrow" key={s.skill}>
+                  <span><strong>{s.skillName}</strong><div className="muted small">{Math.round(s.accuracy * 100)}% correct · {formatMs(s.medianMs)} median response time</div></span>
+                  <span className="muted small">{d && d.prevAccuracy !== null ? `${d.accuracyDeltaPts > 0 ? '+' : ''}${d.accuracyDeltaPts} pts · ${d.msDelta === null ? '—' : `${d.msDelta < 0 ? '−' : '+'}${Math.abs(d.msDelta)} ms`}` : 'First result'}</span>
+                </div>
+              );
+            })}
+          </div>
+          <div className="row gap wrap" style={{ marginTop: 10 }}>
+            <Link className="btn primary sm" to="/app/assessment">View full results and history</Link>
+            <Link className="btn ghost sm" to="/app/assessment">Take a new check</Link>
+          </div>
+        </>
+      )}
+    </section>
+  );
+}
+
 export function AnalyticsPage() {
   const { data, isPremium } = useApp();
   const report = useMemo(() => buildAnalyticsReport(data), [data]);
@@ -1020,7 +1071,7 @@ export function AnalyticsPage() {
         <div className="card empty">
           <h2>No training history yet</h2>
           <p className="muted">Your charts, trends and summaries will appear here after your first session. Nothing is filled in or estimated before then.</p>
-          <div className="row gap wrap"><Link className="btn primary" to="/app/workouts">Start a workout</Link><Link className="btn ghost" to="/app/fit-test">Take the baseline check</Link></div>
+          <div className="row gap wrap"><Link className="btn primary" to="/app/workouts">Start a workout</Link><Link className="btn ghost" to="/app/assessment">Take the 12-skill check</Link></div>
         </div>
       )}
 
@@ -1166,10 +1217,12 @@ export function AnalyticsPage() {
         )}
       </section>
 
+      <SkillAssessmentCard data={data} report={report} />
+
       <section className="card">
-        <div className="cardhead"><h2>Baseline check</h2><span className="pill">{report.reassessment.hasBaseline ? `Last taken ${report.reassessment.daysSince} day${report.reassessment.daysSince === 1 ? '' : 's'} ago` : 'Not taken yet'}</span></div>
+        <div className="cardhead"><h2>Quick 3-skill baseline</h2><span className="pill">{report.reassessment.hasBaseline ? `Last taken ${report.reassessment.daysSince} day${report.reassessment.daysSince === 1 ? '' : 's'} ago` : 'Not taken yet'}</span></div>
         <p className="muted">{report.reassessment.note}</p>
-        <p className="muted small">The baseline check is an in-app performance snapshot from three short exercises. It is not an IQ test, a diagnosis or a brain-age measure. Suggested retest interval: {report.reassessment.intervalDays} days.</p>
+        <p className="muted small">The quick baseline is an in-app performance snapshot from three short exercises. It is not an IQ test, a diagnosis or a brain-age measure. Suggested retest interval: {report.reassessment.intervalDays} days.</p>
         <Link className="btn ghost sm" to="/app/fit-test">{report.reassessment.hasBaseline ? 'Retake the baseline check' : 'Take the baseline check'}</Link>
       </section>
 

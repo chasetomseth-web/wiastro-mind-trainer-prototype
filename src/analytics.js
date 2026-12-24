@@ -9,6 +9,7 @@ import {
   nextSessionSuggestions, dateKeyOf, skillOfSession,
 } from './personalization.js';
 import { PROGRAM_MAP } from './programs.js';
+import { skillAssessmentStatus, previousAssessmentFor, compareSkillAssessments, startingProfile } from './skillAssessments.js';
 
 const dayMs = 86400000;
 const pct = (x) => Math.round((x || 0) * 100);
@@ -232,6 +233,17 @@ export function buildAnalyticsReport(data, now = new Date()) {
   }
   const calendar = [...dayMap.values()].map((d) => ({ ...d, accuracy: d.total ? round3(d.correct / d.total) : null, level: d.sessions === 0 ? 0 : d.sessions >= 5 ? 3 : d.sessions >= 3 ? 2 : 1 }));
 
+  const saStatus = skillAssessmentStatus(data && data.skillAssessments, nowDate);
+  const saLatest = saStatus.latest;
+  const saPrevious = saLatest ? previousAssessmentFor((data && data.skillAssessments) || [], saLatest) : null;
+  const skillAssessment = {
+    status: saStatus,
+    latest: saLatest,
+    previous: saPrevious,
+    comparison: saLatest ? compareSkillAssessments(saLatest, saPrevious) : null,
+    profile: saLatest ? startingProfile(saLatest) : null,
+  };
+
   const totalCorrect = sessions.reduce((a, s) => a + (Number(s.correct) || 0), 0);
   const totalTrials = sessions.reduce((a, s) => a + (Number(s.trials ?? s.total) || 0), 0);
   return {
@@ -262,6 +274,7 @@ export function buildAnalyticsReport(data, now = new Date()) {
     programComparisons,
     calendar,
     reassessment: reassessmentStatus(data, nowDate),
+    skillAssessment,
     recommendations: nextSessionSuggestions(data, nowDate, 3),
   };
 }
