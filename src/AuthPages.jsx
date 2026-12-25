@@ -2,24 +2,35 @@ import React, { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useApp } from './store.jsx';
 import { LegalFooterLinks } from './LegalPages.jsx';
+import Icon from './Icon.jsx';
 
 export function AuthShell({ children }) {
   return (
-    <div className="authpage">
-      <div className="authhero">
-        <div className="brandline"><img className="logoimg big" src={`${import.meta.env.BASE_URL}logo.png`} alt="Wiastro Mind Trainer logo" /><span className="brandcaps">MIND TRAINER</span></div>
-        <h1>Train your brain. Strengthen your mind.</h1>
-        <p className="hero-lead">A premium gym for the mind: 126 exercises across twelve brain skills, 16 distinct game types, adaptive levels, spaced-repetition memory, and an honest record of how you improve.</p>
-        <ul className="hero-list">
-          <li>16 distinct playable game types behind 126 exercises</li>
-          <li>Levels 1 to 10. Start at level 3 and move up after two correct answers in a row</li>
-          <li>Every session, answer and card rating kept in your own record</li>
-        </ul>
+    <div className="authpage premium-auth">
+      <div className="auth-hero-panel">
+        <div className="auth-hero-inner">
+          <Link to="/" className="brandline auth-brand" aria-label="Wiastro MindTrainer home">
+            <img className="logoimg big" src={`${import.meta.env.BASE_URL}logo.png`} alt="Wiastro MindTrainer logo" />
+            <span className="brandcaps">WiAstro <em>MindTrainer</em></span>
+          </Link>
+          <Link to="/" className="auth-back-link">← Back to homepage</Link>
+          <span className="auth-eyebrow"><Icon name="spark" size={14} /> Your daily brain ritual</span>
+          <h1>Train sharper.<br /><span>Every day.</span></h1>
+          <p className="hero-lead">A calm, guided training space built around your own pace. Practice focus, memory, speed and reasoning in short sessions — then see your progress build.</p>
+          <div className="auth-feature-grid">
+            <div className="auth-feature"><span><Icon name="grid" size={19} /></span><strong>126 exercises</strong><small>Across 12 cognitive skills and 16 game types</small></div>
+            <div className="auth-feature"><span><Icon name="target" size={19} /></span><strong>10 adaptive levels</strong><small>Each drill grows with you as you improve</small></div>
+            <div className="auth-feature"><span><Icon name="chart" size={19} /></span><strong>Real progress</strong><small>Streaks, personal bests and skill profiles</small></div>
+          </div>
+          <p className="auth-hero-note"><Icon name="check" size={15} /> Core training is free. No credit card needed.</p>
+        </div>
       </div>
       <main className="authpanel">
-        {children}
-        <p className="privacy"><span className="lock">🔒</span> Your training history is private to your account. We store scores and answer data so you can see progress — never to sell.</p>
-        <LegalFooterLinks compact />
+        <div className="auth-panel-inner">
+          {children}
+          <p className="privacy"><span className="lock"><Icon name="lock" size={14} /></span> Your training history is private to your account. We store scores and answer data so you can see progress — never to sell.</p>
+          <LegalFooterLinks compact />
+        </div>
       </main>
     </div>
   );

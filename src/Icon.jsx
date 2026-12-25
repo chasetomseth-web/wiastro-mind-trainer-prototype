@@ -1,0 +1,44 @@
+import React from 'react';
+
+// Small original line icons used by the app shell, dashboard and onboarding.
+const PATHS = {
+  home: <><path d="M3 10.5L12 3l9 7.5" /><path d="M5.5 9.5V20h13V9.5" /><path d="M10 20v-5h4v5" /></>,
+  play: <path d="M8 5.5l10 6.5-10 6.5z" />,
+  plan: <><rect x="4" y="5" width="16" height="15" rx="3" /><path d="M8 3v4M16 3v4M4 10h16" /><path d="M9 14l2 2 4-4" /></>,
+  target: <><circle cx="12" cy="12" r="8.5" /><circle cx="12" cy="12" r="4.5" /><circle cx="12" cy="12" r="1" /></>,
+  bulb: <><path d="M9 18h6" /><path d="M10 21h4" /><path d="M8.2 14.5a6 6 0 118 0c-.9.8-1.4 1.6-1.4 2.5H9.6c0-.9-.5-1.7-1.4-2.5z" /></>,
+  compass: <><circle cx="12" cy="12" r="9" /><path d="M15.5 8.5l-2.2 5-5 2.2 2.2-5z" /></>,
+  flame: <path d="M12 3c1.6 3.3 5.5 5.5 5.5 10a5.5 5.5 0 01-11 0c0-2.1 1-3.7 2.4-5.2.2 1.6 1 2.5 2 3 .1-2.7-.7-5.2 1.1-7.8z" />,
+  trophy: <><path d="M8 4h8v4a4 4 0 01-8 0z" /><path d="M8 6H5v1.5A3 3 0 008 10.5M16 6h3v1.5a3 3 0 01-3 3" /><path d="M12 12v4M8.5 20h7M10 16h4v4h-4z" /></>,
+  chat: <><path d="M4 5h16v11H9l-5 4z" /><path d="M8 9h8M8 12h5" /></>,
+  grid: <><rect x="4" y="4" width="6" height="6" rx="1.5" /><rect x="14" y="4" width="6" height="6" rx="1.5" /><rect x="4" y="14" width="6" height="6" rx="1.5" /><rect x="14" y="14" width="6" height="6" rx="1.5" /></>,
+  chart: <><path d="M4 20V10M10 20V4M16 20v-7M22 20H2" /></>,
+  user: <><circle cx="12" cy="8" r="4" /><path d="M4.5 21a7.5 7.5 0 0115 0" /></>,
+  lock: <><rect x="5" y="10" width="14" height="11" rx="3" /><path d="M8 10V7a4 4 0 018 0v3" /></>,
+  spark: <><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z" /><path d="M18 16l.7 2.3L21 19l-2.3.7L18 22l-.7-2.3L15 19l2.3-.7z" /></>,
+  check: <path d="M5 12.5l4.5 4.5L19 7" />,
+  clock: <><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3.5 2" /></>,
+  layers: <><path d="M12 3l9 5-9 5-9-5z" /><path d="M3 12l9 5 9-5M3 16l9 5 9-5" /></>,
+  arrow: <path d="M5 12h14M13 6l6 6-6 6" />,
+  menu: <path d="M4 7h16M4 12h16M4 17h16" />,
+};
+
+export default function Icon({ name = 'spark', size = 18, className = '', strokeWidth = 1.8 }) {
+  return (
+    <svg
+      className={'ui-icon ' + className}
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={strokeWidth}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+      focusable="false"
+    >
+      {PATHS[name] || PATHS.spark}
+    </svg>
+  );
+}

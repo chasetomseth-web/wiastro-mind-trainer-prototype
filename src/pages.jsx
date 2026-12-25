@@ -9,6 +9,7 @@ import {
 import { ENGINES, ENGINE_LABELS, ENGINE_META, gameCardText, DemoAnimation, START_LEVEL, MAX_LEVEL, SESSION_TRIALS, pointsForLevel, instructionFor, howFor, scoringFor, sessionFormatFor } from './games.jsx';
 import { pauseClock, resumeClock, resetClock } from './clock.js';
 import { LegalFooterLinks } from './LegalPages.jsx';
+import Icon from './Icon.jsx';
 import { api } from './api.js';
 import { effectiveSessionMinutes, FREE_MAX_SESSION_MINUTES, PREMIUM_MAX_SESSION_MINUTES, FREE_PROGRAM_IDS } from './entitlements.js';
 import { buildAnalyticsReport, speedChangeText } from './analytics.js';
@@ -73,7 +74,7 @@ export function AppLayout() {
     <div className="shell">
       <a className="skip-link" href="#main-content">Skip to main content</a>
       <header className="topbar">
-        <Link to="/app" className="brandline small"><img className="logoimg" src={`${import.meta.env.BASE_URL}logo.png`} alt="Wiastro Mind Trainer logo" /><span className="brandcaps">MIND TRAINER</span></Link>
+        <Link to="/app" className="brandline small" aria-label="Wiastro MindTrainer home"><img className="logoimg" src={`${import.meta.env.BASE_URL}logo.png`} alt="Wiastro MindTrainer logo" /><span className="brandcaps">WiAstro <em>MindTrainer</em></span></Link>
         <div className="topright">
           <div className="themebtns">
             <button className={theme === 'light' ? 'on' : ''} onClick={() => setTheme('light')} aria-label="Light theme">☀</button>
@@ -81,7 +82,7 @@ export function AppLayout() {
           </div>
           <div className="accountwrap" onClick={(e) => e.stopPropagation()}>
             <button className="accountbtn" onClick={() => setMenu((m) => !m)}>
-              <span className="avatar">🧠</span>
+              <span className="avatar"><Icon name="user" size={15} /></span>
               <span>Account</span>
               <span className={'caret' + (menu ? ' up' : '')}>⌄</span>
             </button>
@@ -172,14 +173,19 @@ export function HomePage() {
 
   return (
     <div className="page">
-      <div className="homehero">
-        <div>
+      <div className="homehero dash-hero">
+        <div className="dash-hero-copy">
           <div className="kicker">{todayStr}</div>
           <h1>Welcome back, {user.name}.</h1>
           <p className="lead">Here is what to train today, and how your brain is responding.</p>
+          <div className="row gap wrap dash-hero-actions">
+            <Link className="btn primary big" to="/app/workout?source=plan"><Icon name="play" size={17} /> Start training</Link>
+            <Link className="btn ghost" to="/app/plan">See today's plan</Link>
+            <Link className="btn ghost" to="/app/assessment">Skill check</Link>
+          </div>
         </div>
         <div className="streakcard">
-          <div className="streakflame">🔥</div>
+          <div className="streakflame"><Icon name="flame" size={24} /></div>
           <div>
             <div className="bignum">{summary.currentStreak}</div>
             <div className="caps">DAY STREAK</div>
@@ -188,10 +194,10 @@ export function HomePage() {
         </div>
       </div>
 
-      <section className="card">
-        <div className="cardhead"><h2>📋 TODAY'S PLAN</h2><span className="muted small">{doneCount} of {plan.items.length} done</span></div>
-        <p className="muted">
-          Six items today: five drills and one lesson. The order comes from your numbers and your focus areas. <Link to="/app/plan" className="link">See the full plan ›</Link> · <Link to="/app/account" className="link">Settings</Link>
+      <section className="card dash-plan">
+        <div className="cardhead"><h2><span className="h2-icon"><Icon name="plan" size={19} /></span>TODAY'S PLAN</h2><span className="muted small">{doneCount} of {plan.items.length} done</span></div>
+        <p className="muted dash-plan-copy">
+          <strong>Why this plan:</strong> six items today — five drills and one lesson. The order comes from your numbers and your focus areas. <Link to="/app/plan" className="link">See the full plan ›</Link> · <Link to="/app/account" className="link">Settings</Link>
         </p>
         <Bar value={doneCount / Math.max(1, plan.items.length)} />
         <div className="muted small">{doneCount} of {plan.items.length} items done · about {plan.totalMinutes} min in total · daily goal {plan.goal} min</div>
@@ -222,7 +228,7 @@ export function HomePage() {
 
       <div className="twocol">
         <section className="card">
-          <div className="cardhead"><h2>🎯 A good next drill</h2></div>
+          <div className="cardhead"><h2><span className="h2-icon"><Icon name="target" size={19} /></span>A good next drill</h2></div>
           <p className="muted">Separate from today's plan — this is the drill that would help your weakest skill most right now.</p>
           <Link to={`/app/games/${nextDrill.slug}`} className="drillcard">
             <div>
@@ -234,7 +240,7 @@ export function HomePage() {
         </section>
 
         <section className="card">
-          <div className="cardhead"><h2>💡 Today's brain note</h2><span className="tag soft">{note.tag}</span></div>
+          <div className="cardhead"><h2><span className="h2-icon"><Icon name="bulb" size={19} /></span>Today's brain note</h2><span className="tag soft">{note.tag}</span></div>
           <h3>{note.title}</h3>
           <p className="muted">{note.body}</p>
           <p className="muted small">{note.source}</p>
@@ -242,18 +248,18 @@ export function HomePage() {
       </div>
 
       <section className="card">
-        <div className="cardhead"><h2>🧭 More workouts</h2><Link to="/app/collections" className="link">All collections ›</Link></div>
+        <div className="cardhead"><h2><span className="h2-icon"><Icon name="compass" size={19} /></span>More workouts</h2><Link to="/app/collections" className="link">All collections ›</Link></div>
         <p className="muted">Another way in when the plan is done — pick a shape of session rather than a single exercise.</p>
         <div className="colgrid">
           {COLLECTIONS.map((c) => (
-            <Link key={c.id} to={`/app/collections/${c.id}`} className="colcard"><span className="colicon">{c.id === 'favorites' ? '♥' : c.id === 'language' ? '🔤' : c.id === 'math' ? '🔢' : c.id === 'strengthen' ? '💪' : '⚡'}</span><strong>{c.id === 'strengthen' ? 'Strengthen' : c.id === 'quick' ? 'Quick' : c.name}</strong></Link>
+            <Link key={c.id} to={`/app/collections/${c.id}`} className="colcard"><span className="colicon"><Icon name={c.id === 'favorites' ? 'spark' : c.id === 'language' ? 'chat' : c.id === 'math' ? 'chart' : c.id === 'strengthen' ? 'target' : 'play'} size={20} /></span><strong>{c.id === 'strengthen' ? 'Strengthen' : c.id === 'quick' ? 'Quick' : c.name}</strong></Link>
           ))}
         </div>
       </section>
 
       <div className="twocol">
         <section className="card">
-          <div className="cardhead"><h2>Today's plan in detail</h2><span className="muted small">{plan.items.length} items · about {plan.totalMinutes} min</span></div>
+          <div className="cardhead"><h2><span className="h2-icon"><Icon name="layers" size={19} /></span>Today's plan in detail</h2><span className="muted small">{plan.items.length} items · about {plan.totalMinutes} min</span></div>
           <p className="muted small">Five drills and one lesson, each with a reason. A finished item is marked Done. When all six are done, the day closes.</p>
           <ol className="planlist">
             {plan.items.map((item, i) => (
@@ -272,7 +278,7 @@ export function HomePage() {
 
         <div className="stack">
           <section className="card levelcard">
-            <div className="cardhead"><h2>🏅 PLAYER LEVEL</h2><span className="caps">LEVEL {summary.level}</span></div>
+            <div className="cardhead"><h2><span className="h2-icon"><Icon name="trophy" size={19} /></span>PLAYER LEVEL</h2><span className="caps">LEVEL {summary.level}</span></div>
             <div className="levelrow">
               <div className="levelnum">{summary.level}</div>
               <div>
@@ -294,7 +300,7 @@ export function HomePage() {
       </div>
 
       <section className="card">
-        <div className="cardhead"><h2>Brain at a glance</h2><Link className="btn ghost sm" to="/app/profile">See all ›</Link></div>
+        <div className="cardhead"><h2><span className="h2-icon"><Icon name="chart" size={19} /></span>Brain at a glance</h2><Link className="btn ghost sm" to="/app/profile">See all ›</Link></div>
         <p className="muted small">How each brain skill is doing, from every session you have finished. Skills you have not trained yet stay empty rather than guessed at.</p>
         {skillStats.length === 0 ? (
           <div className="empty"><p>No skill scores yet. Finish a session and your first skill will appear here.</p><Link className="btn primary" to="/app/train">Start training</Link></div>
@@ -314,10 +320,10 @@ export function HomePage() {
       <section className="card">
         <div className="kicker">CONTINUE WHERE YOU LEFT OFF</div>
         <div className="contgrid">
-          <Link to="/app/workouts" className="contcard"><span>🗂️</span><div><strong>Workouts</strong><p className="muted small">A balanced set in one sitting</p></div></Link>
-          <Link to="/app/memory" className="contcard"><span>🃏</span><div><strong>Memory decks</strong><p className="muted small">{summary.memoryDue.due} cards due today</p></div></Link>
-          <Link to="/app/challenges" className="contcard"><span>🏆</span><div><strong>Challenges</strong><p className="muted small">Today's target and the board</p></div></Link>
-          <Link to="/app/coach" className="contcard"><span>💬</span><div><strong>Brain coach</strong><p className="muted small">Ask about your own numbers</p></div></Link>
+          <Link to="/app/workouts" className="contcard"><span className="cont-icon"><Icon name="layers" size={20} /></span><div><strong>Workouts</strong><p className="muted small">A balanced set in one sitting</p></div></Link>
+          <Link to="/app/memory" className="contcard"><span className="cont-icon"><Icon name="spark" size={20} /></span><div><strong>Memory decks</strong><p className="muted small">{summary.memoryDue.due} cards due today</p></div></Link>
+          <Link to="/app/challenges" className="contcard"><span className="cont-icon"><Icon name="trophy" size={20} /></span><div><strong>Challenges</strong><p className="muted small">Today's target and the board</p></div></Link>
+          <Link to="/app/coach" className="contcard"><span className="cont-icon"><Icon name="chat" size={20} /></span><div><strong>Brain coach</strong><p className="muted small">Ask about your own numbers</p></div></Link>
         </div>
       </section>
     </div>
@@ -369,10 +375,10 @@ export function TrainPage() {
         </div>
       </div>
       <div className="fourgrid">
-        <Link to="/app/workouts" className="menucard"><span>🗓️</span><h3>Daily training</h3><p className="muted small">Your coach's plan for today, built from what you did last time.</p></Link>
-        <Link to="/app/games" className="menucard"><span>🎮</span><h3>Exercises</h3><p className="muted small">Browse and play single exercises, grouped by the brain skill they train.</p></Link>
-        <Link to="/app/memory" className="menucard"><span>🃏</span><h3>Memory practice</h3><p className="muted small">Review the flashcards that are due, and keep what you have learned.</p></Link>
-        <Link to="/app/challenges" className="menucard"><span>🏆</span><h3>Challenges</h3><p className="muted small">Today's target and your own best scores.</p></Link>
+        <Link to="/app/workouts" className="menucard"><span className="menu-icon"><Icon name="plan" size={22} /></span><h3>Daily training</h3><p className="muted small">Your coach's plan for today, built from what you did last time.</p></Link>
+        <Link to="/app/games" className="menucard"><span className="menu-icon"><Icon name="grid" size={22} /></span><h3>Exercises</h3><p className="muted small">Browse and play single exercises, grouped by the brain skill they train.</p></Link>
+        <Link to="/app/memory" className="menucard"><span className="menu-icon"><Icon name="spark" size={22} /></span><h3>Memory practice</h3><p className="muted small">Review the flashcards that are due, and keep what you have learned.</p></Link>
+        <Link to="/app/challenges" className="menucard"><span className="menu-icon"><Icon name="trophy" size={22} /></span><h3>Challenges</h3><p className="muted small">Today's target and your own best scores.</p></Link>
       </div>
       <div className="card row between wrap">
         <p className="muted">Not sure what to work on? Your coach can read your results and tell you.</p>
@@ -411,6 +417,7 @@ export function GamePage() {
   const [result, setResult] = useState(null);
   const [roundKey, setRoundKey] = useState(0);
   const [paused, setPaused] = useState(false);
+  const [count, setCount] = useState(3);
   const wrapRef = useRef(null);
   const resumeRef = useRef(null);
 
@@ -439,7 +446,16 @@ export function GamePage() {
   const meta = ENGINE_META[game.engine] || {};
   const secondary = meta.secondary || [];
 
-  const begin = () => { resetClock(); setPaused(false); setResult(null); setRoundKey((k) => k + 1); setPhase('play'); };
+  const begin = () => { resetClock(); setPaused(false); setResult(null); setRoundKey((k) => k + 1); setCount(3); setPhase('countdown'); };
+  useEffect(() => {
+    if (phase !== 'countdown') return undefined;
+    if (count <= 0) {
+      const t = setTimeout(() => { resetClock(); setPhase('play'); }, 280);
+      return () => clearTimeout(t);
+    }
+    const t = setTimeout(() => setCount((c) => c - 1), 400);
+    return () => clearTimeout(t);
+  }, [phase, count]);
   const togglePause = () => {
     if (paused) { resumeClock(); setPaused(false); } else { pauseClock(); setPaused(true); }
   };
@@ -459,7 +475,7 @@ export function GamePage() {
   };
 
   return (
-    <div className="page gamepage">
+    <div className="page gamepage" data-skill={game.skill} data-engine={game.engine}>
       <div className="cardhead nomargin">
         <Link to="/app/train" className="backlink">← Today's plan</Link>
         <div className="row gap wrap"><span className="tag">{skill.name}</span><span className="tag soft">{ENGINE_LABELS[game.engine]}</span><span className="tag soft">Adaptive training</span></div>
@@ -473,7 +489,7 @@ export function GamePage() {
       </div>
 
       {phase === 'intro' && (
-        <div className="card">
+        <div className="card game-intro">
           <div className="kicker">BEFORE YOU START</div>
           <h2>{game.minutes} MIN · {ENGINE_LABELS[game.engine]} · LEVEL {level} · {sessionFormatFor(game).toUpperCase()}</h2>
           {meta.demo && (
@@ -495,13 +511,23 @@ export function GamePage() {
           <h3>Skills trained</h3>
           <div className="row gap wrap"><span className="tag">{skill.name}</span>{secondary.map((s) => <span key={s} className="tag soft">{s}</span>)}</div>
           <p className="muted small">The first skill is this task's primary target. The others are engaged but measured less directly.</p>
-          <button className="btn primary big" onClick={begin}>Start drill</button>
+          <button className="btn primary big game-start-btn" onClick={begin}><Icon name="play" size={17} /> Start drill</button>
           <p className="muted small">About {game.minutes} minutes · {sessionFormatFor(game)}. Your level is kept for the next session, and it adapts while you play.</p>
         </div>
       )}
 
+      {phase === 'countdown' && (
+        <div className="card game-countdown" role="status" aria-live="polite">
+          <div className="kicker">GET READY</div>
+          <div className="countdown-num" key={count}>{count > 0 ? count : 'GO'}</div>
+          <h2>{game.name}</h2>
+          <p className="muted">Clear your mind. The drill starts in a moment.</p>
+          <div className="countdown-dots" aria-hidden="true"><i /><i /><i /></div>
+        </div>
+      )}
+
       {phase === 'play' && (
-        <div className="card">
+        <div className="card game-play">
           <div className="row between wrap" style={{ marginBottom: 10 }}>
             <span className="muted small">{sessionFormatFor(game)} · this attempt is saved when you finish</span>
             <div className="row gap wrap">
@@ -528,7 +554,8 @@ export function GamePage() {
       )}
 
       {phase === 'done' && result && (
-        <div className="card resultcard">
+        <div className={'card resultcard' + (result.newBest ? ' is-best' : '')}>
+          <div className="result-badge"><Icon name="trophy" size={26} /></div>
           <div className="kicker">SESSION COMPLETE</div>
           <h2>{result.newBest ? 'New personal best!' : 'Session recorded'}</h2>
           <div className="resultscore">{result.score}</div>
@@ -543,7 +570,7 @@ export function GamePage() {
         </div>
       )}
 
-      {st.sessions > 0 && phase !== 'play' && (
+      {st.sessions > 0 && phase !== 'play' && phase !== 'countdown' && (
         <div className="card">
           <h3>Recent sessions</h3>
           {data.sessions.filter((s) => s.gameSlug === slug).slice(0, 5).map((s) => (

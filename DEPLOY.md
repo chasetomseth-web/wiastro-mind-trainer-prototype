@@ -324,3 +324,13 @@ their progress follows.
 - **Bundle checks:** live bundle contains the headline, "Start Free Game", "How WiAstro works", the brain-training disclaimer and the register mode link.
 - **Not run live:** signed-in production flow. Signed-in landing link and interactive preview ran in local and CI browser tests.
 - **Status:** landing page implemented and live. Authenticated-app visual redesign and gameplay polish are still open; Batch 3 is not complete.
+
+
+## Phase 5 Batch 3 app redesign deployment record (25 December 2026)
+
+- **Source commit:** _filled after push_ (premium app theme, auth redesign, dashboard hero, game countdown/results polish, icon set, docs).
+- **CI:** _filled after GitHub Actions completes_.
+- **Production Pages:** _filled after deploy_. **Rollback target:** `cdc80df0-13a9-4e60-b506-04565f188d2e` (landing page deploy).
+- **Worker / D1:** unchanged. No API or schema changes; payments remain disabled.
+- **Live checks:** _filled after live verification_.
+- **Status:** Batch 3 visual redesign implemented and deployed as a checkpoint. Not declared complete: secondary screens/all 16 engines need a screen-by-screen human visual pass, and manual device/accessibility testing remains. Readiness estimate 95% (development estimate).
