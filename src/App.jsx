@@ -2,6 +2,7 @@ import React from 'react';
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { AppProvider, useApp } from './store.jsx';
 import { LoginPage, ForgotPasswordPage } from './AuthPages.jsx';
+import LandingPage from './LandingPage.jsx';
 import {
   AppLayout, HomePage, TrainPage, GamesLibraryPage, GamePage, CollectionsPage, CollectionPage,
   MemoryPage, DeckPage, NewDeckPage, ChallengesPage, ProgressPage, ProfilePage,
@@ -76,17 +77,11 @@ const PAGES = [
   ['account', <AccountPage />],
 ];
 
-function Landing() {
-  const { user, status } = useApp();
-  if (status === 'loading') return <Loading />;
-  return <Navigate to={user ? '/app' : '/login'} replace />;
-}
-
 export default function App() {
   return (
     <AppProvider>
       <Routes>
-        <Route path="/" element={<Landing />} />
+        <Route path="/" element={<LandingPage />} />
         <Route path="/login" element={<LoginPage />} />
         <Route path="/forgot-password" element={<ForgotPasswordPage />} />
         <Route path="/reset-password" element={<ResetPasswordPage />} />

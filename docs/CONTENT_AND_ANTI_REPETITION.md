@@ -97,4 +97,4 @@ Module: `src/antiRepetition.js`. History: `data.antiRepetition[bank]`, newest fi
 - No audio, face-photo, speech or 3D content.
 - Human editorial review of every higher-tier item is still recommended.
 - Full validity of future procedural rounds cannot be proven by a unit test; generators keep their existing solvability checks.
-- The attached landing-page HTML and Batch 3 visual redesign are separate follow-up work. They were not started in this checkpoint.
+- The attached landing-page HTML is implemented in the next batch (`docs/LANDING_PAGE.md`). The authenticated-app visual redesign is still separate follow-up work.

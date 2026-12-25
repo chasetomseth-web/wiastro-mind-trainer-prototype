@@ -28,7 +28,7 @@ export function AuthShell({ children }) {
 export function LoginPage() {
   const { login, register, user, status } = useApp();
   const nav = useNavigate();
-  const [mode, setMode] = useState('login');
+  const [mode, setMode] = useState(() => (typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('mode') === 'register' ? 'register' : 'login'));
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [pass, setPass] = useState('');
