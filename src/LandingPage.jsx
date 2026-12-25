@@ -1,10 +1,10 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { useApp } from './store.jsx';
-import { GAMES, SKILLS } from './data.js';
+import { api } from './api.js';
+import { LANDING_SKILLS } from './landingData.js';
 import './landing.css';
 
-const LOGO = `${import.meta.env.BASE_URL}logo.png`;
+const LOGO = `${import.meta.env.BASE_URL}logo.webp`;
 
 const NAV_LINKS = [
   ['Why WiAstro', '#why'],
@@ -142,6 +142,20 @@ function CognitiveMark() {
       </g>
     </svg>
   );
+}
+
+// Check for a signed-in session without loading the full app store and catalog.
+function useLandingUser() {
+  const [user, setUser] = useState(null);
+  useEffect(() => {
+    let live = true;
+    (async () => {
+      const res = await api('/api/auth/me');
+      if (live && res.ok && res.data && res.data.user) setUser(res.data.user);
+    })();
+    return () => { live = false; };
+  }, []);
+  return user;
 }
 
 function PatternGame({ user }) {
@@ -394,7 +408,7 @@ function Faq() {
 }
 
 export default function LandingPage() {
-  const { user } = useApp();
+  const user = useLandingUser();
   const [menuOpen, setMenuOpen] = useState(false);
   const registerTo = user ? '/app' : '/login?mode=register';
   const accountLabel = user ? 'Open app' : 'Log in';
@@ -552,11 +566,11 @@ export default function LandingPage() {
               <p className="lp-section-lead">Strong recall feeds steady focus. Quick reactions sharpen clear thinking. WiAstro blends playful variety every day so you stay curious, challenged and never bored.</p>
             </div>
             <div className="lp-skills-grid">
-              {SKILLS.map((skill, i) => (
+              {LANDING_SKILLS.map((skill, i) => (
                 <article className="lp-skill-card" key={skill.id}>
                   <div className="lp-skill-top">
                     <span className="lp-skill-icon" aria-hidden="true">{String(i + 1).padStart(2, '0')}</span>
-                    <span className="lp-skill-count">{GAMES.filter((g) => g.skill === skill.id).length} exercises</span>
+                    <span className="lp-skill-count">{skill.count} exercises</span>
                   </div>
                   <h3>{skill.name}</h3>
                   <p>{skill.blurb}</p>
@@ -679,10 +693,13 @@ export default function LandingPage() {
               <h3>Trust &amp; legal</h3>
               <Link to="/privacy">Privacy Policy</Link>
               <Link to="/terms">Terms of Service</Link>
-              <Link to="/subscription-policy">Subscription &amp; Cancellation</Link>
-              <Link to="/disclaimer">Brain-training Disclaimer</Link>
+              <Link to="/subscription-policy">Subscription &amp; Billing</Link>
+              <Link to="/disclaimer">Medical &amp; Cognitive Disclaimer</Link>
+              <Link to="/cookies">Cookie Policy</Link>
+              <Link to="/childrens-privacy">Children&apos;s Privacy</Link>
+              <Link to="/accessibility">Accessibility</Link>
               <Link to="/contact">Contact</Link>
-              <Link to="/data-requests">Data Requests</Link>
+              <Link to="/data-requests">Account Deletion</Link>
             </div>
           </div>
           <div className="lp-footer-bottom">

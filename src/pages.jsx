@@ -41,9 +41,10 @@ function AccountBanners() {
   return (
     <>
       {!user.emailVerified && emailConfigured && (
-        <div className="notice" role="status">
-          <b>Verify your email address.</b> We sent a link to {user.email}. <button className="btn ghost sm" onClick={resend}>Send again</button>
-          {sent && <p className="small" style={{ margin: '6px 0 0' }}>{sent}</p>}
+        <div className="notice verify-notice" role="status">
+          <span className="verify-text"><b>Verify your email address.</b> We sent a link to {user.email}.</span>
+          <button className="btn ghost sm" onClick={resend}>Send again</button>
+          {sent && <p className="small" style={{ margin: '6px 0 0', flexBasis: '100%' }}>{sent}</p>}
         </div>
       )}
       {sync.state === 'error' && <div className="error" role="alert">{sync.error} Your newest changes are still in this tab and will be sent when the connection returns.</div>}
@@ -74,7 +75,7 @@ export function AppLayout() {
     <div className="shell">
       <a className="skip-link" href="#main-content">Skip to main content</a>
       <header className="topbar">
-        <Link to="/app" className="brandline small" aria-label="Wiastro MindTrainer home"><img className="logoimg" src={`${import.meta.env.BASE_URL}logo.png`} alt="Wiastro MindTrainer logo" /><span className="brandcaps">WiAstro <em>MindTrainer</em></span></Link>
+        <Link to="/app" className="brandline small" aria-label="Wiastro MindTrainer home"><img className="logoimg" src={`${import.meta.env.BASE_URL}logo.webp`} alt="Wiastro MindTrainer logo" /><span className="brandcaps">WiAstro <em>MindTrainer</em></span></Link>
         <div className="topright">
           <div className="themebtns">
             <button className={theme === 'light' ? 'on' : ''} onClick={() => setTheme('light')} aria-label="Light theme">☀</button>
@@ -487,7 +488,7 @@ export function GamePage() {
       </div>
       <h1>{game.name}</h1>
       <p className="lead">{gameCardText(game)}</p>
-              <div className="statgrid four">
+              <div className="statgrid four game-stats">
         <div className="stat"><span>PERSONAL BEST</span><b>{st.best}</b><em>points</em></div>
         <div className="stat"><span>SESSIONS</span><b>{st.sessions}</b></div>
         <div className="stat"><span>LEVEL</span><b>{level} / {MAX_LEVEL}</b><em>next session starts here</em></div>
@@ -565,7 +566,7 @@ export function GamePage() {
           <h2>{result.newBest ? 'New personal best!' : 'Session recorded'}</h2>
           <div className="resultscore">{result.score}</div>
           <p className="muted">points · {result.correct} of {result.total} correct · {pct(result.accuracy)} accurate · reached level {result.level} of {MAX_LEVEL}{result.medianMs ? ` · median ${result.medianMs} ms` : ''}</p>
-          {result.newBest && <p className="pill">Previous best was {result.prevBest} points. That is +1 personal best beaten.</p>}
+          {result.newBest && <p className="pill">Previous best was {result.prevBest} points. You set a new personal best.</p>}
           <div className="row gap wrap">
             <button className="btn primary" onClick={begin}>Play again</button>
             <Link className="btn ghost" to="/app/games">Back to library</Link>

@@ -14,10 +14,15 @@ async function playVocabSession(page, token) {
   await expect(page.getByRole('heading', { level: 1, name: 'Vocabulary Builder' })).toBeVisible({ timeout: 20_000 });
   await page.getByRole('button', { name: 'Start drill' }).click();
   await expect(page.locator('.engine')).toBeVisible({ timeout: 15_000 });
-  // The first answer shows its explanation.
+  // The first answer shows its explanation. Read the text in one page call so
+  // the check cannot race the 760 ms auto-advance to the next question.
   await page.locator('.engine .optionbtn:not([disabled])').first().click();
-  await expect(page.locator('.enginenote')).toBeVisible({ timeout: 5_000 });
-  expect((await page.locator('.enginenote').innerText()).length).toBeGreaterThan(10);
+  const note = await page.waitForFunction(() => {
+    const el = document.querySelector('.enginenote');
+    const text = el ? el.textContent.trim() : '';
+    return text.length > 10 ? text : false;
+  }, null, { timeout: 5_000 });
+  expect(String(await note.jsonValue()).length).toBeGreaterThan(10);
   await ENGINE_PLAYERS['word-analogy'](page);
   await waitForComplete(page);
 }

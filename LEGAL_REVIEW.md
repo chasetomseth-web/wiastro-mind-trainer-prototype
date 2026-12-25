@@ -1,117 +1,88 @@
-# Legal pages — review checklist before paid public launch
+# Legal pages — review notes before paid public launch
 
-The pages in `src/LegalPages.jsx` are plain-English launch drafts. They describe the
-service as it is built today. They are not legal advice. A qualified lawyer should
-review them before WIASTRO takes paid sign-ups or markets to the public.
+## Status after 25 December 2026
+
+The owner supplied and adopted the full WIASTRO MIND TRAINER legal policies on 25 December 2026:
+
+- Operated by Fitness Boise, doing business as WiAstro Mind Trainer.
+- Business address: 9169 W State St, Garden City, ID 83714, United States.
+- Website: https://wiastro.com/ · Support: support@wiastro.com.
+- Effective date and last updated: December 25, 2026.
+
+The pages in `src/LegalPages.jsx` now render the supplied policies. They are not legal
+advice, and no lawyer approval has been obtained. A qualified lawyer should still review
+them before WIASTRO takes paid sign-ups or markets publicly. The old "Launch draft"
+banner was removed because the owner adopted the policy text.
 
 ## Pages and routes
 
-| Page | Route | Source |
+| Policy | Route | Component |
 |---|---|---|
-| Privacy Policy | `/privacy` | `PrivacyPolicyPage` |
 | Terms of Service | `/terms` | `TermsPage` |
-| Subscription & Cancellation Policy | `/subscription-policy` | `SubscriptionPolicyPage` |
-| Brain-training Disclaimer | `/disclaimer` | `DisclaimerPage` |
+| Privacy Policy | `/privacy` | `PrivacyPolicyPage` |
+| Medical and Cognitive Disclaimer | `/disclaimer` | `DisclaimerPage` |
+| Subscription and Billing Policy | `/subscription-policy` | `SubscriptionPolicyPage` |
+| Cookie Policy | `/cookies` | `CookiePolicyPage` |
+| Children's Privacy Policy | `/childrens-privacy` | `ChildrensPrivacyPage` |
+| Account Deletion Policy | `/data-requests` | `DataRequestsPage` |
+| Accessibility Statement | `/accessibility` | `AccessibilityPage` |
 | Contact & Support | `/contact` | `ContactPage` |
-| Account Deletion & Data Requests | `/data-requests` | `DataRequestsPage` |
 
-All six are public routes in `src/App.jsx` and linked under the sign-up and login
-form (`AuthPages.jsx`) and at the bottom of every legal page.
+All nine are public routes in `src/App.jsx` and linked under the sign-up and login form
+(`AuthPages.jsx`) and at the bottom of every legal page.
 
-## Facts the pages rely on (keep in sync with the app)
+## Policy text that does not match the product today
 
-- Operator name: WIASTRO Mind Trainer. Contact: `support@wiastro.com`. No company
-  number, street address or jurisdiction is stated because none is set up in the app.
-- Hosting: Cloudflare Pages, Workers and D1. Email: Resend from `support@wiastro.com`.
-  Payments: Stripe hosted Checkout and billing portal when payments open. Card
-  payments are disabled today; no card data is collected now.
-- Account data: name, email, password hash (PBKDF2), optional birthdate, setup answers,
-  training progress JSON, plan, session metadata, rate-limit entries (action + IP +
-  reset time), short operational logs.
-- No advertising trackers or third-party analytics are loaded today.
-- Deletion in Account removes the user row plus sessions, email tokens, progress data
-  and the stored subscription link. Email delivery logs (Resend), backups and logs
-  (Cloudflare) and billing/tax records (Stripe) can remain under those providers'
-  rules.
-- Ages: 13 and older; under-18 users need permission from a parent or guardian.
-- Premium feature list used in the Subscription Policy: all 12 programs instead of
-  2 starter programs, workouts longer than 10 minutes, advanced analytics and skill
-  breakdown, and the rule-based coach. The coach is not AI.
+These items are written in the adopted policies but are not built or differ in the app.
+The owner and a lawyer must decide whether to qualify the wording, build the feature, or
+leave the policies as future-facing.
 
-## Items that need professional legal review
+1. **Leaderboards and scores (Terms 1.9, Privacy 2.5).** The policies describe
+   leaderboards, anonymous display names, Premium opt-out, score flagging and in-app
+   reporting. The app does not have leaderboards today.
+2. **Public sharing and user-generated content (Terms 1.7, 1.8, 1.10, 1.11; Privacy 2.6).**
+   The policies describe public posts, free-member ownership assignment, Premium
+   content licences, moderation and appeals. The app has no member posts, messaging,
+   community feed or moderation queue today.
+3. **Age limit (Terms 1.2, Privacy 2.15, Children's Privacy Policy 6.1).** The policies
+   state 18+ in the United States and Canada. The app's sign-up form does not enforce an
+   age check; confirm whether an age confirmation step is needed.
+4. **Account deletion and subscriptions (Terms 1.13, Account Deletion 7.5).** The policy
+   says deleting an account does not necessarily cancel an external recurring payment
+   agreement. The app currently tries to cancel an active Stripe subscription before
+   deletion. Align the wording or the behaviour before payments open.
+5. **30-day money-back guarantee (Subscription 4.5).** The app has no in-app refund
+   request flow. Support handles refunds by email. Confirm the operational process.
+6. **App-specific facts from the old draft.** Provider names (Cloudflare, Resend,
+   Stripe), password hashing, localStorage, export, and the rule-based coach are described
+   in the product and Privacy Policy. Confirm that the adopted policy's "Service
+   providers" wording is enough for the lawyer, or add a named subprocessor list.
 
-1. **Operator identity and address.** Add the registered business name, legal form,
-   registered address and company number when the business is set up. Update every
-   legal page and the contact page.
-2. **Governing law and jurisdiction.** The Terms and Privacy Policy do not name a
-   country, state or court. A lawyer must choose these and add the dispute-resolution
-   wording that applies.
-3. **Liability limits and consumer rights.** The limitation-of-liability and “as is”
-   clauses must be checked against consumer law in the countries where WIASTRO sells.
-   Some countries do not allow these limits.
-4. **Refund and cancellation rights.** The Subscription Policy says no refunds for a
-   started period except where the law requires. Statutory cooling-off periods and
-   withdrawal rights (for example in the EU/UK) may require different wording and a
-   model cancellation form.
-5. **Privacy law basis and notices.** Confirm the legal bases, the full rights list,
-   complaint route, and whether a local privacy policy addendum, representative or
-   registration is required where users live.
-6. **International data transfers.** Cloudflare, Resend and Stripe process data in
-   several countries. Confirm the transfer mechanism and add the required wording.
-7. **Retention periods.** The pages say “limited time” for backups and logs. Replace
-   this with the actual retention periods from Cloudflare, Resend and Stripe.
-8. **Children's age limit.** The pages say 13. Confirm the age limit for each market
-   and whether parental consent rules apply (for example under 16 in some countries
-   or under 13 in the US with COPPA).
-9. **Cookies and browser storage.** The pages describe the session token and
-   localStorage. If analytics, advertising or chat tools are added later, a consent
-   banner and cookie policy will be needed.
-10. **Data processing agreements and subprocessors.** Sign or confirm the DPAs with
-    Cloudflare, Resend and Stripe, and check whether a public subprocessor list is
-    required.
-11. **Accessibility statement.** If WIASTRO sells in a market with accessibility
-    rules (for example the European Accessibility Act), add an accessibility statement
-    with a contact route and known limits.
-12. **Taxes and pricing.** Confirm currency, tax-inclusive or exclusive display, and
-    renewal notices for the countries where subscriptions are sold. Check that the
-    $7.99 and $59 prices in the Subscription Policy match the live Stripe prices
-    before payments are switched on.
-13. **Email marketing and reminders.** If training reminder emails are added, confirm
-    consent wording, unsubscribe rules and sender identity in the Privacy Policy and
-    Terms.
-14. **Trademark and content ownership.** Check the WIASTRO name and logo, and the
-    source or licence of all exercise text, lessons and articles.
+## Items that still need professional legal review
+
+1. Operator identity and business registration details. Address and DBA are now stated;
+   confirm the legal entity name and any company number.
+2. Liability limits, indemnification and consumer rights in the United States and Canada.
+3. Subscription, renewal, cancellation, refund and money-back wording against Stripe's
+   configuration and applicable law.
+4. Privacy law bases, notices, rights and complaint routes for the states and provinces
+   where WIASTRO sells.
+5. Data retention periods against the actual Cloudflare, Resend and Stripe settings.
+6. Cookies and browser storage: confirm the essential-only approach and whether a consent
+   banner is needed in any market.
+7. Accessibility statement: confirm the WCAG 2.2 Level AA target and known limitations.
+8. Taxes, currency and price display. Check that $7.99 monthly and $59 annual match the
+   live Stripe prices before payments are switched on.
+9. Trademark and ownership of the WIASTRO name, logo, exercise text, lessons and articles.
 
 ## Before switching on paid sign-ups
 
-- [ ] Business identity, address and company number are registered and added.
-- [ ] Lawyer has reviewed all six pages and approved the final wording.
+- [ ] Business identity and registration details are confirmed and added if needed.
+- [ ] Lawyer has reviewed all nine pages and approved the final wording.
+- [ ] Product wording is aligned with unbuilt features (leaderboards, community, age check).
 - [ ] Stripe live prices and tax settings match the published prices.
 - [ ] Stripe webhook, billing portal and cancellation flow are tested in test mode.
-- [ ] Refund, failed-payment and renewal wording matches the Stripe configuration.
+- [ ] Account deletion and subscription cancellation wording matches the app.
+- [ ] Refund and money-back guarantee process is documented for support.
 - [ ] Privacy Policy retention periods match Cloudflare, Resend and Stripe settings.
 - [ ] `LEGAL_REVIEW.md` is removed or updated after review.
-- [ ] The “Launch draft” note in `src/LegalPages.jsx` is removed only after review.
-
-## Update after Phase 3 (24 December 2026)
-
-- Optional daily training reminders and sanitized operational error events are now implemented. The Privacy Policy includes both. Confirm the lawful basis for reminders (consent) and the retention period for `ops_events` / `billing_events` with the reviewer.
-- Account deletion does not cancel an active Stripe subscription. The Subscription Policy and Account page tell users to cancel in Manage billing before deleting. Counsel should confirm whether automatic cancellation is required in any target market.
-- Card payments are still closed. Review the Subscription & Cancellation Policy again before enabling Stripe.
-
-
-## Update after Phase 4 (24 December 2026)
-
-- **Account deletion now cancels an active Stripe subscription first.** If Stripe confirms the cancellation, the account and its data are removed. If Stripe cannot confirm (network error, missing key for a linked subscription, 5xx), deletion stops with an error, the account is kept, and a sanitized ops/billing event is logged. The Terms, Subscription Policy, Privacy Policy, Data Requests page and Account screen were updated to describe this behaviour. This closes the earlier Phase 3 gap.
-- **Draft status unchanged.** No lawyer has reviewed the pages. All six pages still show the launch-draft note. The 14 open items above and the pre-launch checklist still apply.
-- **Analytics and personalisation disclosures.** The app now shows a training calendar, weekly/monthly summaries, response-time trends and explainable recommendations calculated in the browser from the user's own saved sessions. No new personal data is collected and no third-party analytics were added. The Privacy Policy's list of stored data still matches. If a lawyer wants the local processing described explicitly, add one sentence under "How we use your data".
-- **Baseline check interval.** Analytics suggests retaking the baseline check after 14 days as a practice suggestion only. Copy says it is not an IQ test, diagnosis or brain-age measure. Confirm this wording with the reviewer.
-- **Card payments remain closed.** Stripe test-mode and live flows still need credentials and approval.
-
-
-## Update after Phase 5 (24 December 2026)
-
-- **Reading comprehension content:** 10 original passages and questions were written for WIASTRO. No third-party text is used. Confirm ownership wording with the reviewer when trademark/content ownership is reviewed.
-- **Beta feedback:** Account has a plain email link to `support@wiastro.com` with a subject prefix. It stores no data in the app. Beta tester emails and feedback responses are handled by the owner outside the product; the beta plan requires deleting that list when the beta closes.
-- **Analytics and assessments:** no new personal data categories are collected. Existing disclosures still match the implementation.
-- **Draft status unchanged.** No legal approval has been obtained. The six pages remain launch drafts and the 14 open items still apply.

@@ -534,7 +534,7 @@ export function PremiumPage() {
             <div className="notice"><b>Test mode</b><p style={{ margin: '6px 0' }}>Card payments are being tested with Stripe test cards. No real money is taken. Use card 4242 4242 4242 4242, any future date and any CVC.</p></div>
           )}
           {paymentsOpen && !testMode && (
-            <div className="notice"><b>Secure checkout by Stripe</b><p style={{ margin: '6px 0' }}>You will finish payment on Stripe's secure page. You can cancel any time in Account → Manage billing. See the <Link to="/subscription-policy" style={{ textDecoration: 'underline' }}>Subscription &amp; Cancellation Policy</Link>.</p></div>
+            <div className="notice"><b>Secure checkout by Stripe</b><p style={{ margin: '6px 0' }}>You will finish payment on Stripe's secure page. You can cancel any time in Account → Manage billing. See the <Link to="/subscription-policy" style={{ textDecoration: 'underline' }}>Subscription &amp; Billing Policy</Link>.</p></div>
           )}
           <div className="twocol">
             <div className="card">
@@ -588,7 +588,7 @@ export function PremiumPage() {
         <h2>What Premium is not</h2>
         <p className="muted small">Premium does not claim to raise IQ, prevent memory loss or treat any medical condition. Scores measure performance on these tasks only. Read the <Link to="/disclaimer" style={{ textDecoration: 'underline' }}>brain-training disclaimer</Link>.</p>
       </div>
-      <p className="muted small">Prices are in US dollars. When card payments open, Stripe handles payment and billing. Cancel any time; access continues to the end of the paid period. See the <Link to="/subscription-policy" style={{ textDecoration: 'underline' }}>Subscription &amp; Cancellation Policy</Link> and <Link to="/terms" style={{ textDecoration: 'underline' }}>Terms of Service</Link>.</p>
+      <p className="muted small">Prices are in US dollars. When card payments open, Stripe handles payment and billing. Cancel any time; access continues to the end of the paid period. See the <Link to="/subscription-policy" style={{ textDecoration: 'underline' }}>Subscription &amp; Billing Policy</Link> and <Link to="/terms" style={{ textDecoration: 'underline' }}>Terms of Service</Link>.</p>
     </div>
   );
 }
@@ -1456,7 +1456,7 @@ function SimpleAuthShell({ title, lead, children }) {
   return (
     <div className="authpage">
       <div className="authhero">
-        <div className="brandline"><img className="logoimg big" src={`${import.meta.env.BASE_URL}logo.png`} alt="Wiastro Mind Trainer logo" /><span className="brandcaps">MIND TRAINER</span></div>
+        <div className="brandline"><img className="logoimg big" src={`${import.meta.env.BASE_URL}logo.webp`} alt="Wiastro Mind Trainer logo" /><span className="brandcaps">MIND TRAINER</span></div>
         <h1>{title}</h1>
         <p className="hero-lead">{lead}</p>
       </div>

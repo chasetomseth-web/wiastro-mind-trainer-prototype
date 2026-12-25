@@ -10,7 +10,7 @@ export function AuthShell({ children }) {
       <div className="auth-hero-panel">
         <div className="auth-hero-inner">
           <Link to="/" className="brandline auth-brand" aria-label="Wiastro MindTrainer home">
-            <img className="logoimg big" src={`${import.meta.env.BASE_URL}logo.png`} alt="Wiastro MindTrainer logo" />
+            <img className="logoimg big" src={`${import.meta.env.BASE_URL}logo.webp`} alt="Wiastro MindTrainer logo" />
             <span className="brandcaps">WiAstro <em>MindTrainer</em></span>
           </Link>
           <Link to="/" className="auth-back-link">← Back to homepage</Link>

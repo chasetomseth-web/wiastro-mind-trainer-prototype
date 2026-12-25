@@ -74,6 +74,14 @@ describe('api client', () => {
     expect(apiUrl('/api/health')).toBe('/api/health');
   });
 
+  it('sets keepalive only when a save must survive page unload', async () => {
+    const calls = mockFetch(async () => new Response('{}', { status: 200 }));
+    await api('/api/data', { method: 'PUT', body: { data: {}, version: 1 } });
+    await api('/api/data', { method: 'PUT', body: { data: {}, version: 1 }, keepalive: true });
+    expect(calls[0].opts.keepalive).toBeUndefined();
+    expect(calls[1].opts.keepalive).toBe(true);
+  });
+
   it('apiFetch returns the raw response for downloads', async () => {
     mockFetch(async () => new Response('file-bytes', { status: 200, headers: { 'Content-Type': 'application/json' } }));
     const res = await apiFetch('/api/account/export');

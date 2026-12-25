@@ -55,7 +55,7 @@ test.describe('accessibility', () => {
     expect(imgs.every((alt) => typeof alt === 'string' && alt.trim().length > 0)).toBe(true);
     const legal = page.locator('nav[aria-label="Legal and support"] a');
     expect(await legal.count()).toBeGreaterThanOrEqual(6);
-    await expect(page.locator('nav[aria-label="Legal and support"]').getByRole('link', { name: 'Privacy Policy' })).toBeVisible();
+    await expect(page.locator('nav[aria-label="Legal and support"]').getByRole('link', { name: 'Privacy Policy', exact: true })).toBeVisible();
 
     // Keyboard: focus email, tab to password, tab to Show, then submit with Enter.
     await page.getByLabel(/Email address/i).focus();

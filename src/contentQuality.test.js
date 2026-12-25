@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { GAMES } from './data.js';
+import { GAMES, SKILLS } from './data.js';
+import { LANDING_SKILLS } from './landingData.js';
 import { VOCAB_BANK, ANALOGY_BANK, LOGIC_BANK, SOCIAL_BANK, READING_BANK, makeBankQuestion } from './contentBanks.js';
 import { recordRecent, pickFreshGenerated, tierForLevel, RECENT_LIMIT } from './antiRepetition.js';
 import { makeAnalogyQuestion } from './games.jsx';
@@ -28,6 +29,12 @@ function optionList(item) {
 }
 
 describe('Batch 2 content quality audit', () => {
+  it('keeps the lightweight landing skill list in sync with the catalog', () => {
+    expect(LANDING_SKILLS.map((s) => [s.id, s.name, s.blurb, s.count])).toEqual(
+      SKILLS.map((s) => [s.id, s.name, s.blurb, GAMES.filter((g) => g.skill === s.id).length]),
+    );
+  });
+
   it('reconciles all 126 exercises: 45 question-based, 81 procedural, 16 engines', () => {
     expect(GAMES).toHaveLength(126);
     const engines = new Set(GAMES.map((g) => g.engine));
@@ -167,6 +174,37 @@ describe('Batch 2 content quality audit', () => {
     expect(tierForLevel(1)).toBe(1);
     expect(tierForLevel(4)).toBe(2);
     expect(tierForLevel(10)).toBe(5);
+  });
+
+  it('gives every item a full explanation with no draft markers', () => {
+    const draft = /wait\s*[—-]|TODO|FIXME|intended inference|lorem ipsum|placeholder/i;
+    for (const [name, bank] of Object.entries(BANKS)) {
+      for (const item of bank) {
+        const text = String(item.explanation || '').trim();
+        expect(text.length, `${name} ${item.id} explanation is at least 45 characters`).toBeGreaterThanOrEqual(45);
+        expect(draft.test(text), `${name} ${item.id} has no draft marker`).toBe(false);
+      }
+    }
+  });
+
+  it('keeps all 126 exercise ids and avoids names that promise a different engine', () => {
+    const renames = {
+      'face-recall': 'Symbol Recall',
+      'face-recognition': 'Symbol Pairs',
+      'face-facts': 'Social Cues',
+      'memory-palace': 'Pathway Grid',
+      'sound-sweeps': 'Symbol Sweeps',
+      '3d-shapes': 'Grid Shape Rotation',
+      'cube-rotation': 'Mirror Finder',
+      'synonym-search': 'Word Relation',
+      'antonym-challenge': 'Pair Relation',
+    };
+    expect(GAMES).toHaveLength(126);
+    for (const [slug, name] of Object.entries(renames)) {
+      const game = GAMES.find((g) => g.slug === slug);
+      expect(game, `${slug} still exists`).toBeTruthy();
+      expect(game.name, `${slug} display name`).toBe(name);
+    }
   });
 
   it('procedural helper avoids recent round keys and falls back safely', () => {

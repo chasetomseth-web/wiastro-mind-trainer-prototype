@@ -36,7 +36,7 @@ export const GAMES = [
   // Long-Term Memory (11)
   g('memory-match', 'Memory Match', 'long-term-memory', 'match', 'Flip cards two at a time and pair up the matches from memory.', 3),
   g('name-recall', 'Name Recall', 'long-term-memory', 'match', 'Flip cards two at a time and pair up the matches from memory.'),
-  g('face-recall', 'Face Recall', 'long-term-memory', 'match', 'Turn cards over two at a time and remember where each one sat.'),
+  g('face-recall', 'Symbol Recall', 'long-term-memory', 'match', 'Turn symbol cards over two at a time and remember where each one sat.'),
   g('object-association', 'Object Association', 'long-term-memory', 'match', 'Find the pairs by remembering what you have already turned over.', 3),
   g('word-association', 'Word Association', 'long-term-memory', 'match', 'Pair up the cards by recalling positions you have already seen.'),
   g('story-recall', 'Story Recall', 'long-term-memory', 'match', 'Match pairs of cards from memory, one turn at a time.'),
@@ -44,7 +44,7 @@ export const GAMES = [
   g('location-recall', 'Location Recall', 'long-term-memory', 'grid', 'Remember where the dots appeared, then tap those exact spots.'),
   g('delayed-recall', 'Delayed Recall', 'long-term-memory', 'match', 'Hold the layout in mind between turns and pair the cards up.'),
   g('concept-recall', 'Concept Recall', 'long-term-memory', 'match', 'Find matching pairs by remembering where each card is.', 3),
-  g('memory-palace', 'Memory Palace', 'long-term-memory', 'grid', 'A pattern flashes across the grid; rebuild it from memory.'),
+  g('memory-palace', 'Pathway Grid', 'long-term-memory', 'grid', 'A pattern of dots flashes on the grid; tap every cell that was lit.'),
 
   // Attention (12)
   g('target-tracker', 'Target Tracker', 'attention', 'track', 'Follow one moving dot among several and click it when asked.', 3),
@@ -64,7 +64,7 @@ export const GAMES = [
   g('speed-match', 'Speed Match', 'thinking-speed', 'speed', 'Decide quickly whether two items are the same or different.'),
   g('flash-glance', 'Flash Glance', 'thinking-speed', 'search', 'Spot the one symbol that differs before the time runs out.'),
   g('visual-sweeps', 'Visual Sweeps', 'thinking-speed', 'search', 'Sweep the grid and tap the odd symbol as fast as you can.'),
-  g('sound-sweeps', 'Sound Sweeps', 'thinking-speed', 'speed', 'Pick the odd one out of four symbols before the timer bars drop.'),
+  g('sound-sweeps', 'Symbol Sweeps', 'thinking-speed', 'speed', 'Compare two symbols side by side and tap Same or Different as fast as you can.'),
   g('rapid-recognition', 'Rapid Recognition', 'thinking-speed', 'search', 'Recognise the single different symbol in a busy grid.'),
   g('symbol-search', 'Symbol Search', 'thinking-speed', 'search', 'Find the target symbol among many look-alikes.'),
   g('math-blitz', 'Math Blitz', 'thinking-speed', 'speed', 'Solve quick sums against the clock.'),
@@ -112,13 +112,13 @@ export const GAMES = [
 
   // Spatial Reasoning (10)
   g('mental-rotation', 'Mental Rotation', 'spatial-reasoning', 'quiz', 'Picture a shape turned in your mind and choose its match.', 3),
-  g('3d-shapes', '3D Shapes', 'spatial-reasoning', 'quiz', 'Judge how a three-dimensional shape looks from another side.', 3),
+  g('3d-shapes', 'Grid Shape Rotation', 'spatial-reasoning', 'quiz', 'Turn a flat grid shape in your head and pick the same shape turned.', 3),
   g('spatial-match', 'Spatial Match', 'spatial-reasoning', 'switch', 'Decide which option matches the shape on the left.', 3),
   g('mirror-image', 'Mirror Image', 'spatial-reasoning', 'quiz', 'Work out how a shape looks when it is flipped.', 3),
   g('shape-assembly', 'Shape Assembly', 'spatial-reasoning', 'quiz', 'See which pieces combine to make the target shape.', 3),
   g('spatial-navigation', 'Spatial Navigation', 'spatial-reasoning', 'quiz', 'Follow directions on a grid and find where you end up.', 3),
   g('visual-transformation', 'Visual Transformation', 'spatial-reasoning', 'quiz', 'Apply turns and flips in order and pick the result.', 3),
-  g('cube-rotation', 'Cube Rotation', 'spatial-reasoning', 'quiz', 'Track a cube as it turns and pick the matching face.', 3),
+  g('cube-rotation', 'Mirror Finder', 'spatial-reasoning', 'quiz', 'Three options are turned copies of a flat grid shape; one is mirrored. Pick the one that is not a rotation.', 3),
   g('map-memory', 'Map Memory', 'spatial-reasoning', 'grid', 'Remember where the places sit on the map and tap them.'),
   g('spatial-puzzles', 'Spatial Puzzles', 'spatial-reasoning', 'quiz', 'Fit the shapes together without overlap.', 3),
 
@@ -126,8 +126,8 @@ export const GAMES = [
   g('verbal-analogies', 'Verbal Analogies', 'verbal-intelligence', 'quiz', 'A word pair is shown — pick the word that completes the second pair the same way.', 3),
   g('word-bubbles', 'Word Bubbles', 'verbal-intelligence', 'quiz', 'Two words are paired — choose the word that completes a matching pair.', 3),
   g('word-snatchers', 'Word Snatchers', 'verbal-intelligence', 'quiz', 'Pick the word that completes the second pair in the same way as the first.', 3),
-  g('synonym-search', 'Synonym Search', 'verbal-intelligence', 'quiz', 'Judge how two words relate, then complete the second pair.', 3),
-  g('antonym-challenge', 'Antonym Challenge', 'verbal-intelligence', 'quiz', 'Work out the relationship between two words and complete the second pair.', 3),
+  g('synonym-search', 'Word Relation', 'verbal-intelligence', 'quiz', 'Work out how two words relate, then complete the second pair the same way.', 3),
+  g('antonym-challenge', 'Pair Relation', 'verbal-intelligence', 'quiz', 'Find the link between two words and choose the word that repeats it in a new pair.', 3),
   g('verbal-association', 'Verbal Association', 'verbal-intelligence', 'quiz', 'Choose the word most closely linked to the target word.', 3),
   g('vocabulary-builder', 'Vocabulary Builder', 'verbal-intelligence', 'quiz', 'Pick the meaning that fits the word in the sentence.', 3),
   g('context-clues', 'Context Clues', 'verbal-intelligence', 'quiz', 'Use the sentence around a word to work out its meaning.', 3),
@@ -162,8 +162,8 @@ export const GAMES = [
 
   // Social Cognition (8)
   g('emotion-recognition', 'Emotion Recognition', 'social-cognition', 'quiz', 'Read a short situation and pick the emotion or intention that fits.', 3),
-  g('face-recognition', 'Face Recognition', 'social-cognition', 'quiz', 'Match a described face to the person it belongs to.', 3),
-  g('face-facts', 'Face Facts', 'social-cognition', 'quiz', 'Remember a person from their details and pick the right fact.', 3),
+  g('face-recognition', 'Symbol Pairs', 'social-cognition', 'quiz', 'Match pairs of symbol cards from memory, one turn at a time.', 3),
+  g('face-facts', 'Social Cues', 'social-cognition', 'quiz', 'Read a short situation and choose the feeling or intention that fits.', 3),
   g('social-scenarios', 'Social Scenarios', 'social-cognition', 'quiz', 'Choose the most helpful response in a social situation.', 3),
   g('perspective-taking', 'Perspective Taking', 'social-cognition', 'quiz', 'Work out what another person thinks or knows.', 3),
   g('social-memory', 'Social Memory', 'social-cognition', 'quiz', 'Recall who said or did what in a short scenario.', 3),
@@ -175,15 +175,15 @@ export const GAMES = [
 // Counts: 17 + 14 + 13 + 11 + 10 + 8 + 8 + 7 + 7 + 6 + 5 + 5 + 5 + 5 + 3 + 2 = 126.
 export const ENGINE_GROUPS = {
   'sequence-logic': ['Sequence Logic', 'Alternating Patterns', 'Logic Grid', 'Deduction Master', 'Truth and Lies', 'Conditional Logic', 'Pattern Logic', 'Missing Number', 'Rule Discovery', 'Logic Chains', 'Constraint Solver', 'Pet Detective', 'Masterpiece', 'Number Patterns', 'Mathematical Logic', 'Numerical Sequences', 'Decision Matrix'],
-  'word-analogy': ['Verbal Analogies', 'Syllogisms', 'Argument Analyzer', 'Word Bubbles', 'Word Snatchers', 'Synonym Search', 'Antonym Challenge', 'Verbal Association', 'Vocabulary Builder', 'Context Clues', 'Reading Comprehension', 'Sentence Builder', 'Word Roots', 'Verbal Fluency'],
+  'word-analogy': ['Verbal Analogies', 'Syllogisms', 'Argument Analyzer', 'Word Bubbles', 'Word Snatchers', 'Word Relation', 'Pair Relation', 'Verbal Association', 'Vocabulary Builder', 'Context Clues', 'Reading Comprehension', 'Sentence Builder', 'Word Roots', 'Verbal Fluency'],
   'path-planner': ['Route Optimizer', 'Pirate Passage', 'Tower Planner', 'Resource Manager', 'Move Minimizer', 'Constraint Challenge', 'Multi-Step Mission', 'Strategic Planner', 'Spatial Navigation', 'Priority Planner', 'Working Strategy', 'Goal Tracker', 'Planning Under Pressure'],
   'rule-switch': ['Brain Shift', 'Attention Switch', 'Rule Switch', 'Color and Shape', 'Reverse Rules', 'Category Switch', 'Dual Rule', 'Task Switch', 'Flexible Thinking', 'Changing Instructions', 'Task Manager'],
-  'memory-match': ['Memory Match', 'Name Recall', 'Face Recall', 'Object Association', 'Word Association', 'Story Recall', 'Delayed Recall', 'Concept Recall', 'Face Recognition', 'Social Memory'],
+  'memory-match': ['Memory Match', 'Name Recall', 'Symbol Recall', 'Object Association', 'Word Association', 'Story Recall', 'Delayed Recall', 'Concept Recall', 'Symbol Pairs', 'Social Memory'],
   'mental-math': ['Mental Math', 'Math Blitz', 'Estimation', 'Probability Challenge', 'Percentages', 'Equation Solver', 'Quantitative Reasoning', 'Ratio Reasoning'],
-  'spatial-rotation': ['Mental Rotation', '3D Shapes', 'Spatial Match', 'Mirror Image', 'Shape Assembly', 'Visual Transformation', 'Cube Rotation', 'Spatial Puzzles'],
-  'memory-matrix': ['Memory Matrix', 'Pattern Recall', 'Memory Grid', 'Image Recall', 'Location Recall', 'Memory Palace', 'Map Memory'],
-  'speed-match': ['Speed Match', 'Flash Glance', 'Visual Sweeps', 'Sound Sweeps', 'Rapid Recognition', 'Quick Compare', 'Rapid Categorization'],
-  'emotion-recognition': ['Emotion Recognition', 'Face Facts', 'Social Scenarios', 'Perspective Taking', 'Context Interpretation', 'Expression Recognition'],
+  'spatial-rotation': ['Mental Rotation', 'Grid Shape Rotation', 'Spatial Match', 'Mirror Image', 'Shape Assembly', 'Visual Transformation', 'Mirror Finder', 'Spatial Puzzles'],
+  'memory-matrix': ['Memory Matrix', 'Pattern Recall', 'Memory Grid', 'Image Recall', 'Location Recall', 'Pathway Grid', 'Map Memory'],
+  'speed-match': ['Speed Match', 'Flash Glance', 'Visual Sweeps', 'Symbol Sweeps', 'Rapid Recognition', 'Quick Compare', 'Rapid Categorization'],
+  'emotion-recognition': ['Emotion Recognition', 'Social Cues', 'Social Scenarios', 'Perspective Taking', 'Context Interpretation', 'Expression Recognition'],
   'go-no-go': ['Go No-Go', 'Distraction Control', 'Sustained Focus', 'Auditory Attention', 'Visual Detection'],
   'sequence-recall': ['Sequence Recall', 'Number Recall', 'Letter Recall', 'Spatial Sequence', 'Reverse Sequence'],
   'target-tracker': ['Target Tracker', 'Object Tracking', 'Divided Attention', 'Peripheral Vision', 'Multi-Task Challenge'],

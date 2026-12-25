@@ -4,8 +4,6 @@ import { BrowserRouter } from 'react-router-dom';
 import App from './App.jsx';
 import { installErrorReporting, reportClientError } from './monitor.js';
 import './styles.css';
-import './appTheme.css';
-import './appThemeAudit.css';
 
 installErrorReporting();
 

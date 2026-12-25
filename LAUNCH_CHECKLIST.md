@@ -2,6 +2,8 @@
 
 > Phase 6 launch-readiness validation: see [docs/PHASE6_LAUNCH_READINESS.md](docs/PHASE6_LAUNCH_READINESS.md), [docs/PHASE6_CONTENT_REVIEW.md](docs/PHASE6_CONTENT_REVIEW.md) and [docs/PHASE6_OPERATIONS_REVIEW.md](docs/PHASE6_OPERATIONS_REVIEW.md). Payments remain disabled.
 >
+> **Phase 8 final product polish and launch readiness (25 December 2026):** see [docs/PHASE8_FINAL_RELEASE_REPORT.md](docs/PHASE8_FINAL_RELEASE_REPORT.md), [docs/PHASE8_CONTENT_REVIEW.md](docs/PHASE8_CONTENT_REVIEW.md), [docs/PHASE8_VISUAL_AUDIT.md](docs/PHASE8_VISUAL_AUDIT.md), [docs/PHASE8_PERFORMANCE.md](docs/PHASE8_PERFORMANCE.md) and [docs/PHASE8_OPERATIONS_AND_ACCEPTANCE.md](docs/PHASE8_OPERATIONS_AND_ACCEPTANCE.md). Payments remain disabled. WIASTRO is not declared ready for a paid public launch.
+>
 > **Phase 7 final launch hardening and release candidate (25 December 2026):** see [docs/PHASE7_FINAL_LAUNCH_HARDENING.md](docs/PHASE7_FINAL_LAUNCH_HARDENING.md), [docs/PHASE7_RELEASE_CANDIDATE.md](docs/PHASE7_RELEASE_CANDIDATE.md), [docs/PHASE7_CONTENT_REVIEW.md](docs/PHASE7_CONTENT_REVIEW.md), [docs/PHASE7_OPERATIONS_REVIEW.md](docs/PHASE7_OPERATIONS_REVIEW.md) and [docs/PHASE7_PRODUCT_REVIEW.md](docs/PHASE7_PRODUCT_REVIEW.md). Spaced repetition is verified live. Payments remain disabled. WIASTRO is not declared ready for a paid public launch.
 
 

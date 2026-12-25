@@ -25,8 +25,10 @@ export function apiUrl(path) {
   return BASE + path;
 }
 
-export async function apiFetch(path, { method = 'GET', body } = {}) {
+export async function apiFetch(path, { method = 'GET', body, keepalive = false } = {}) {
   const opts = { method, credentials: 'include', headers: {} };
+  // keepalive lets a save finish after the tab hides or unloads.
+  if (keepalive) opts.keepalive = true;
   const token = getAuthToken();
   if (token) opts.headers.Authorization = `Bearer ${token}`;
   if (body !== undefined) {
@@ -44,10 +46,10 @@ export async function apiFetch(path, { method = 'GET', body } = {}) {
 }
 
 // Returns { ok, status, data }. data is the parsed JSON body, or { error } text.
-export async function api(path, { method = 'GET', body } = {}) {
+export async function api(path, { method = 'GET', body, keepalive = false } = {}) {
   let res;
   try {
-    res = await apiFetch(path, { method, body });
+    res = await apiFetch(path, { method, body, keepalive });
   } catch (e) {
     return { ok: false, status: 0, data: { error: e.message } };
   }

@@ -9,6 +9,7 @@ import { effectiveSessionMinutes, programNeedsPremium } from './entitlements.js'
 import { PROGRAM_MAP, getDifficulty, programProgress } from './programs.js';
 import { summarizeSkillAssessment } from './skillAssessments.js';
 import { recordRecent } from './antiRepetition.js';
+import { bindHiddenFlush } from './saveFlush.js';
 
 const dayKey = (d) => {
   const x = new Date(d);
@@ -520,6 +521,7 @@ export function AppProvider({ children }) {
   const versionRef = useRef(0);
   const baseRef = useRef(null);
   const pendingRef = useRef(false);
+  const savingRef = useRef(false);
   const timerRef = useRef(null);
   const recentTimerRef = useRef(null);
   const noticeRef = useRef(null);
@@ -537,8 +539,10 @@ export function AppProvider({ children }) {
     versionRef.current = 0;
     baseRef.current = cloneProgress(emptyData());
     pendingRef.current = false;
+    savingRef.current = false;
     noticeRef.current = null;
     if (timerRef.current) clearTimeout(timerRef.current);
+    if (recentTimerRef.current) clearTimeout(recentTimerRef.current);
     setSync({ state: 'idle', error: null, notice: null });
   };
 
@@ -567,44 +571,62 @@ export function AppProvider({ children }) {
     setData(loaded);
   };
 
-  const flush = async () => {
+  const flush = async ({ keepalive = false } = {}) => {
     if (timerRef.current) { clearTimeout(timerRef.current); timerRef.current = null; }
     if (recentTimerRef.current) { clearTimeout(recentTimerRef.current); recentTimerRef.current = null; }
     if (!pendingRef.current || !userRef.current) return;
+    // One save at a time. A save that is already running will resend when it
+    // finishes because pendingRef is still true, so a second request can never
+    // race it with the same version number (which caused avoidable 409 replies).
+    if (savingRef.current) return;
     pendingRef.current = false;
+    savingRef.current = true;
     patchSync({ state: 'saving', error: null });
-    for (let attempt = 0; attempt < MAX_SAVE_TRIES; attempt++) {
-      const sent = dataRef.current;
-      let res = await api('/api/data', { method: 'PUT', body: { data: sent, version: versionRef.current } });
-      if (res.status === 409 && res.data && res.data.conflict) {
-        // Another browser saved first. Join its copy with this browser's copy so no
-        // training record is lost, then save the merge on top of the server version.
-        const remote = normalizeData(res.data.data || {});
-        const merged = mergeProgress(baseRef.current, dataRef.current, remote);
-        versionRef.current = res.data.version;
-        baseRef.current = cloneProgress(remote);
-        dataRef.current = merged;
-        setData(merged);
-        noticeRef.current = 'Your progress was open in another browser too. Both copies were combined. No sessions were lost.';
-        continue;
-      }
-      if (res.ok) {
-        versionRef.current = res.data.version;
-        // Remember what the server now holds, for the next three-way merge.
-        baseRef.current = cloneProgress(sent);
-        if (pendingRef.current) {
-          scheduleSave();
-        } else {
-          patchSync({ state: 'idle', error: null, notice: noticeRef.current });
+    try {
+      for (let attempt = 0; attempt < MAX_SAVE_TRIES; attempt++) {
+        const sent = dataRef.current;
+        let res = await api('/api/data', { method: 'PUT', body: { data: sent, version: versionRef.current }, keepalive });
+        if (res.status === 409 && res.data && res.data.conflict) {
+          // Another browser saved first. Join its copy with this browser's copy so no
+          // training record is lost, then save the merge on top of the server version.
+          const remote = normalizeData(res.data.data || {});
+          const merged = mergeProgress(baseRef.current, dataRef.current, remote);
+          versionRef.current = res.data.version;
+          baseRef.current = cloneProgress(remote);
+          dataRef.current = merged;
+          setData(merged);
+          noticeRef.current = 'Your progress was open in another browser too. Both copies were combined. No sessions were lost.';
+          continue;
         }
+        if (res.ok) {
+          versionRef.current = res.data.version;
+          // Remember what the server now holds, for the next three-way merge.
+          baseRef.current = cloneProgress(sent);
+          if (pendingRef.current) {
+            scheduleSave();
+          } else {
+            patchSync({ state: 'idle', error: null, notice: noticeRef.current });
+          }
+          return;
+        }
+        pendingRef.current = true;
+        patchSync({ state: 'error', error: res.data.error || 'Could not save your progress. Check your connection.' });
         return;
       }
       pendingRef.current = true;
-      patchSync({ state: 'error', error: res.data.error || 'Could not save your progress. Check your connection.' });
-      return;
+      patchSync({ state: 'error', error: 'Could not save your progress after several tries. Your changes are still in this tab. Reload to try again.' });
+    } finally {
+      savingRef.current = false;
     }
-    pendingRef.current = true;
-    patchSync({ state: 'error', error: 'Could not save your progress after several tries. Your changes are still in this tab. Reload to try again.' });
+  };
+
+  // Wait for an in-flight save and for any changes queued behind it. Used by
+  // logout, account deletion and export so they never run ahead of a save.
+  const flushFully = async () => {
+    await flush();
+    while (savingRef.current) await new Promise((resolve) => setTimeout(resolve, 25));
+    if (pendingRef.current) return flushFully();
+    return undefined;
   };
 
   const scheduleSave = () => {
@@ -643,13 +665,12 @@ export function AppProvider({ children }) {
   }, []);
 
   // Send any waiting save when the tab goes to the background or closes.
-  useEffect(() => {
-    const onHide = () => { if (pendingRef.current) flush(); };
-    const onVis = () => { if (document.visibilityState === 'hidden') onHide(); };
-    window.addEventListener('pagehide', onHide);
-    document.addEventListener('visibilitychange', onVis);
-    return () => { window.removeEventListener('pagehide', onHide); document.removeEventListener('visibilitychange', onVis); };
-  }, []);
+  // The flush uses keepalive so a save in the 400 ms debounce window, or the
+  // 5 s recent-item batch, is not lost on a fast reload or tab close.
+  useEffect(() => bindHiddenFlush({
+    hasPending: () => pendingRef.current,
+    flush: (opts) => { flush(opts); },
+  }), []);
 
   const login = async (mail, pass) => {
     const res = await api('/api/auth/login', { method: 'POST', body: { email: mail, password: pass } });
@@ -690,7 +711,7 @@ export function AppProvider({ children }) {
   };
 
   const logout = async () => {
-    await flush();
+    await flushFully();
     await api('/api/auth/logout', { method: 'POST', body: {} });
     setAuthToken(null);
     resetAll();
@@ -753,7 +774,7 @@ export function AppProvider({ children }) {
   };
 
   const deleteAccount = async (password) => {
-    await flush();
+    await flushFully();
     const res = await api('/api/account', { method: 'DELETE', body: { password } });
     if (!res.ok) return res.data.error || 'Could not delete the account.';
     clearLocalProgress(userRef.current ? userRef.current.email : '');
@@ -763,7 +784,7 @@ export function AppProvider({ children }) {
   };
 
   const exportData = async () => {
-    await flush();
+    await flushFully();
     let res;
     try {
       res = await apiFetch('/api/account/export');

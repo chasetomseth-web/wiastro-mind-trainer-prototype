@@ -114,9 +114,9 @@ test.describe('Phase 3 launch readiness', () => {
     await page.goto('/app/account');
     await expect(page.getByRole('heading', { level: 1, name: 'Account settings' })).toBeVisible({ timeout: 20_000 });
     const footer = page.locator('footer');
-    await expect(footer.getByRole('link', { name: 'Privacy Policy' })).toBeVisible();
-    await expect(footer.getByRole('link', { name: 'Terms of Service' })).toBeVisible();
-    await expect(footer.getByRole('link', { name: 'Subscription & Cancellation Policy' })).toBeVisible();
+    await expect(footer.getByRole('link', { name: 'Privacy Policy', exact: true })).toBeVisible();
+    await expect(footer.getByRole('link', { name: 'Terms of Service', exact: true })).toBeVisible();
+    await expect(footer.getByRole('link', { name: 'Subscription & Billing Policy', exact: true })).toBeVisible();
 
     const accountSlider = page.getByLabel(/Session length in minutes/);
     await expect(accountSlider).toHaveAttribute('max', '10');

@@ -1,6 +1,6 @@
 # Stripe test-mode validation plan
 
-Status: **not run** in phases 3–7 because no Stripe test credentials or test prices exist in this environment. Live payments are off. Code paths are covered by mocked API tests (72 API tests pass). This document lists exactly what to run when test keys are supplied. No readiness percentage is assigned.
+Status: **not run** in phases 3–8 because no Stripe test credentials or test prices exist in this environment. Live payments are off (`/api/health` on 25 December 2026: `paymentsConfigured:false`, `paymentsEnabled:false`, `paymentsMode:"off"`). Code paths are covered by mocked API tests (72 API tests pass). This document lists exactly what to run when test keys are supplied. Phase 8 status summary: `docs/PHASE8_OPERATIONS_AND_ACCEPTANCE.md`. No readiness percentage is assigned.
 
 ## Exact configuration steps (owner action)
 

@@ -8,16 +8,16 @@ export const LOGIC_BANK = [
   // Tier 1 — direct deduction
   L(1, 1, 'All roses are flowers. All flowers need water. What follows?', 'All roses need water', ['All water is for roses', 'No roses need water', 'All roses are water'], 'Every rose is a flower, and every flower needs water, so every rose needs water.'),
   L(2, 1, 'If it rains, the ground is wet. The ground is not wet. What follows?', 'It did not rain', ['It rained', 'It might have rained', 'Nothing follows'], 'If rain always wets the ground, a dry ground rules out rain.'),
-  L(3, 1, 'Anna is taller than Ben. Ben is taller than Cara. Who is shortest?', 'Cara', ['Anna', 'Ben', 'Cannot tell'], 'The order from tallest is Anna, Ben, Cara.'),
+  L(3, 1, 'Anna is taller than Ben. Ben is taller than Cara. Who is shortest?', 'Cara', ['Anna', 'Ben', 'Cannot tell'], 'Anna is taller than Ben, and Ben is taller than Cara, so the order from tallest to shortest is Anna, then Ben, then Cara. Cara is the shortest.'),
   L(4, 1, 'Mia is left of Leo. Leo is left of Noah. Who is in the middle?', 'Leo', ['Mia', 'Noah', 'Nobody'], 'The order from left to right is Mia, Leo, Noah.'),
-  L(5, 1, 'Which word does not belong: apple, pear, carrot, plum?', 'carrot', ['apple', 'pear', 'plum'], 'Carrot is a vegetable; the others are fruit.'),
-  L(6, 1, 'Which is the odd one out: square, circle, triangle, cube?', 'cube', ['square', 'circle', 'triangle'], 'The others are flat shapes; a cube is solid.'),
+  L(5, 1, 'Which word does not belong: apple, pear, carrot, plum?', 'carrot', ['apple', 'pear', 'plum'], 'Carrot is a vegetable that grows in the ground, while apple, pear and plum are fruits. The odd one out is the carrot because it belongs to a different food group.'),
+  L(6, 1, 'Which is the odd one out: square, circle, triangle, cube?', 'cube', ['square', 'circle', 'triangle'], 'Square, circle and triangle are flat two-dimensional shapes. A cube is a solid three-dimensional shape, so it is the odd one out.'),
   L(7, 1, 'Books are on shelf A or shelf B. They are not on shelf A. Where are they?', 'Shelf B', ['Shelf A', 'Both shelves', 'Cannot tell'], 'With only two shelves and A ruled out, they must be on B.'),
   L(8, 1, 'Red is heavier than blue. Green is lighter than blue. Which is heaviest?', 'Red', ['Blue', 'Green', 'All equal'], 'Red is heavier than blue, and blue is heavier than green.'),
   L(9, 1, 'Which number comes next: 2, 6, 12, 20, 30, ?', '42', ['36', '40', '44'], 'The gaps grow by 2: +4, +6, +8, +10, then +12.'),
   L(10, 1, 'Which number comes next: 1, 1, 2, 3, 5, 8, ?', '13', ['11', '12', '14'], 'Each number is the sum of the two before it: 5 + 8 = 13.'),
   L(11, 1, 'A bat and ball cost £1.10 together. The bat costs £1 more than the ball. What does the ball cost?', '£0.05', ['£0.10', '£0.15', '£0.01'], 'If the ball is 5p, the bat is £1.05 and the total is £1.10.'),
-  L(12, 1, 'Which number comes next: 3, 6, 11, 18, ?', '27', ['25', '26', '28'], 'The gaps grow by 2: +3, +5, +7, then +9.'),
+  L(12, 1, 'Which number comes next: 3, 6, 11, 18, ?', '27', ['25', '26', '28'], 'Look at the gaps between the numbers: 3 to 6 is +3, 6 to 11 is +5, and 11 to 18 is +7. The gaps grow by 2 each time, so the next gap is +9 and 18 + 9 = 27.'),
 
   // Tier 2 — two-step reasoning
   L(13, 2, 'If all bloops are razzies and all razzies are lazzies, then:', 'All bloops are lazzies', ['All lazzies are bloops', 'No bloops are lazzies', 'Some bloops are not razzies'], 'A chain of two "all" statements carries through: bloops → razzies → lazzies.'),
@@ -27,11 +27,11 @@ export const LOGIC_BANK = [
   L(17, 2, 'Some students play chess. All chess players plan ahead. What must be true?', 'Some students plan ahead', ['All students plan ahead', 'No students plan ahead', 'All planners play chess'], 'The students who play chess also plan ahead, so at least some students do.'),
   L(18, 2, 'If the key is in the bag, the door opens. The door does not open. Where is the key?', 'Not in the bag', ['In the bag', 'In the door', 'Cannot tell'], 'If the key were in the bag, the door would open. So it is not in the bag.'),
   L(19, 2, 'Every ticket has a number. This card has no number. What follows?', 'This card is not a ticket', ['This card is a ticket', 'This card has a number', 'Every card is a ticket'], 'Having a number is necessary for a ticket; without one it is not a ticket.'),
-  L(20, 2, 'A team won more games than B, and B won more than C. C won 4. What is the smallest number A could have won?', '6', ['5', '7', '4'], 'B must have won at least 5 and A at least 6.'),
+  L(20, 2, 'A team won more games than B, and B won more than C. C won 4. What is the smallest number A could have won?', '6', ['5', '7', '4'], 'C won 4 games. B won more than C, so B won at least 5. A won more than B, so A won at least 6. The smallest number A could have won is 6.'),
   L(21, 2, 'All cups on the shelf are clean. The blue cup is on the shelf. What follows?', 'The blue cup is clean', ['The blue cup is dirty', 'All clean cups are blue', 'No cup is clean'], 'The blue cup belongs to the group of cups on the shelf, and every cup in that group is clean.'),
   L(22, 2, 'If today is Wednesday, what day is it 10 days from now?', 'Saturday', ['Friday', 'Sunday', 'Monday'], '10 days is one week plus 3 days: Wednesday + 3 = Saturday.'),
-  L(23, 2, 'A number is doubled, then 5 is added. The result is 17. What was the number?', '6', ['5', '7', '11'], 'Work backwards: 17 − 5 = 12, and 12 ÷ 2 = 6.'),
-  L(24, 2, 'Three friends have different ages. Jo is older than Kim. Kim is older than Lee. Who is the youngest?', 'Lee', ['Jo', 'Kim', 'Cannot tell'], 'The order from oldest is Jo, Kim, Lee.'),
+  L(23, 2, 'A number is doubled, then 5 is added. The result is 17. What was the number?', '6', ['5', '7', '11'], 'Work backwards from 17. Undo the "+5" by subtracting 5: 17 − 5 = 12. Undo the "doubled" by halving: 12 ÷ 2 = 6. Check: 6 × 2 + 5 = 17.'),
+  L(24, 2, 'Three friends have different ages. Jo is older than Kim. Kim is older than Lee. Who is the youngest?', 'Lee', ['Jo', 'Kim', 'Cannot tell'], 'Jo is older than Kim, and Kim is older than Lee. From oldest to youngest the order is Jo, then Kim, then Lee, so Lee is the youngest.'),
 
   // Tier 3 — conditional and set reasoning
   L(25, 3, 'All members who travel by train arrive by noon. Priya arrived at 1 pm. What follows?', 'Priya did not travel by train', ['Priya travelled by train', 'Priya drove', 'All travellers arrive after noon'], 'Arriving by noon is required for train travellers. A 1 pm arrival rules out travel by train; it does not show how she travelled.'),
@@ -45,7 +45,7 @@ export const LOGIC_BANK = [
   L(33, 3, 'A box contains only red and green balls. A ball is drawn and is not red. What follows?', 'It is green', ['It is red', 'It could be blue', 'The box has no red balls'], 'With only red and green possible, not red means green.'),
   L(34, 3, 'If the meeting is short, we finish early. We did not finish early. What follows?', 'The meeting was not short', ['The meeting was short', 'We skipped the meeting', 'It ended late'], 'A short meeting guarantees finishing early, so not finishing early rules out a short meeting.'),
   L(35, 3, 'All poets in the club read essays. Some essay readers write novels. Mina is a poet in the club. What follows?', 'Mina reads essays', ['Mina writes novels', 'Mina does not read essays', 'Every essay reader is a poet'], 'Mina is a poet in the club, and every poet in the club reads essays. The novel clue does not link to Mina.'),
-  L(36, 3, 'Three runners finish a race. Bo finishes before Cal. Cal finishes before Dee. No ties are allowed. Who finishes last?', 'Dee', ['Bo', 'Cal', 'Cannot tell'], 'With no ties, the order is Bo, Cal, Dee.'),
+  L(36, 3, 'Three runners finish a race. Bo finishes before Cal. Cal finishes before Dee. No ties are allowed. Who finishes last?', 'Dee', ['Bo', 'Cal', 'Cannot tell'], 'Bo finishes before Cal, and Cal finishes before Dee. With no ties, the order is Bo first, Cal second, and Dee last.'),
 
   // Tier 4 — multi-premise and quantitative logic
   L(37, 4, 'If the server is down, the website is unavailable. If the website is unavailable, customers cannot order. Customers can order. What follows?', 'The server is up', ['The server is down', 'The website is unavailable', 'Customers ordered by phone'], 'Work backwards: ordering means the site was available, which means the server was up.'),
@@ -81,7 +81,7 @@ export const LOGIC_BANK = [
   L(63, 1, 'Nina is shorter than Omar. Omar is shorter than Pia. Who is tallest?', 'Pia', ['Nina', 'Omar', 'Cannot tell'], 'The order from shortest to tallest is Nina, Omar, Pia.'),
   L(64, 1, 'Ben is to the right of Cara. Cara is to the right of Dan. Who is leftmost?', 'Dan', ['Ben', 'Cara', 'Nobody'], 'The order from left to right is Dan, Cara, Ben.'),
   L(65, 1, 'Which item does not belong: hammer, saw, drill, carrot?', 'carrot', ['hammer', 'saw', 'drill'], 'A carrot is a vegetable; the other three are tools.'),
-  L(66, 1, 'Which number comes next: 5, 10, 15, 20, ?', '25', ['21', '24', '30'], 'Each number is 5 more than the one before.'),
+  L(66, 1, 'Which number comes next: 5, 10, 15, 20, ?', '25', ['21', '24', '30'], 'The numbers go up by 5 each time: 5, 10, 15, 20. Add 5 to 20 to get the next number, 25.'),
   L(67, 1, 'A pencil and an eraser cost 70p together. The pencil costs 50p more than the eraser. What does the eraser cost?', '10p', ['20p', '15p', '5p'], 'If the eraser is 10p, the pencil is 60p and the total is 70p.'),
   L(68, 1, 'Which material does not belong with the others: copper, iron, silver, plastic?', 'plastic', ['copper', 'iron', 'silver'], 'Copper, iron and silver are metals; plastic is not.'),
 
@@ -92,7 +92,7 @@ export const LOGIC_BANK = [
   L(72, 2, 'Every parcel with a red label is urgent. This parcel is not urgent. What follows?', 'It does not have a red label', ['It has a red label', 'It has a blue label', 'Every urgent parcel has a red label'], 'A red label always means urgent. A parcel that is not urgent cannot have a red label.'),
   L(73, 2, 'Lina scored higher than Mo. Mo scored higher than Tariq. Tariq scored 70. Scores are whole numbers. What is the smallest score Lina could have?', '72', ['70', '71', '73'], 'Mo must score at least 71, so Lina must score at least 72.'),
   L(74, 2, 'If today is Friday, what day will it be 12 days from now?', 'Wednesday', ['Tuesday', 'Thursday', 'Saturday'], '12 days is one week plus 5 days. Friday plus 5 days is Wednesday.'),
-  L(75, 2, 'A number is tripled, then 4 is added. The result is 22. What was the number?', '6', ['5', '7', '9'], 'Work backwards: 22 − 4 = 18, and 18 ÷ 3 = 6.'),
+  L(75, 2, 'A number is tripled, then 4 is added. The result is 22. What was the number?', '6', ['5', '7', '9'], 'Work backwards from 22. Undo the "+4" by subtracting 4: 22 − 4 = 18. Undo the "tripled" by dividing by 3: 18 ÷ 3 = 6. Check: 6 × 3 + 4 = 22.'),
   L(76, 2, 'Some musicians read music. Everyone who reads music practises daily. What follows?', 'Some musicians practise daily', ['All musicians practise daily', 'No musician reads music', 'All daily practisers are musicians'], 'The musicians who read music also practise daily, so at least some musicians practise daily.'),
 
   // Tier 3 — conditional and set reasoning (set 2)
