@@ -52,17 +52,17 @@ A throwaway production account (`acceptance.full.1798216047083@example.com`) was
 ### Change made
 - Split the authenticated app out of the public entry bundle with `React.lazy` and `Suspense` in `src/App.jsx`, moving protected routes to `src/AppShell.jsx` and the shared loader to `src/Loading.jsx`.
 - Public reset-password and verify-email pages are lazy loaded too, so the public entry does not pull in game code.
-- Added Rollup manual chunks in `vite.config.js` so `src/games.jsx` (all 16 engines) is a separate `game-engines` chunk loaded only when the authenticated app or a page that uses the engines loads.
+- Added Rollup manual chunks in `vite.config.js` so `src/games.jsx` (all 16 engines) is a separate `game-engines` chunk loaded only when the authenticated app or a page that uses the engines loads. Shared small modules (game limits, anti-repetition helpers, clock) live in a small `shared-core` chunk; `store.jsx` imports limits from `src/gameConstants.js` instead of `games.jsx` so the public entry does not pull engine code.
 - Preserved the existing branded loading screen as the lazy-load fallback. No functionality or visual styling changed.
 
 ### Build sizes (local production build)
 
 | Asset | Before | After |
 |---|---|---|
-| Entry JS | `index` 894.28 kB (gzip 274.58 kB), single chunk, Vite warning | `index` 222.15 kB (gzip 71.22 kB) + `vendor` 165.39 kB (gzip 53.83 kB) |
-| Authenticated app shell | in entry | `AppShell` 153.50 kB (gzip 38.87 kB), lazy |
-| Game engines | in entry | `game-engines` 298.42 kB (gzip 96.44 kB), lazy |
-| Extra / reset / verify pages | in entry | `extraPages` 57.80 kB (gzip 17.77 kB), lazy |
+| Entry JS | `index` 894.28 kB (gzip 274.58 kB), single chunk, Vite warning | `index` 222.19 kB (gzip 71.24 kB) + `vendor` 165.39 kB (gzip 53.83 kB) + `shared-core` 3.53 kB (gzip 1.40 kB) |
+| Authenticated app shell | in entry | `AppShell` 153.54 kB (gzip 38.89 kB), lazy |
+| Game engines | in entry | `game-engines` 295.04 kB (gzip 95.32 kB), lazy |
+| Extra / reset / verify pages | in entry | `extraPages` 57.84 kB (gzip 17.79 kB), lazy |
 | CSS | `index` 116.27 kB (gzip 23.28 kB) | unchanged |
 
 The Vite chunk-size warning is gone. Initial public JS download is lower because the 16 engines and the authenticated shell are not in the entry chunk. No load-time speed improvement is claimed here without a field or lab measurement.

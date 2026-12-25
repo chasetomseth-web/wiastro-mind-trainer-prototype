@@ -1,6 +1,6 @@
 import React, { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { GAMES, GAME_MAP, SKILLS, SKILL_MAP, COURSES, ALL_LESSONS, ARTICLES, DECKS, ACHIEVEMENTS, CHALLENGES } from './data.js';
-import { START_LEVEL, MAX_LEVEL } from './games.jsx';
+import { START_LEVEL, MAX_LEVEL } from './gameConstants.js';
 import { api, apiFetch, setAuthToken } from './api.js';
 import { readLocalProgress, clearLocalProgress } from './migrate.js';
 import { mergeProgress, cloneProgress } from './merge.js';

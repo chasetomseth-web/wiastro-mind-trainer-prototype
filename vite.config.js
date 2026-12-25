@@ -29,6 +29,7 @@ export default defineConfig({
         // Keep the 16 game engines out of the public entry bundle. They load
         // with the authenticated app and the assessment pages that use them.
         manualChunks(id) {
+          if (id.includes('/src/gameConstants.js') || id.includes('/src/antiRepetition.js') || id.includes('/src/clock.js')) return 'shared-core';
           if (id.includes('/src/games.jsx')) return 'game-engines';
           if (id.includes('node_modules')) return 'vendor';
         },

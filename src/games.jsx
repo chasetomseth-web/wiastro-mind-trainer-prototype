@@ -9,9 +9,8 @@ import { setTimeoutPaused, clearTimeoutPaused, requestFrame, cancelFrame, now as
    Two correct answers in a row move the game level up one.
    A wrong answer resets the streak but keeps the current level.
    These game points do not raise the Player Level on Home. */
-export const START_LEVEL = 3;
-export const MAX_LEVEL = 10;
-export const SESSION_TRIALS = 12;
+import { START_LEVEL, MAX_LEVEL, SESSION_TRIALS } from './gameConstants.js';
+export { START_LEVEL, MAX_LEVEL, SESSION_TRIALS };
 export const pointsForLevel = (level) => 10 + 2 * level;
 const clampLevel = (l) => {
   if (l === undefined || l === null || l === '') return START_LEVEL;
