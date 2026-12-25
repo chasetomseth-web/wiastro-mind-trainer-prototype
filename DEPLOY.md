@@ -293,3 +293,13 @@ their progress follows.
 - **D1:** no new migration. `skillAssessments` is stored in the existing progress JSON document and merged by id.
 - **Live checks:** `/api/health` still shows `paymentsConfigured:false`, `paymentsEnabled:false`, `paymentsMode:"off"`; `/app/assessment` returns 200; live bundle contains "12-skill check", the non-clinical disclaimer, "Use weakest two as my focus" and `skill-assessment`. Read-only live browser smoke: landing redirects to login with a password field; `/app/assessment` redirects to login when signed out; no page errors.
 - **Not run live:** a signed-in full check against production. The full two-check journey ran in the local browser test against the local Worker, and in the GitHub Actions E2E gate before deploy.
+
+## Phase 5 Batch 2 deployment record (25 December 2026)
+
+- **Source commit:** `71fa377` (content banks, pattern families, math explanations, anti-repetition, tests, docs). GitHub Actions run `51693000503` completed **success** (unit, API and full E2E gate, Pages build, mirror deploy) before production deploy.
+- **Production Worker:** unchanged at version `a3c0b01e-a393-4e5d-b933-8da7f7d57f93` (frontend and progress JSON only; no API change). Rollback target unchanged: `1a6cb61d-f439-4f11-9a19-d5f7a9714162`.
+- **Production Pages:** deployment `618b7eb7-2f13-4276-929e-37c03b4985ab`, source `71fa377`, bundle `assets/index-ClRfwO8d.js` (759,305 bytes). **Rollback target:** `40ea8146-62e5-4b84-bb0f-1a82869d57a6` (Batch 1).
+- **D1:** no new migration. Anti-repetition history is stored in the existing progress JSON document under `antiRepetition` and merged per bank on sync.
+- **Live checks:** after about one minute of Pages custom-domain propagation, `https://app.wiastro.com/` served `assets/index-ClRfwO8d.js`. The live bundle contains `antiRepetition`, the new passage "The bakery queue", the math explanation path and `enginenote`. `/api/health` still shows `paymentsConfigured:false`, `paymentsEnabled:false`, `paymentsMode:"off"`. Read-only live browser smoke: landing redirects to login with a password field; `/app/assessment` redirects to login when signed out; no page errors.
+- **Not run live:** a signed-in session against production. Anti-repetition persistence, reload and second session ran in `e2e/antiRepeat.spec.js` against the local Worker and in the GitHub Actions E2E gate; changed-engine browser tests passed locally.
+- **Status:** Batch 2 is a tested checkpoint, not complete against the 100–300-items-per-applicable-exercise target. Details in `docs/CONTENT_AND_ANTI_REPETITION.md`.
