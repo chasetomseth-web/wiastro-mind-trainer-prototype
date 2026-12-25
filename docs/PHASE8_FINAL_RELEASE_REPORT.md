@@ -39,7 +39,7 @@ Date: 25 December 2026. This report separates what is completed and verified, wh
 - Self-hosted Inter and Fraunces fonts; removed the external Google Fonts stylesheet; converted display logo to WebP (20 KiB) and added a 64 px favicon; removed the large favicon download.
 - Split the public landing page from the app store, catalog, legal pages and authenticated app. Public entry JS fell from 243 KiB raw / 77 KiB gzip to 35 KiB raw / 11 KiB gzip; public CSS from 116 KiB to ~71 KiB.
 - Moved loader styles into the base stylesheet, removing a loading-screen layout jump (CLS 0.1385 dropped to 0 on dashboard and analytics).
-- Lighthouse production homepage: mobile performance 94 (Phase 7: 90), FCP 2.0 s (2.5), LCP 2.9 s (3.1), TBT 10 ms (50), CLS 0 (0), Speed Index 2.1 s (2.5), transfer 252 KiB (419); accessibility 100, Best Practices 100, SEO 100. Desktop performance 100, LCP 0.5 s, CLS 0.006, TBT 0 ms.
+- Lighthouse production homepage on the final deployment: mobile performance 93 (range 93–94; Phase 7: 90), FCP 2.2 s (2.5), LCP 2.6 s (range 2.6–2.9 s; Phase 7: 3.1), TBT 130 ms (range 10–130 ms; Phase 7: 50), CLS 0 (0), Speed Index 2.2 s (2.5), transfer 252 KiB (419); accessibility 100, Best Practices 100, SEO 100. Desktop performance 100, LCP 0.8 s, CLS 0.006, TBT 0 ms. Run-to-run mobile variance is noted in `docs/PHASE8_PERFORMANCE.md`.
 - Authenticated cold-load measurements (headless Chromium, local network, desktop and mobile): LCP 456–996 ms and CLS 0 on dashboard, exercise library, gameplay intro, daily plan, assessments and progress analytics. Evidence: `docs/phase8-evidence/auth-performance.json`, `screenshots/phase8/pages/`.
 - Full report and remaining opportunities: `docs/PHASE8_PERFORMANCE.md`.
 
@@ -67,7 +67,9 @@ Full local suite (`node e2e/run.mjs --workers=6`): 76 cases, **68 passed, 7 skip
 
 ### 1.9 Production deployment and live verification
 
-{{DEPLOY_RESULT}}
+- Production Pages deployment: `1ff63a18-5b36-49c8-b888-86cd29deb347`, branch `main`, source commit `a2d5a08` (plus a docs-only follow-up commit). Rollback target: `65bafb5c-6de3-4148-be15-4ba1b1732edd` or Phase 7 `8bac643b-b3b4-471e-bb76-b22356d1c169`.
+- Worker: unchanged in Phase 8. Live production Worker version `807b017a-6031-4659-87de-1e18912c0291`; rollback `a3c0b01e-a393-4e5d-b933-8da7f7d57f93`.
+- Live checks after deploy: `/api/health` returned `{"ok":true,"env":"production","emailConfigured":true,"paymentsConfigured":false,"paymentsEnabled":false,"paymentsMode":"off"}`. Signed-out `/app` redirected to `/login`. Homepage loaded at 390 px with no page errors; Inter and Fraunces loaded; images came from `logo.webp` and `favicon.png` was used. All nine legal routes returned HTTP 200; `/terms` rendered the Terms heading with Fitness Boise, the Garden City address and the 18+ wording. Production D1 user count after all throwaway tests: 0. The content audit confirmed 502 bank items, 126 exercises, 16 engines, 12 skills, 0 weak explanations and 0 name flags.
 
 ## 2. Completed but awaiting external verification
 
@@ -99,7 +101,7 @@ Full local suite (`node e2e/run.mjs --workers=6`): 76 cases, **68 passed, 7 skip
 - Legal policies have not been reviewed by a qualified lawyer, and several policy sections describe features not built yet (leaderboards, public posts/UGC ownership and moderation, age confirmation).
 - Professional content review and sign-off are not complete.
 - Manual screen-reader and physical-device tests are not complete; WebKit/Safari and Edge are untested.
-- Mobile Lighthouse LCP is 2.9 s, still above the 2.5 s "good" threshold (improved from 3.1 s). Authenticated write routes still have no per-IP rate limit.
+- Mobile Lighthouse LCP is 2.6–2.9 s, not reliably under the 2.5 s "good" threshold (improved from 3.1 s). Authenticated write routes still have no per-IP rate limit.
 - No field Core Web Vitals from real users are available.
 
 ## 5. Optional post-launch improvements

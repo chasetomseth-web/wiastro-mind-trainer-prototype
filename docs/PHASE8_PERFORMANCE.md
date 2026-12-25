@@ -22,23 +22,25 @@ Phase 7 baseline: mobile Lighthouse performance 90, FCP 2.5 s, LCP 3.1 s, TBT 50
 
 Raw reports: `e2e-artifacts/lighthouse-mobile-phase8-final.json`, `e2e-artifacts/lighthouse-desktop-phase8-final.json` (build output, ignored by git). Command: Lighthouse 12.6.1 CLI, headless Chromium (`--headless=new`), default mobile emulation and desktop preset, URL `https://app.wiastro.com/`.
 
-| Metric | Mobile Phase 7 | Mobile Phase 8 | Desktop Phase 7 | Desktop Phase 8 |
+Numbers below are from the final deployment (`a2d5a08`, Pages deployment `1ff63a18-5b36-49c8-b888-86cd29deb347`). Mobile Lighthouse varies between runs on the same build; the earlier run on this build family scored performance 94 with LCP 2.9 s and TBT 10 ms.
+
+| Metric | Mobile Phase 7 | Mobile Phase 8 (final run) | Desktop Phase 7 | Desktop Phase 8 (final run) |
 |---|---:|---:|---:|---:|
-| Performance score | 90 | **94** | 99 | **100** |
+| Performance score | 90 | **93** (range 93–94) | 99 | **100** |
 | Accessibility | 100 | 100 | 100 | 100 |
 | Best Practices | 100 | 100 | 100 | 100 |
 | SEO | 100 | 100 | 100 | 100 |
-| FCP | 2.5 s | 2.0 s | 0.6 s | 0.5 s |
-| LCP | 3.1 s | 2.9 s | 0.8 s | 0.5 s |
-| TBT | 50 ms | 10 ms | 0 ms | 0 ms |
+| FCP | 2.5 s | 2.2 s | 0.6 s | 0.5 s |
+| LCP | 3.1 s | 2.6 s (range 2.6–2.9 s) | 0.8 s | 0.8 s |
+| TBT | 50 ms | 130 ms (range 10–130 ms) | 0 ms | 0 ms |
 | CLS | 0 | 0 | 0.041 | 0.006 |
-| Speed Index | 2.5 s | 2.1 s | 0.8 s | 0.5 s |
+| Speed Index | 2.5 s | 2.2 s | 0.8 s | 0.5 s |
 | Total transfer | 419 KiB | 252 KiB | 419 KiB | 252 KiB |
 
 ### What this means
 
-- Mobile performance is 94 with FCP 2.0 s, TBT 10 ms, CLS 0 and Speed Index 2.1 s. LCP at 2.9 s is still above Lighthouse's "good" threshold of 2.5 s (it was 3.1 s). On the throttled mobile profile the LCP element is the hero lead paragraph; its remaining delay is mostly render delay (CSS + React paint + text swap), not network byte weight.
-- Desktop reaches 100 performance with LCP 0.5 s, CLS 0.006 and TBT 0 ms.
+- Mobile performance is 93–94 with FCP 2.0–2.2 s, CLS 0 and 252 KiB total transfer. LCP improved from 3.1 s to 2.6–2.9 s. It is now close to, but not reliably under, Lighthouse's "good" threshold of 2.5 s. On the throttled mobile profile the LCP element is the hero lead paragraph; its remaining delay is mostly render delay (CSS + React paint + text swap), not network byte weight.
+- Desktop reaches 100 performance with LCP 0.5–0.8 s, CLS 0.006 and TBT 0 ms.
 - Further mobile LCP work would need deeper changes such as inlining critical hero CSS or removing the webfont swap on the LCP text. That is listed as an optional post-launch improvement to avoid changing the visual design late in this phase.
 - These are lab results in headless Chromium. Real-device field data is not available yet.
 
@@ -63,7 +65,7 @@ Script: `scripts/phase8-auth-performance.mjs`. It registers a throwaway producti
 
 ## 4. Remaining opportunities (not blocking this phase)
 
-- Mobile Lighthouse LCP 2.9 s (target ≤ 2.5 s): inline critical hero CSS or remove the font swap on the LCP paragraph, or use a smaller subsetted font.
+- Mobile Lighthouse LCP 2.6–2.9 s (target ≤ 2.5 s): inline critical hero CSS or remove the font swap on the LCP paragraph, or use a smaller subsetted font.
 - Cloudflare Web Analytics beacon (~10 KiB) loads on the landing page; keep it only if wanted.
 - Further split `AppShell` / `game-engines` chunks if authenticated cold loads matter on slow networks.
 - Field Core Web Vitals from real users are not collected yet.
