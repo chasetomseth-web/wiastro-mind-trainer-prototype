@@ -328,9 +328,10 @@ their progress follows.
 
 ## Phase 5 Batch 3 app redesign deployment record (25 December 2026)
 
-- **Source commit:** _filled after push_ (premium app theme, auth redesign, dashboard hero, game countdown/results polish, icon set, docs).
-- **CI:** _filled after GitHub Actions completes_.
-- **Production Pages:** _filled after deploy_. **Rollback target:** `cdc80df0-13a9-4e60-b506-04565f188d2e` (landing page deploy).
-- **Worker / D1:** unchanged. No API or schema changes; payments remain disabled.
-- **Live checks:** _filled after live verification_.
-- **Status:** Batch 3 visual redesign implemented and deployed as a checkpoint. Not declared complete: secondary screens/all 16 engines need a screen-by-screen human visual pass, and manual device/accessibility testing remains. Readiness estimate 95% (development estimate).
+- **Source commit:** `228f238` (premium app theme, icon set, auth redesign, dashboard hero, game countdown/results polish, docs and screenshot set; first commit `9a33ae0`). The follow-up fix `228f238` restarts the 5-second recent-item save debounce per item so each drill's keys batch into one cloud save; it was needed because the full E2E gate failed the `dataSaves <= 4` anti-repetition assertion with 5 saves when a drill crossed the timer boundary. Local anti-repeat test passed after the fix.
+- **CI:** run `51712200879` completed **success** for `228f238` (unit 185, API 71, full desktop + mobile Playwright suite, Pages build and mirror). Earlier attempts on `9a33ae0` failed only that anti-repetition save-count assertion (68 passed, 1 failed).
+- **Production Pages:** deployment `ae8f30de-8145-4711-8f22-ec70451ecd39`, source `228f238`, bundle `assets/index-DISXHuuY.js`, CSS `assets/index-CzG7jKAD.css`. **Rollback target:** `cdc80df0-13a9-4e60-b506-04565f188d2e` (landing page deploy).
+- **Production Worker:** unchanged at version `a3c0b01e-a393-4e5d-b933-8da7f7d57f93`; rollback unchanged `1a6cb61d-f439-4f11-9a19-d5f7a9714162`. No API or schema changes. **D1:** no new migration.
+- **Live checks (signed out, Playwright + curl):** `https://app.wiastro.com/` stays on `/` and shows the landing H1 "Build a daily brain habit in 10 minutes, without paying a dime."; `/login` shows the new H1 "Train sharper. Every day." with email field and Log in button; `/login?mode=register` shows "Create your account"; `/app` redirects to `/login`; no page errors. Screenshot `screenshots/after/live-login.png`. Live bundle `assets/index-DISXHuuY.js` contains "Train sharper", "Start training", "GET READY", `dash-hero` and `premium-auth`. `/api/health` shows `paymentsConfigured:false`, `paymentsEnabled:false`, `paymentsMode:"off"`.
+- **Not run live:** signed-in production flow. Login/register, onboarding, game and profile journeys ran in local browser checks and the full GitHub Actions E2E gate against the local Worker with production-equivalent code.
+- **Status:** Batch 3 visual redesign implemented and deployed as a checkpoint. Not declared complete: secondary screens and all 16 engine boards still need a screen-by-screen visual pass, and manual device/accessibility testing remains. Readiness estimate 95% (development estimate, not verified launch readiness).

@@ -29,7 +29,7 @@ Date: 25 December 2026. Status: **implemented and locally checked; visual audit 
 - Exercise intro has clearer section markers, a bigger Start drill primary action and a looping demo box.
 - New keyboard/timer-safe countdown (3-2-1-GO, about 1.5 s) between intro and engine mount; runs before the round key is created, so no scoring logic changes.
 - Results screen has a trophy badge, large score, clear personal-best state and the existing next-step actions and disclaimer.
-- No engine, scoring, adaptive difficulty, anti-repetition, assessment, personalization, save-batching or API code was changed. `GamePage` only adds `data-skill`/`data-engine`, classes, icons, and the countdown phase.
+- No engine, scoring, adaptive difficulty, anti-repetition, assessment, personalization or API logic was changed. Only the recent-item cloud save timer was changed from a fixed 5-second window to a per-item 5-second debounce, so a drill that lasts over 5 seconds still batches all its item keys into one save (found by the full E2E gate). `GamePage` only adds `data-skill`/`data-engine`, classes, icons, and the countdown phase.
 - Onboarding keeps the existing logic and 10-step structure (required by automated journey tests); visual hierarchy, progress and controls are rebuilt in CSS.
 
 ## Screens covered by the new system
@@ -61,7 +61,7 @@ Not visually inspected one by one: every secondary screen at every width, pre/po
   - `landing.spec.js`: 6 passed.
   - `layout.spec.js`, `accounts.spec.js`, `accessibility.spec.js`, `antiRepeat.spec.js`: passed after fixing empty logo alt text; one transient login error and one anti-repeat wait race were re-run and passed.
   - Custom Playwright width audit: 54 URL/width combinations at 375, 430, 768, 1024, 1440, 1920 px; zero horizontal-overflow failures. Main pages pass 320px overflow and axe checks in `accessibility.spec.js`.
-- Full browser regression suite (all specs, desktop + mobile) runs in GitHub Actions after push; result recorded in `DEPLOY.md`.
+- Full browser regression suite (all specs, desktop + mobile): GitHub Actions run `51712200879` succeeded on `228f238` (68 E2E tests passed after the recent-item batching fix). Deployment and live check details are in `DEPLOY.md`.
 
 ## Known limits and outstanding work
 
