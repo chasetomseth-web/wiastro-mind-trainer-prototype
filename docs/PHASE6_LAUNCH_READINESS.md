@@ -124,6 +124,10 @@ See [PHASE6_CONTENT_REVIEW.md](PHASE6_CONTENT_REVIEW.md) for the full review.
 - Legal review/business identity sign-off.
 - Restore-drill window and public launch timing.
 
-## 8. Contact sheet
+## 8. Final deployment and live check
+
+The final bundle-split build is deployed as Pages `8e02d2f9-d749-4309-9a27-7e1af6ca3dd9` from commit `0cfce96` (CI run `51818118339`, success). Live HTML preloads only the entry, vendor, shared-core and CSS assets; `game-engines` is not preloaded on the landing page. A final signed-in smoke account (deleted afterward) loaded the dashboard, started Visual Search and loaded a 404 page with no page errors. Rollback target is `79a49055-523f-4b28-8349-2dedfc8b186b`. See `DEPLOY.md` for ids and details.
+
+## 9. Contact sheet
 
 The 16-engine contact sheet is at `screenshots/after/engines-contact-sheet-desktop.png` and `screenshots/after/engines-contact-sheet-mobile.png`. It is the same Batch 3 sheet; Phase 6 did not change engine visuals.
