@@ -894,9 +894,10 @@ export function AppProvider({ children }) {
     setData(next);
     if (userRef.current) {
       pendingRef.current = true;
-      if (!recentTimerRef.current) {
-        recentTimerRef.current = setTimeout(() => { recentTimerRef.current = null; flush(); }, 5000);
-      }
+      // Restart the short debounce for each new item. All item keys from one drill
+      // then go to the cloud in a single save, even when the drill lasts over 5 s.
+      if (recentTimerRef.current) clearTimeout(recentTimerRef.current);
+      recentTimerRef.current = setTimeout(() => { recentTimerRef.current = null; flush(); }, 5000);
     }
   };
 
