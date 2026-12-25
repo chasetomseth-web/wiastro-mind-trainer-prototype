@@ -335,3 +335,26 @@ their progress follows.
 - **Live checks (signed out, Playwright + curl):** `https://app.wiastro.com/` stays on `/` and shows the landing H1 "Build a daily brain habit in 10 minutes, without paying a dime."; `/login` shows the new H1 "Train sharper. Every day." with email field and Log in button; `/login?mode=register` shows "Create your account"; `/app` redirects to `/login`; no page errors. Screenshot `screenshots/after/live-login.png`. Live bundle `assets/index-DISXHuuY.js` contains "Train sharper", "Start training", "GET READY", `dash-hero` and `premium-auth`. `/api/health` shows `paymentsConfigured:false`, `paymentsEnabled:false`, `paymentsMode:"off"`.
 - **Not run live:** signed-in production flow. Login/register, onboarding, game and profile journeys ran in local browser checks and the full GitHub Actions E2E gate against the local Worker with production-equivalent code.
 - **Status:** Batch 3 visual redesign implemented and deployed as a checkpoint. Not declared complete: secondary screens and all 16 engine boards still need a screen-by-screen visual pass, and manual device/accessibility testing remains. Readiness estimate 95% (development estimate, not verified launch readiness).
+
+
+## Phase 5 Batch 3 final visual audit and signed-in acceptance (25 December 2026)
+
+- **Source commit:** `7eb995d` (per-engine board styles, 4-step onboarding, trophy SVG icons, centred loading state, full-width 404 action, mobile play focus, audit screenshots and contact sheets; docs/evidence follow-up commit).
+- **CI:** run `51719567167` completed **success** for `7eb995d` (unit 185, API 71, full desktop + mobile Playwright suite, build, Pages mirror).
+- **Production Pages:** deployment `79a49055-523f-4b28-8349-2dedfc8b186b`, source `7eb995d`, live bundle `assets/index-SCDr4PmQ.js`, CSS `assets/index-CPYcUMWy.css`. **Rollback target:** `ae8f30de-8145-4711-8f22-ec70451ecd39` (previous Batch 3 checkpoint).
+- **Production Worker:** unchanged at version `a3c0b01e-a393-4e5d-b933-8da7f7d57f93`; rollback unchanged `1a6cb61d-f439-4f11-9a19-d5f7a9714162`. No API or schema changes. **D1:** no new migration.
+- **Live signed-in acceptance (throwaway production account `acceptance.1798171214207@example.com`, now deleted):** Playwright on `https://app.wiastro.com` verified:
+  - registration through `/login?mode=register` to `/welcome`;
+  - all four onboarding steps with goal "Improve memory", five self-assessment answers and starting level, ending on `/app`;
+  - dashboard hero and today's plan (Start training, streak card);
+  - fit-test intro and entry into the first game ("Flow Shift", Step 2 of 6);
+  - 12-skill assessment intro, start at question 1 of 12, and exit;
+  - a full Visual Search drill (12/12 correct, score 300) to the session result;
+  - cloud save confirmed by `/api/account/export`: `setup.done` true, focus `working-memory`, one saved session `visual-search`;
+  - Progress and Analytics screenshots, page reload, logout through Account, login again, and dashboard restore;
+  - production cleanup with `DELETE /api/account`: HTTP 200, and the used session then returned HTTP 401.
+  - Screenshots: `screenshots/after/live-*.png` (register/onboarding, onboarding goals and start level, dashboard, baseline entry, game result, progress, analytics, login, returning dashboard, login-again dashboard).
+- **Not run live:** the full ~10-minute baseline fit-test battery and the full 12-skill assessment were not completed on production; production checks covered their intro, first active step and exit paths. Their gameplay/saving paths are covered by local and CI browser tests. No production data remains from the acceptance account.
+- **Payments:** `/api/health` still reports `paymentsConfigured:false`, `paymentsEnabled:false`, `paymentsMode:"off"`. Payments stayed disabled.
+- **Remaining limits:** visual review used Chromium screenshots at desktop and mobile widths, not physical devices, Safari or Firefox. Manual screen-reader/keyboard device testing, legal review, real Stripe test-mode validation and human editorial review remain open.
+- **Status:** Batch 3 final visual and functional acceptance review is complete for the scope above. No readiness percentage is assigned.
