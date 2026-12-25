@@ -86,17 +86,17 @@ npx wrangler pages deploy dist --project-name wiastro-mind-trainer --branch main
 
 Then check the live site (see "Verify a deployment").
 
-## Current live releases (24 December 2026)
+## Current live releases (25 December 2026)
 
 | Piece | Live value |
 |---|---|
-| Production Worker | `wiastro-api-prod`: code version `937a00db-5877-4308-98f5-0f96a0ffdf5f` (Phase 3, commit `a203c78`); current version `7b471746-f8f2-46f6-b7c5-487cef42181c` (same code after adding secret `REMINDER_SIGNING_KEY`; `RESEND_API_KEY` was already set). Health: `emailConfigured: true`, `paymentsConfigured: false`, `paymentsEnabled: false`, `paymentsMode: off`. Cron `0 19 * * *` (reminders, production only, verified + opted-in users). **Rollback target:** `892b7e63-c31a-4fbb-892d-50bcba8aa9fe` (Phase 2). |
-| Production Pages | `app.wiastro.com`, deployment `cb0b78db-20c1-4598-a671-6169a5e8cd21` (branch `main`, source `a203c78`, Phase 3). **Rollback target:** `a54b38db-fb48-4345-ba9d-5d3e2f8a0532` (Phase 2). |
+| Production Worker | `wiastro-api-prod`: version `807b017a-6031-4659-87de-1e18912c0291` (Phase 7, source `09e13b3`). Health: `emailConfigured: true`, `paymentsConfigured: false`, `paymentsEnabled: false`, `paymentsMode: off`. Cron `0 19 * * *` (reminders plus daily ops cleanup). **Rollback target:** `a3c0b01e-a393-4e5d-b933-8da7f7d57f93` (Phase 6). See the Phase 7 deployment record below. |
+| Production Pages | `app.wiastro.com`, deployment `8bac643b-b3b4-471e-bb76-b22356d1c169` (branch `main`, source `c98b744`, Phase 7). **Rollback target:** `3510c5a1-cb15-4fce-be58-b19ce76b5090` (Phase 7 first deploy) or Phase 6 `8e02d2f9-d749-4309-9a27-7e1af6ca3dd9`. See the Phase 7 deployment record below. |
 | Dev Worker | `wiastro-api` version `599e5b10-d944-4424-b2fb-287b9a52b770` (Phase 3, commit `a203c78`). **Rollback target:** `f5425c20-0ea3-4d56-a73a-207eeeeee3e0`. |
 | Preview Pages | `preview.wiastro-mind-trainer.pages.dev`, deployment `de6eacd9-0ecc-4bb0-9074-e491de0185a4` (branch `preview`, source `a203c78`). **Rollback target:** `44f603ea-2a39-44d4-a475-c9b8597404cf`. |
-| Production D1 | `0001_init.sql`, `0002_billing.sql`, `0003_ops_reminders.sql` applied; 0 users after Phase 3 smoke test (deleted) |
+| Production D1 | `0001_init.sql`, `0002_billing.sql`, `0003_ops_reminders.sql`, `0004_ops_cleanup.sql` applied; 0 users after Phase 7 spaced-repetition cleanup (deleted). Time Travel bookmark recorded in `docs/PHASE7_FINAL_LAUNCH_HARDENING.md`. |
 | Dev D1 | `0001_init.sql`, `0002_billing.sql`, `0003_ops_reminders.sql` applied; local E2E accounts only live in this workspace's `.wrangler/state` |
-| Payments | Closed: no Stripe secrets set, `PAYMENTS_ENABLED` not set. Live Worker version can be rolled back without undoing the additive migrations. |
+| Payments | Closed: no Stripe secrets set, `PAYMENTS_ENABLED` not set; `/api/health` reports `paymentsConfigured:false`, `paymentsEnabled:false`, `paymentsMode:"off"`. |
 | Reminders | Prod secret `REMINDER_SIGNING_KEY` set (value not stored in git). Cron runs daily at 19:00 UTC; sends only to production, verified, opted-in users who have no session that UTC day. |
 
 New commits after these builds can be docs-only; if a commit changes frontend or Worker code,
@@ -371,3 +371,20 @@ their progress follows.
 - **Live check:** `https://app.wiastro.com` HTML preloads only entry, vendor, shared-core and CSS; it does not preload `game-engines`. A final signed-in smoke account loaded the dashboard, assets `AppShell` + `game-engines` + `extraPages` on demand, started Visual Search and loaded a 404 page with no page errors; the account was deleted (HTTP 200). `/api/health` still reports `paymentsConfigured:false`, `paymentsEnabled:false`, `paymentsMode:"off"`.
 - **Not run live:** full Stripe test-mode validation (no test credentials), real-mailbox password reset (example.com returned 502), spaced-repetition card review, next-day plan regeneration, physical cross-browser/device and manual screen-reader passes. See `docs/PHASE6_LAUNCH_READINESS.md` and `docs/PHASE6_OPERATIONS_REVIEW.md`.
 - **Status:** Phase 6 validation and deployment complete for the scope recorded, with the open items listed above. Payments remain disabled. No readiness percentage is assigned.
+
+
+## Phase 7 launch hardening deployment record (25 December 2026)
+
+- **Commits and CI:** `09e13b3` (spaced-repetition live check, forgot-password privacy fix, ops cleanup, Phase 7 docs, robots.txt, meta, Firefox runner) passed GitHub Actions run `51831855419` (unit/API/E2E, build, Pages mirror). Follow-up `cb68d388` (landing contrast tokens, single preconnected Google Fonts link in `index.html`) failed CI on a flaky keyboard test: `e2e/accessibility.spec.js` focused the Log in button before the auth check enabled it. The test now waits for the button to be enabled. Final commit `c98b744` passed CI run `51835396456` (unit 185, API 72, full desktop + mobile Playwright, build, Pages mirror).
+- **Production Worker:** `wiastro-api-prod` deployed at version `807b017a-6031-4659-87de-1e18912c0291` (source `09e13b3`). Changes: `POST /api/auth/forgot-password` returns the generic 200 reply when Resend delivery fails (failure still logged in `ops_events`); daily scheduled `cleanupOperationalData` deletes expired `rate_limits` and `ops_events` older than 90 days. `npm run db:migrate:prod` → "No migrations to apply". Cron `0 19 * * *`. **Rollback target:** `a3c0b01e-a393-4e5d-b933-8da7f7d57f93` (Phase 6); earlier `1a6cb61d-f439-4f11-9a19-d5f7a9714162`.
+- **Production Pages:** final deployment `8bac643b-b3b4-471e-bb76-b22356d1c169` (branch `main`, source `c98b744`). Live assets: entry `assets/index-DpfnDC2O.js`, `vendor-CREt2ROA.js`, `shared-core-D5oybzN6.js`; lazy `AppShell-BVNr_E9P.js`, `game-engines-h_lWoPe4.js`, `extraPages-CACyuwKt.js`; CSS `assets/index-CSGGzcxa.css`. First Phase 7 deploy was `3510c5a1-cb15-4fce-be58-b19ce76b5090` (source `09e13b3`, meta description + robots.txt). **Rollback target:** `3510c5a1-cb15-4fce-be58-b19ce76b5090` (works with the Phase 7 Worker); Phase 6 target `8e02d2f9-d749-4309-9a27-7e1af6ca3dd9`.
+- **Frontend changes:** meta description; `robots.txt`; landing muted/cyan/emerald text tokens darkened to pass WCAG AA contrast; Google Fonts loaded once via a combined stylesheet link with preconnect instead of three CSS `@import` chains. No layout, copy, gameplay, or design component was redesigned.
+- **Live checks (after final deploy):**
+  - Worker health: `{"ok":true,"env":"production","emailConfigured":true,"paymentsConfigured":false,"paymentsEnabled":false,"paymentsMode":"off"}`.
+  - `POST /api/auth/forgot-password` for `acceptance.sr-check@example.com` returned HTTP 200 with the generic message (Resend failure logged in ops, no account created).
+  - `https://app.wiastro.com/` serves the meta description, preconnect/combined font link, entry `index-DpfnDC2O.js` and CSS `index-CSGGzcxa.css`; `/robots.txt` returns 200.
+  - Signed-out `https://app.wiastro.com/app` redirected to `https://app.wiastro.com/login` (heading "Train sharper. Every day.") with no page errors.
+  - Homepage loaded in desktop 1440 px and mobile 390 px with no page errors; fresh full-page screenshots at `screenshots/phase7/fresh-homepage-desktop.png` and `fresh-homepage-mobile.png`.
+- **Lighthouse (production homepage, Lighthouse 12.6.1, headless Chromium):** mobile performance 90, accessibility 100, best practices 100, SEO 100 (FCP 2.5 s, LCP 3.1 s, TBT 50 ms, CLS 0); desktop performance 99, accessibility 100, best practices 100, SEO 100 (FCP 0.6 s, LCP 0.8 s, TBT 0 ms, CLS 0.041). Details and limits in `docs/PHASE7_FINAL_LAUNCH_HARDENING.md` section 9.
+- **Spaced-repetition live acceptance:** throwaway account `acceptance.sr.1798223612499@example.com` completed custom and built-in deck reviews, Again requeue, Hard/Good/Easy intervals, reload persistence and cloud export; deleted through the UI. Production tables then held 0 users, 0 user_data, 0 sessions, 0 email_tokens. Evidence: `docs/phase7-evidence/spaced-repetition-live-result.json`.
+- **Status:** Phase 7 fixes are deployed and the live application was verified for the checks above. Payments remain disabled. Remaining blockers (real-mailbox email test, Stripe test-mode validation, external uptime/alerting, off-site backup schedule, physical-device and screen-reader testing, legal and content sign-off) are open and listed in `docs/PHASE7_RELEASE_CANDIDATE.md`. No readiness percentage is assigned.

@@ -6,8 +6,9 @@ Date: 25 December 2026. All images are in `screenshots/phase7/` unless shown oth
 |---|---|---|
 | 16-engine contact sheet — desktop | [contact-sheet-16-engines-desktop.png](../screenshots/phase7/contact-sheet-16-engines-desktop.png) | Same 4×4 Batch 3 sheet; engine visuals unchanged |
 | 16-engine contact sheet — mobile | [contact-sheet-16-engines-mobile.png](../screenshots/phase7/contact-sheet-16-engines-mobile.png) | Mobile board captures |
-| Current homepage — desktop | [homepage-desktop.png](../screenshots/phase7/homepage-desktop.png) | Captured from production on 25 Dec 2026 |
-| Current homepage — mobile | [homepage-mobile.png](../screenshots/phase7/homepage-mobile.png) | 390 px viewport |
+| Current homepage — desktop (final) | [fresh-homepage-desktop.png](../screenshots/phase7/fresh-homepage-desktop.png) | Captured from production on 25 Dec 2026 after the final Phase 7 contrast/font deploy |
+| Current homepage — mobile (final) | [fresh-homepage-mobile.png](../screenshots/phase7/fresh-homepage-mobile.png) | 390 px viewport, final Phase 7 deploy |
+| Homepage — earlier Phase 7 capture | [homepage-desktop.png](../screenshots/phase7/homepage-desktop.png) | Before the contrast token adjustment; kept for comparison |
 | Login — desktop | [login-desktop.png](../screenshots/phase7/login-desktop.png) | Current production |
 | Login — keyboard error state | [login-keyboard-error.png](../screenshots/phase7/login-keyboard-error.png) | Reached with Tab and Enter only |
 | Dashboard | [dashboard-desktop.png](../screenshots/phase7/dashboard-desktop.png) | Phase 6 production account, same build visuals |
@@ -32,5 +33,5 @@ Date: 25 December 2026. All images are in `screenshots/phase7/` unless shown oth
 ## Review notes
 
 - The contact sheets, dashboard, onboarding, assessment, analytics and gameplay captures show the accepted Batch 3 design. No visual regression was seen in the Phase 7 screenshots.
-- The homepage and login screenshots are new. The dashboard and app-screen captures are from the Phase 6 production acceptance pass, which used the same frontend build as this release (no app UI code changed in Phase 7; `index.html` only adds a meta description and `public/robots.txt` is new).
+- The homepage and login screenshots are new. The final homepage captures (`fresh-homepage-*.png`) reflect the last Phase 7 change: landing muted, cyan and emerald text tokens were darkened slightly for WCAG AA contrast, and font loading moved to one preconnected link. No layout, copy, app-screen UI or gameplay code changed. The dashboard and app-screen captures are from the Phase 6 production acceptance pass, which used the same app-screen UI as this release.
 - Mobile contact sheet and homepage are mobile viewport captures, not physical-device photos.

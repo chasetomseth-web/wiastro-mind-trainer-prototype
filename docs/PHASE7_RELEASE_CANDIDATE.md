@@ -14,14 +14,15 @@ Date: 25 December 2026. Status: **release candidate for a free beta / soft launc
 | D1 restore drill (isolated) | Export → isolated D1 → 4 migrations, 9 tables, matching counts; temp files deleted. `docs/phase7-evidence/restore-drill.md` |
 | D1 Time Travel bookmark | Verified in production |
 | Rollback targets exist | Worker and Pages deployment lists checked |
-| Firefox automated browser checks | 15 passed, 2 skipped (landing, accounts, layout, accessibility with axe and 320 px) |
-| Chromium desktop and mobile automated checks | Existing full Playwright suite; Phase 7 changes passed build/unit/API checks; final CI run recorded in `DEPLOY.md` |
+| Firefox automated browser checks | 23 passed, 3 skipped in total (two subsets: landing/accounts/layout/accessibility 15 passed, 2 skipped; assessment/progress/antiRepeat/phase3 8 passed, 1 skipped; includes axe and 320 px) |
+| Chromium desktop and mobile automated checks | Full CI Playwright suite passed in GitHub Actions run `51835396456` for final commit `c98b744`; local changed-screen subset 32 passed, 2 skipped. A keyboard-test race was fixed by waiting for the Log in button to be enabled. |
 | Keyboard-only smoke (production) | Tab/Enter path homepage → login → error state, visible focus. `docs/phase7-evidence/keyboard-smoke-result.json` |
 | Automated accessibility checks | axe checks pass in Chromium and Firefox runs |
-| SEO basics | Meta description and `robots.txt` added |
+| SEO basics | Meta description and `robots.txt` added; Lighthouse SEO 100 on mobile and desktop |
+| Lighthouse lab audit (production homepage) | Mobile: performance 90, accessibility 100, best practices 100, SEO 100; LCP 3.1 s, TBT 50 ms, CLS 0. Desktop: performance 99, accessibility 100, best practices 100, SEO 100; LCP 0.8 s, TBT 0 ms, CLS 0.041. First pass found low contrast; landing text colors were darkened and fonts consolidated to one preconnected link. Details in `PHASE7_FINAL_LAUNCH_HARDENING.md` section 9 |
 | Content automated audit | 502 items and 126 exercises scanned; 0 draft markers, 0 option problems, 0 duplicate ids. `docs/PHASE7_CONTENT_REVIEW.md` |
 | Screenshots and contact sheets | `screenshots/phase7/`, indexed in `docs/PHASE7_PRODUCT_REVIEW.md` |
-| Production deployment of Phase 7 fixes | See `DEPLOY.md` Phase 7 record |
+| Production deployment of Phase 7 fixes | Worker `807b017a-6031-4659-87de-1e18912c0291`, Pages `8bac643b-b3b4-471e-bb76-b22356d1c169` (source `c98b744`); live health, forgot-password 200, robots, meta and signed-out redirect checked. See `DEPLOY.md` Phase 7 record |
 
 ## B. Remaining launch blockers (critical for paid public launch)
 
@@ -50,7 +51,7 @@ Date: 25 December 2026. Status: **release candidate for a free beta / soft launc
 
 ## D. Post-launch improvements
 
-- Further split the app shell and engine chunks; convert logo images to WebP/AVIF; measure mobile Core Web Vitals over time.
+- Further split the app shell and engine chunks; convert logo images to WebP/AVIF; consider self-hosting or subsetting fonts to remove the render-blocking Google Fonts stylesheet; measure field Core Web Vitals after first users arrive.
 - External error tracking and richer ops dashboards; status/incident communication.
 - Add rate limits to authenticated write routes if traffic shows abuse.
 - Expand thin vocabulary and analogy explanations; remove legacy `QUIZ_BANK`; add content lint to CI.

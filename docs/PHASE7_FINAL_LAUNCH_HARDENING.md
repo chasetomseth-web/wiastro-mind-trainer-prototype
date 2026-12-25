@@ -36,7 +36,7 @@ Limit found: the app waits 400 ms after a rating before sending the save. In-app
 | Error alerting | **Partly done** | Sanitized error capture (`/api/client-errors`, ops events, admin ops view) works and is tested. Worker cron now cleans expired rate limits and ops events older than 90 days (new code and API test). No external pager/alert email exists yet; owner must choose a destination. |
 | Automated D1 backups and retention | **Platform backup verified; off-site schedule open** | D1 Time Travel bookmark verified: `00000020-00000000-0000514c-13eb1229fb5386e7ade02091589e3181`. Time Travel is on by default (7 days Free / 30 days Paid; confirm plan). Off-site scheduled export needs an owner storage decision. |
 | Database restore drill | **Passed (isolated)** | Exported production, imported into a separate temporary D1 config with a different id and local storage, verified 4 migrations, 9 tables and matching row counts, then deleted the export and state. Production had 0 user rows at drill time, so a restored-user login check remains for after launch. Details: `docs/phase7-evidence/restore-drill.md`. |
-| Rollback procedures | **Verified targets exist** | Worker deployments list shows `a3c0b01e-a393-4e5d-b933-8da7f7d57f93` (current) and rollback target `1a6cb61d-f439-4f11-9a19-d5f7a9714162`. Pages deployments list shows current `8e02d2f9-d749-4309-9a27-7e1af6ca3dd9`, previous `79a49055-523f-4b28-8349-2dedfc8b186b` and earlier builds. No live rollback was performed. |
+| Rollback procedures | **Verified targets exist** | After the Phase 7 deploy, Worker deployments list shows `807b017a-6031-4659-87de-1e18912c0291` (current) with rollback target `a3c0b01e-a393-4e5d-b933-8da7f7d57f93` (Phase 6) and earlier `1a6cb61d-f439-4f11-9a19-d5f7a9714162`. Pages deployments list shows `8bac643b-b3b4-471e-bb76-b22356d1c169` (current) with rollback target `3510c5a1-cb15-4fce-be58-b19ce76b5090` (Phase 7 first deploy) and Phase 6 `8e02d2f9-d749-4309-9a27-7e1af6ca3dd9`. No live rollback was performed. Commands are in `DEPLOY.md`. |
 | Rate limits review | **Reviewed; one gap open** | Limited routes: register 20/h, login 30/15 min, verify 60/h, resend 10/h, forgot 10/h, reset 30/h, checkout 30/h, client errors 20/h. Authenticated write routes (`PUT /api/data`, account update/password/delete/export, admin) have no per-IP limit. Session auth limits abuse; add limits if traffic warrants. |
 | Data retention and cleanup | **Improved** | Daily cron now deletes expired `rate_limits` rows and `ops_events` older than 90 days (`cleanupOperationalData` in `worker/src/index.js`, API test added). Privacy Policy wording still needs the legal review listed in `LEGAL_REVIEW.md`. |
 | Email failure handling | **Fixed** | `POST /api/auth/forgot-password` now returns the same generic 200 reply for known, unknown and failed-delivery addresses. The delivery failure is still recorded in `ops_events` (route `reset`) and admin ops. This removes the account-existence signal during email outages. Resend-verification still returns 502 to the signed-in user so they know to retry. Tests updated. |
@@ -65,7 +65,7 @@ Limit found: the app waits 400 ms after a rating before sending the save. In-app
 |---|---|---|
 | Chromium (desktop) | **Automated pass** | Existing CI/local Playwright suite. Phase 7 build and tests rerun. |
 | Chromium (mobile profile) | **Automated pass** | Pixel 7 Chromium profile in CI/local suite. Not a physical phone. |
-| Firefox (desktop, real engine) | **Automated pass** | Installed Firefox 1589 with extracted libraries; ran `landing`, `accounts`, `layout`, `accessibility` specs: **15 passed, 2 skipped**, including axe and 320 px overflow checks. |
+| Firefox (desktop, real engine) | **Automated pass** | Installed Firefox 1589 with extracted libraries; ran two subsets: `landing`, `accounts`, `layout`, `accessibility` (**15 passed, 2 skipped**) and `assessment`, `progress`, `antiRepeat`, `phase3` (**8 passed, 1 skipped**). Total: **23 passed, 3 skipped**, including axe and 320 px overflow checks. |
 | WebKit / Safari engine | **Not completed** | WebKit browser downloaded, but the host lacks system libraries and the headless shell could not start even after extracting dependencies. Not a Safari pass. |
 | Microsoft Edge | **Not tested** | No Edge on this Linux host. Edge is Chromium-based; no separate run. |
 | iOS Safari / Android Chrome | **Not tested on physical devices** | Only viewport/device-profile simulation in Chromium and Firefox. |
@@ -76,11 +76,12 @@ Limits: testing on this host is automated/headless. Physical-device testing for 
 
 ## 5. Performance validation (Lighthouse and load)
 
-See the Lighthouse section at the end of this report (run against production after deploy). Changes made in Phase 7:
-- Added `<meta name="description">` to `index.html` for SEO.
+Lighthouse 12.6.1 ran against the final production homepage (`https://app.wiastro.com/`, signed out) in headless Chromium with the Playwright Chrome build, after the last Phase 7 Pages deploy. Numbers are in section 9. Changes made in Phase 7:
+- Added `<meta name="description">` to `index.html` for SEO and a short meta description that shows in search results.
 - Added `public/robots.txt` (blocks `/app/` and `/account`).
-- No visual or gameplay changes.
-- Phase 6 bundle split remains: entry `index` 222 kB (gzip 71 kB) + vendor + shared-core; lazy `AppShell` and `game-engines`; CSS 116 kB. No new assets were added beyond robots.txt and the meta tag.
+- First Lighthouse pass scored accessibility 96 because landing mini-labels and muted stat labels were below WCAG AA contrast (3.45–4.31:1). Darkened `--lp-muted` (#64748b → #475569), `--lp-cyan` (#0891b2 → #0e7490), `--lp-green` (#059669 → #047857) and the matching hard-coded brand/check colors in `src/landing.css`. Layout, copy and gameplay did not change.
+- Font loading: removed three CSS `@import` Google Fonts chains from `src/landing.css`, `src/styles.css` and `src/appTheme.css`; added one combined stylesheet link and two `preconnect` hints in `index.html`. This removed a render-blocking CSS-to-CSS chain and duplicate font requests.
+- Phase 6 bundle split remains: entry `index` 222 kB (gzip 71 kB) + vendor + shared-core; lazy `AppShell` and `game-engines`; CSS 116 kB. No new product assets were added beyond robots.txt. Fresh signed-out homepage screenshots were captured from production after the change (`screenshots/phase7/fresh-homepage-desktop.png`, `fresh-homepage-mobile.png`).
 
 ## 6. Content quality
 
@@ -96,7 +97,7 @@ Screenshots are indexed in `docs/PHASE7_PRODUCT_REVIEW.md` and saved under `scre
 
 ## 8. Release candidate status
 
-See `docs/PHASE7_RELEASE_CANDIDATE.md` for the separated checklist: completed and verified, remaining launch blockers, owner approvals required, and post-launch improvements. Automated checks for the release: `npm run test:web` (185 passed), `npm run test:api` (72 passed), `npm run build` (passed), Firefox cross-browser subset (passed), production spaced-repetition acceptance (passed and cleaned up), restore drill (passed). Live deploy details are in `DEPLOY.md`.
+See `docs/PHASE7_RELEASE_CANDIDATE.md` for the separated checklist: completed and verified, remaining launch blockers, owner approvals required, and post-launch improvements. Automated checks for the release: `npm run test:web` (185 passed), `npm run test:api` (72 passed), `npm run build` (passed), full local Playwright subset for the changed screens (`landing`, `layout`, `accessibility`, `accounts` on desktop and mobile: 32 passed, 2 skipped), Firefox cross-browser subsets (23 passed, 3 skipped in total), production spaced-repetition acceptance (passed and cleaned up), restore drill (passed). GitHub Actions CI run `51835396456` succeeded for final commit `c98b744` (unit, API, full desktop + mobile browser suite, build, Pages mirror); the previous Phase 7 run `51831855419` succeeded for `09e13b3`. One CI flake was fixed in `e2e/accessibility.spec.js`: the keyboard login test now waits for the Log in button to be enabled before it focuses it, because the initial auth check can keep it disabled under load. Live deploy details are in `DEPLOY.md`.
 
 ### Remaining critical blockers before paid public launch
 
@@ -109,4 +110,43 @@ See `docs/PHASE7_RELEASE_CANDIDATE.md` for the separated checklist: completed an
 
 ## 9. Lighthouse results
 
-_Recorded below after the production deploy in this phase._
+Tool: Lighthouse 12.6.1, production `https://app.wiastro.com/` signed-out homepage, headless Chromium (Playwright build), default Lighthouse mobile emulation and `--preset=desktop`. Raw reports: `e2e-artifacts/lighthouse-mobile-final.json` and `e2e-artifacts/lighthouse-desktop-final.json` (ignored build output, regenerate with the command below).
+
+| Category / metric | Mobile (after fix) | Desktop (after fix) | Mobile (first pass) | Desktop (first pass) |
+|---|---|---|---|---|
+| Performance | **90** | **99** | 85 | 97 |
+| Accessibility | **100** | **100** | 96 | 96 |
+| Best Practices | **100** | **100** | 100 | 100 |
+| SEO | **100** | **100** | 100 | 100 |
+| First Contentful Paint | 2.5 s | 0.6 s | 2.6 s | 0.9 s |
+| Largest Contentful Paint | 3.1 s | 0.8 s | 3.2 s | 1.0 s |
+| Total Blocking Time | 50 ms | 0 ms | 230 ms | 0 ms |
+| Cumulative Layout Shift | 0 | 0.041 | 0 | 0.036 |
+| Speed Index | 2.5 s | 0.8 s | 2.6 s | 0.9 s |
+| Total page weight | 419 KiB | 419 KiB | 385 KiB | 385 KiB |
+
+Interpretation and limits:
+- Mobile lab performance is 90. LCP 3.1 s is in the "needs improvement" range (good is 2.5 s or less) under Lighthouse's simulated slow 4G / mid-tier phone throttling. TBT 50 ms and CLS 0 are in the good range.
+- Desktop lab performance is 99 with LCP 0.8 s, TBT 0 ms and CLS 0.041.
+- Remaining Lighthouse findings: the external Google Fonts stylesheet is still render-blocking, some CSS/JS is unused on first load, logo images could use modern formats, and the app DOM is large. These are recorded as post-launch improvements; no design or gameplay was changed.
+- Scope limit: only the signed-out homepage was measured with Lighthouse. The dashboard, assessment, gameplay and other signed-in screens were not Lighthouse-audited; their bundle sizes are recorded in Phase 6.
+- These are lab results, not field (real-user) Core Web Vitals. No real-user traffic exists yet. Measure field data after the first users arrive.
+
+Reproduce:
+```bash
+npx --yes lighthouse@12.6.1 https://app.wiastro.com/ --quiet --output=json --output-path=lighthouse-mobile.json
+npx --yes lighthouse@12.6.1 https://app.wiastro.com/ --preset=desktop --quiet --output=json --output-path=lighthouse-desktop.json
+```
+
+## 10. Production deploy and live verification
+
+- **Worker:** production version `807b017a-6031-4659-87de-1e18912c0291` (source `09e13b3`). Includes generic forgot-password 200 on delivery failure and daily cleanup of expired rate limits and `ops_events` older than 90 days. No pending D1 migrations. Rollback target: `a3c0b01e-a393-4e5d-b933-8da7f7d57f93`.
+- **Pages:** production deployment `8bac643b-b3b4-471e-bb76-b22356d1c169` (source `c98b744`). Entry `assets/index-DpfnDC2O.js`, CSS `assets/index-CSGGzcxa.css`. Earlier Phase 7 deploy `3510c5a1-cb15-4fce-be58-b19ce76b5090` (source `09e13b3`). Rollback target: `3510c5a1-cb15-4fce-be58-b19ce76b5090` (or Phase 6 `8e02d2f9-d749-4309-9a27-7e1af6ca3dd9`).
+- **Live checks after deploy:**
+  - `GET /api/health` → `paymentsConfigured:false`, `paymentsEnabled:false`, `paymentsMode:"off"`, `emailConfigured:true`, `env:"production"`.
+  - `POST /api/auth/forgot-password` with `acceptance.sr-check@example.com` → HTTP 200 with the same generic message as an unknown address; the Resend delivery failure is logged in ops. No account is created.
+  - `https://app.wiastro.com/` HTML has the meta description, combined font link with preconnect, and the new entry/CSS hashes. `/robots.txt` returns 200.
+  - Signed-out `https://app.wiastro.com/app` redirects to `https://app.wiastro.com/login`; heading "Train sharper. Every day."; no page errors.
+  - Signed-out homepage loaded in desktop (1440 px) and mobile (390 px) viewports with no page errors; fresh full-page screenshots saved to `screenshots/phase7/fresh-homepage-desktop.png` and `fresh-homepage-mobile.png`.
+  - Read-only live checks did not add users; the earlier spaced-repetition account and its data were deleted before deploy. One forgot-password rate-limit row and one ops event were written by the live check and are covered by the daily cleanup.
+- **Not changed live:** payments remain off; no Stripe keys, no live checkout; no schema migration; no product feature or redesign.
