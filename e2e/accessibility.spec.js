@@ -66,7 +66,9 @@ test.describe('accessibility', () => {
     await page.keyboard.press('Tab');
     await expect(page.getByRole('button', { name: /Show password/i })).toBeFocused();
     await page.keyboard.press('Enter');
-    await page.getByRole('button', { name: 'Log in', exact: true }).focus();
+    const loginButton = page.getByRole('button', { name: 'Log in', exact: true });
+    await expect(loginButton).toBeEnabled();
+    await loginButton.focus();
     await page.keyboard.press('Enter');
     await expect(page.getByText(/do not match a WIASTRO account/i)).toBeVisible({ timeout: 10_000 });
 
