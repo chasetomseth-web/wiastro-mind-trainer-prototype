@@ -313,3 +313,14 @@ their progress follows.
 - **Live checks:** `https://app.wiastro.com/` served `assets/index-CCVCwITe.js`. The live bundle contains the new logic item text (logic-100), the new reading passage "The two queues at the clinic", `antiRepetition` and the `proc:` procedural bank prefix. `/api/health` shows `paymentsConfigured:false`, `paymentsEnabled:false`, `paymentsMode:"off"`. Read-only live browser smoke: `/` and `/app/assessment` redirect to login when signed out; password field present; no page errors.
 - **Not run live:** signed-in production session. Batched saves, reload persistence and changed procedural engines ran in local and GitHub Actions browser tests against the local Worker.
 - **Status:** Batch 2 content, logic audit, anti-repetition and validation complete. Attached landing-page HTML and Batch 3 visual redesign are not started. Readiness 92%.
+
+## Phase 5 Batch 3 landing-page deployment record (25 December 2026)
+
+- **Source commit:** `4efecca` (public landing page at `/`; register query support; landing tests, docs and before/after screenshots). GitHub Actions run `51703656421` completed **success** (web, API, full Playwright gate, Pages build and mirror).
+- **Production Worker:** unchanged at version `a3c0b01e-a393-4e5d-b933-8da7f7d57f93`. Rollback target unchanged: `1a6cb61d-f439-4f11-9a19-d5f7a9714162`.
+- **Production Pages:** deployment `cdc80df0-13a9-4e60-b506-04565f188d2e`, source `4efecca`, bundle `assets/index-DrrFwAYH.js` (892,581 bytes). **Rollback target:** `87f89196-bc59-4757-8074-7f2146fbd117`.
+- **D1:** no new migration.
+- **Live checks (signed out):** `https://app.wiastro.com/` stays on `/` (no redirect to login) and renders the public homepage. H1: "Build a daily brain habit in 10 minutes, without paying a dime." Header has "Log in" and register CTA points to `/login?mode=register`. `/privacy` loads the Privacy Policy. `/login?mode=register` shows "Create your account". No page errors. `/api/health` still shows `paymentsConfigured:false`, `paymentsEnabled:false`, `paymentsMode:"off"`.
+- **Bundle checks:** live bundle contains the headline, "Start Free Game", "How WiAstro works", the brain-training disclaimer and the register mode link.
+- **Not run live:** signed-in production flow. Signed-in landing link and interactive preview ran in local and CI browser tests.
+- **Status:** landing page implemented and live. Authenticated-app visual redesign and gameplay polish are still open; Batch 3 is not complete.
