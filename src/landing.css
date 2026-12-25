@@ -1,17 +1,15 @@
-@import url('https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@1,9..144,500;1,9..144,600&family=Inter:wght@400;500;600;700;800;900&display=swap');
-
 .lp {
   --lp-ink: #0f172a;
   --lp-body: #475569;
-  --lp-muted: #64748b;
+  --lp-muted: #475569;
   --lp-line: #e2e8f0;
   --lp-soft: #f8f7fc;
-  --lp-cyan: #0891b2;
+  --lp-cyan: #0e7490;
   --lp-cyan-bright: #22d3ee;
   --lp-violet: #6d28d9;
   --lp-violet-bright: #8b5cf6;
   --lp-amber: #d97706;
-  --lp-green: #059669;
+  --lp-green: #047857;
   min-height: 100vh;
   background: #ffffff;
   color: var(--lp-ink);
@@ -42,7 +40,7 @@
 .lp-brand { display: inline-flex; align-items: center; gap: 10px; color: var(--lp-ink); flex-shrink: 0; }
 .lp-brand-logo { width: 38px; height: 38px; border-radius: 50%; object-fit: contain; filter: drop-shadow(0 0 10px rgba(139, 92, 246, 0.35)); }
 .lp-brand-name { font-weight: 800; font-size: 19px; letter-spacing: -0.03em; white-space: nowrap; }
-.lp-brand-name span { color: #64748b; font-weight: 600; }
+.lp-brand-name span { color: #475569; font-weight: 600; }
 .lp-nav { display: flex; align-items: center; gap: 28px; margin-left: auto; }
 .lp-nav a { color: #475569; font-size: 14px; font-weight: 600; transition: color 0.15s ease; }
 .lp-nav a:hover { color: var(--lp-violet); }
@@ -283,7 +281,7 @@
 .lp-price span { font-size: 15px; color: var(--lp-muted); font-weight: 500; }
 .lp-free-list { list-style: none; padding: 0; margin: 0 0 26px; display: grid; gap: 12px; flex: 1; }
 .lp-free-list li { display: flex; align-items: flex-start; gap: 10px; }
-.lp-check { width: 19px; height: 19px; flex: 0 0 19px; color: #059669; margin-top: 2px; }
+.lp-check { width: 19px; height: 19px; flex: 0 0 19px; color: #047857; margin-top: 2px; }
 .lp-free-list strong { display: block; font-size: 14.5px; font-weight: 700; color: var(--lp-ink); }
 .lp-free-list small { display: block; font-size: 12.5px; color: var(--lp-body); line-height: 1.5; margin-top: 1px; }
 .lp-price-optional { border: 1px solid var(--lp-line); border-radius: 24px; padding: 28px; background: #fbfcff; display: flex; flex-direction: column; }
