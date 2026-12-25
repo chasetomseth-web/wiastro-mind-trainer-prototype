@@ -1,6 +1,6 @@
 # Phase 5 Batch 3 — Premium authenticated application redesign
 
-Date: 25 December 2026. Status: **implemented and locally checked; visual audit partly complete.** Batch 3 is not declared 100% complete because secondary screens and most engine variants were not reviewed one by one as screenshots.
+Date: 25 December 2026. Status: **final visual and functional acceptance review implemented, tested, and awaiting signed-in production verification.** This file records the final audit, gameplay identities, onboarding consolidation and remaining limits. No readiness percentage is assigned.
 
 ## Scope delivered
 
@@ -12,7 +12,7 @@ Date: 25 December 2026. Status: **implemented and locally checked; visual audit 
   - Dashboard: gradient hero ("what to train today"), prominent **Start training**, **See today's plan**, **Skill check**; real streak card; plan card with "Why this plan" note and up-next workout; brain note; weakest-skill drill; brain-at-a-glance; collections and continuation links. All values come from the existing real derived data (`derived.plan`, `summary`, `skillStats`).
   - Game page: engine-specific accent colour by skill (`data-skill`), stat cards, intro drill card, **new 3-2-1 countdown** before play, structured play card, celebratory results card with trophy badge, new-best styling.
   - Library, analytics, progress, account, assessments and secondary pages inherit the new cards, labels, inputs, buttons, pills, tabs and shadows.
-- Onboarding: `src/extraPages.jsx` markup is unchanged (10-step flow and all selectors preserved). `appTheme.css` restyles it as a focused gradient-topped setup card with progress bar, larger headings, chips, cards and option buttons. Birthdate remains optional; final questions keep "Skip remaining questions".
+- Onboarding: `src/extraPages.jsx` was rebuilt into a focused 4-step flow (see below), restyled with a gradient-topped card, progress bar, setup preview cards, chips, sliders and option cards. Birthdate remains optional and time zone is auto-detected.
 
 ## Design system
 
@@ -36,6 +36,55 @@ Date: 25 December 2026. Status: **implemented and locally checked; visual audit 
 
 Dashboard; daily plan and workout pages (shared cards/buttons); exercise library; game intro, countdown, play and result (all 16 engines use the new engine wrapper/feedback CSS); assessments and results (shared shell/cards/buttons); progress and analytics; skill profile; recommendations; achievements; onboarding; account settings; premium page; navigation, loading/empty/error states (shared classes); login, registration and password reset.
 
+## Final visual audit (25 December 2026)
+
+### Screens inspected
+- All 16 engine boards at 1440 px desktop and 390 px mobile: `screenshots/audit/engines/<slug>-desktop.png` and `<slug>-mobile.png`; contact sheets `screenshots/after/engines-contact-sheet-desktop.png` and `screenshots/after/engines-contact-sheet-mobile.png`.
+- Assessment introduction, a running question and the 12-skill result at desktop and mobile: `screenshots/audit/screens/assessment-*.png` (one full short check completed by the temporary audit spec and then deleted).
+- Premium, achievements, skill profile, For You recommendations, Personalize, daily plan, Train, workouts, memory, challenges, coach, Learn, Discover and Account at desktop and mobile: `screenshots/audit/screens/`.
+- All four onboarding steps at desktop and mobile: `screenshots/audit/screens/onboarding-1..4-*.png`.
+- Loading screen (`loading-desktop.png`), 404 (`not-found-desktop.png`), empty states on trophies/profile/analytics, and the login error state.
+- Before captures remain in `screenshots/before/`; the prior audit captures of the first-pass checks are the before state for the acknowledgement of fixes.
+
+### Defects found and fixed
+- Engine boards were clean but too similar and small on desktop. Added 16 distinct board styles in `src/appThemeAudit.css` (see below), larger boards, clearer play stages and mobile-specific scales.
+- Mobile play left the board below the fold after tapping Start drill. On narrow screens the page now hides duplicate stats/tags during play, scrolls to the play card and shows the whole board immediately.
+- Trophies rendered as empty boxes because unicode glyphs were missing from the font. Replaced with inline SVG icons and added gold earned-state styling.
+- Loading state was a bare card at the top of the page. Rebuilt as a centred brand card with spinner.
+- 404 action stretched across the full page. Direct page buttons now keep their own width.
+- Onboarding kept 10 steps including two long reading steps, demographics and optional fields split over three screens. Consolidated to 4 steps without losing goals, minutes, self-assessment score or starting level.
+- Onboarding step changes now scroll to top; slider values no longer show in the red required-field colour; start-level buttons use the full card width.
+- Assessment engine boards now inherit the same engine identities through a `.gamepage.assessment-engine` wrapper.
+
+### Engine identities added
+| Engine | Board identity |
+|---|---|
+| Mental Math | Lavender equation stage, large numeric answers |
+| Speed Match | Amber symbol cards, bold answer buttons |
+| Rule Switch | Violet reference stage, large shape pads |
+| Visual Search | Cyan search mat with white symbol tiles |
+| Sequence Logic | Emerald sequence panel, wide option cards |
+| Verbal Analogies | Warm paper card with serif italic prompt |
+| Mental Rotation | Framed indigo shape canvas, white option tiles |
+| Emotion Recognition | Rose scenario card, wide option cards |
+| Impulse Control | Oversized Stroop word board, focused colour choices |
+| N-Back | Deep indigo-to-teal letter tile and bold Match action |
+| Target Tracker | Dark-framed radar canvas |
+| Go No-Go | Soft indigo stage with large GO/STOP shapes |
+| Memory Matrix | Dark indigo grid with glowing cyan active cells |
+| Memory Match | Patterned lavender/cyan card backs, green matched state |
+| Sequence Recall | Dark indigo tile pad with glowing active tile |
+| Route Optimizer | Soft puzzle board with dark walls and amber goal |
+
+### Onboarding consolidation
+The flow is now 4 short steps (about 2 minutes):
+1. About you: name, optional birthdate, detected time zone, plus a three-item explanation of how setup works.
+2. Goals and time: goal chips, minutes per day and minutes per round.
+3. Quick self-assessment: the same five everyday focus and memory questions.
+4. Starting level and Finish setup, with a short baseline-check note and non-diagnosis reminder.
+
+Removed from onboarding: separate welcome screen, separate time-zone screen, two long reading steps, and optional gender/education/source questions. Those profile fields still exist with empty defaults in saved setup data. `e2e/helpers.js` and `e2e/accounts.spec.js` now walk the 4-step flow. Scoring, focus mapping, self-assessment scoring, settings and setup data shape are unchanged.
+
 ## Screenshots
 
 Before: `screenshots/before/` (dashboard, library, game intro/play, progress, analytics, account, login, onboarding at desktop/mobile).
@@ -47,13 +96,11 @@ After: `screenshots/after/` includes:
 - `login-desktop.png`, `register-desktop.png`, `register-mobile.png`, plus login/register responsive shots at selected widths
 - `library-desktop.png`, `library-mobile.png`, `progress-desktop.png`, `analytics-desktop.png`, `analytics-mobile.png`, `account-desktop.png`, `assessment-desktop.png`
 
-Visually inspected after screenshots: dashboard desktop/375/768/1920, game intro/countdown/play/result desktop, login desktop, register mobile, onboarding desktop/mobile, library desktop, analytics desktop. Fixes made from that review: auth back-link overlap, onboarding footer divider selector, mobile nav wrapping, logo alt text for accessibility tests.
-
-Not visually inspected one by one: every secondary screen at every width, pre/post-question assessment result screens, premium page, achievements, and all 16 engine boards. They share the new CSS layer and automated layout/accessibility checks pass, but they still need a human screenshot pass before Batch 3 is declared complete.
+Visually inspected after screenshots: dashboard desktop/375/768/1920, game intro/countdown/play/result desktop, login desktop, register mobile, onboarding desktop/mobile, library desktop, analytics desktop, plus the full final audit set listed above. Fixes made from the first review: auth back-link overlap, onboarding footer divider selector, mobile nav wrapping, logo alt text for accessibility tests.
 
 ## Automated verification (local)
 
-- Web unit tests: 185 passed (17 files).
+- Web unit tests: 185 passed (17 files); the final audit also ran the accounts journey against the new 4-step onboarding and local layout, accessibility, landing and anti-repeat checks (14 passed).
 - API tests: 71 passed (3 files) — see run below.
 - Production build passes (chunk-size warning remains, pre-existing).
 - Browser checks run locally on changed areas:
@@ -61,12 +108,12 @@ Not visually inspected one by one: every secondary screen at every width, pre/po
   - `landing.spec.js`: 6 passed.
   - `layout.spec.js`, `accounts.spec.js`, `accessibility.spec.js`, `antiRepeat.spec.js`: passed after fixing empty logo alt text; one transient login error and one anti-repeat wait race were re-run and passed.
   - Custom Playwright width audit: 54 URL/width combinations at 375, 430, 768, 1024, 1440, 1920 px; zero horizontal-overflow failures. Main pages pass 320px overflow and axe checks in `accessibility.spec.js`.
-- Full browser regression suite (all specs, desktop + mobile): GitHub Actions run `51712200879` succeeded on `228f238` (68 E2E tests passed after the recent-item batching fix). Deployment and live check details are in `DEPLOY.md`.
+- Full browser regression suite (all specs, desktop + mobile): run for the final audit commits — see `DEPLOY.md` for run ID and result. Deployment and live check details are also in `DEPLOY.md`.
 
 ## Known limits and outstanding work
 
-- Not all secondary screens/engine variants have been reviewed visually screen by screen.
-- Onboarding still has 10 steps because automated account journey tests expect "Step 1 of 10" and the full sequence; a shorter flow needs test and product changes together.
-- No human screen-reader, physical-device or manual keyboard-only pass.
+- Visual review was performed with automated Playwright screenshots on Chromium at desktop and mobile widths, not on physical devices or Safari/Firefox.
+- No human screen-reader or manual keyboard-only pass.
+- Legal review and real Stripe test-mode validation remain open.
 - Payments remain disabled; Stripe not activated.
-- Readiness estimate is a development estimate, not independent launch validation. Raised from 93% to **95%** for the authenticated redesign progress, not to 100%: outstanding items remain visual audit of all screens/engines, onboarding step reduction decision, legal review, real Stripe test-mode validation and manual accessibility/device testing.
+- No readiness percentage is assigned. Remaining blockers: real Stripe test-mode validation and payment approval, legal review, manual device/screen-reader checks, and human editorial review of content.

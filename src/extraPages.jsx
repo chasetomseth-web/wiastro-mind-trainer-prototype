@@ -4,6 +4,7 @@ import { useApp } from './store.jsx';
 import { SKILLS, SKILL_MAP, GAME_MAP, ARTICLES } from './data.js';
 import { ENGINES, START_LEVEL, SESSION_TRIALS, shuffle } from './games.jsx';
 import { api } from './api.js';
+import Icon from './Icon.jsx';
 import { FREE_FEATURES, PREMIUM_FEATURES, FREE_MAX_SESSION_MINUTES, PREMIUM_MAX_SESSION_MINUTES } from './entitlements.js';
 
 /* Setup (/welcome), the fit test, the three timed tests, the report, personalize and premium use the live copy.
@@ -20,8 +21,8 @@ function Head({ kicker, title, sub }) {
 }
 const pct = (x) => Math.round((x || 0) * 100) + '%';
 
-/* ================= /welcome — 10-step setup ================= */
-const SETUP_STEPS = 10;
+/* ================= /welcome — 4-step setup ================= */
+const SETUP_STEPS = 4;
 const GOALS = [
   'Keep my mind active and challenged',
   'Improve reasoning',
@@ -104,7 +105,7 @@ export function WelcomePage() {
   const [form, setForm] = useState({
     birthdate: '',
     name: user?.name || '',
-    timezone: '',
+    timezone: TZ_DETECTED,
     goals: [],
     dailyGoal: 20,
     roundLength: 8,
@@ -144,171 +145,101 @@ export function WelcomePage() {
     });
     nav('/app');
   };
+  useEffect(() => { window.scrollTo(0, 0); }, [step]);
   const next = () => { if (step < SETUP_STEPS - 1) setStep(step + 1); else finish(); };
   const back = () => setStep((s) => Math.max(0, s - 1));
 
   return (
     <div className="page setupflow">
       <div className="card">
-        <div className="row between wrap"><span className="pill">Step {step + 1} of {SETUP_STEPS}</span><span className="muted small">{Math.round(((step + 1) / SETUP_STEPS) * 100)}% complete</span></div>
+        <div className="row between wrap"><span className="pill">Step {step + 1} of {SETUP_STEPS}</span><span className="muted small">{Math.round(((step + 1) / SETUP_STEPS) * 100)}% complete · about 2 minutes</span></div>
         <div className="bar" style={{ margin: '10px 0 18px' }}><div className="barfill" style={{ width: Math.round(((step + 1) / SETUP_STEPS) * 100) + '%' }} /></div>
 
         {step === 0 && (
           <>
-            <h2>When were you born?</h2>
-            <p className="muted">This step is optional. Your birthdate is saved with your profile and is never shown to anyone else. The setup questions below set your starting level; age does not change your scores.</p>
-            <label className="field"><span>Date of birth (optional)</span><input type="date" value={form.birthdate} onChange={(e) => set({ birthdate: e.target.value })} placeholder="Choose your date of birth" aria-label="Date of birth" /></label>
-            <p className="muted small">Skip it if you prefer. You can continue with Next.</p>
-            {age !== null && <p className="pill">That makes you {age} years old.</p>}
+            <h2>Let's build your training plan.</h2>
+            <p className="muted">Answer a few quick questions so your plan fits your goals. You can change any choice later in Personalize or Settings.</p>
+            <div className="setup-mini-grid">
+              <div className="setup-mini"><span><Icon name="target" size={18} /></span><strong>Your goals</strong><small>Shapes your daily plan</small></div>
+              <div className="setup-mini"><span><Icon name="spark" size={18} /></span><strong>Quick self-check</strong><small>Five short questions</small></div>
+              <div className="setup-mini"><span><Icon name="play" size={18} /></span><strong>Baseline and first drill</strong><small>Three short games, then train</small></div>
+            </div>
+            <div className="setup-fields-grid">
+              <label className="field"><span>What should we call you?</span><input value={form.name} onChange={(e) => set({ name: e.target.value })} placeholder="e.g. Alex" autoComplete="given-name" /></label>
+              <label className="field"><span>Date of birth (optional)</span><input type="date" value={form.birthdate} onChange={(e) => set({ birthdate: e.target.value })} aria-label="Date of birth" /></label>
+            </div>
+            <label className="field">
+              <span>Your time zone</span>
+              <select value={form.timezone} onChange={(e) => set({ timezone: e.target.value })}>
+                {tzList.map((z) => <option key={z} value={z}>{z === TZ_DETECTED ? `${z} — detected on this device` : z}</option>)}
+              </select>
+            </label>
+            <p className="muted small">Times, streaks and your daily reset follow this zone. Birthdate is private and optional.{age !== null ? ` That makes you ${age} years old.` : ''}</p>
           </>
         )}
 
         {step === 1 && (
           <>
-            <h2>What should we call you?</h2>
-            <p className="muted">Your coach greets you by name, and it is how you will appear on challenge boards.</p>
-            <label className="field"><span>Your name</span><input value={form.name} onChange={(e) => set({ name: e.target.value })} placeholder="e.g. Alex" /></label>
+            <h2>What would you like to improve?</h2>
+            <p className="muted">Select all that apply. Your workouts, challenges and coach lean this way, and you can change it any time.</p>
+            <div className="chips">
+              {GOALS.map((g) => (
+                <button type="button" key={g} className={'chip' + (form.goals.includes(g) ? ' on' : '')} onClick={() => toggleGoal(g)} aria-pressed={form.goals.includes(g)}>{g}</button>
+              ))}
+            </div>
+            <div className="setup-slider-grid">
+              <label className="field">
+                <span>Minutes per day: <b>{form.dailyGoal} minutes</b></span>
+                <input type="range" min="5" max="120" step="5" value={form.dailyGoal} onChange={(e) => set({ dailyGoal: Number(e.target.value) })} />
+                <em className="muted small">Your daily training target · 5 to 120</em>
+              </label>
+              <label className="field">
+                <span>Minutes per round: <b>{form.roundLength} minutes</b></span>
+                <input type="range" min="3" max="30" step="1" value={form.roundLength} onChange={(e) => set({ roundLength: Number(e.target.value) })} />
+                <em className="muted small">How long one drill block lasts · 3 to 30</em>
+              </label>
+            </div>
           </>
         )}
 
         {step === 2 && (
           <>
-            <h2>Where are you training from?</h2>
-            <p className="muted">Every time and date in the app is shown in your own zone. We guessed from this device, so change it if we got it wrong.</p>
-            <label className="field">
-              <span>Your time zone</span>
-              <select value={form.timezone} onChange={(e) => set({ timezone: e.target.value })}>
-                {!form.timezone && <option value="">Choose your time zone</option>}
-                {tzList.map((z) => <option key={z} value={z}>{z === TZ_DETECTED ? `${z} — detected on this device` : z}</option>)}
-              </select>
-            </label>
-            <p className="muted small">Times, streaks and your daily reset all follow this zone. We read it from your device, so change it only if it is wrong.</p>
-            {form.timezone && <p className="muted small">Using {form.timezone} — tap to change</p>}
+            <h2>A quick self-assessment</h2>
+            <p className="muted">Think about your everyday focus and memory. Your answers help shape your plan. They are not a diagnosis.</p>
+            <div className="assess-qs">
+              {ASSESSMENT.map((q) => (
+                <div key={q.key} className="assess-q">
+                  <h3>{q.text}</h3>
+                  <div className="chips">
+                    {q.options.map((o, i) => (
+                      <button type="button" key={o} className={'chip' + (form[q.key] === i ? ' on' : '')} onClick={() => set({ [q.key]: i })} aria-pressed={form[q.key] === i}>{o}</button>
+                    ))}
+                  </div>
+                </div>
+              ))}
+            </div>
           </>
         )}
 
         {step === 3 && (
           <>
-            <h2>Welcome</h2>
-            <p className="muted">Let's build a personalized plan to help you improve cognition so you can think sharper over time.</p>
-            <ol className="howlist">
-              <li><b>Your Goals</b> — Tell us what you want to work on, so your training leans that way from the first session.</li>
-              <li><b>A Quick Self-Assessment</b> — Five short questions about everyday focus and memory. They shape your plan but are not a diagnosis.</li>
-              <li><b>Your Brain Performance Baseline</b> — Three short games set the starting point we measure your progress against.</li>
-            </ol>
-          </>
-        )}
-
-        {step === 4 && (
-          <>
-            <h2>What would you like to improve?</h2>
-            <p className="muted">Select all that apply. Your workouts, challenges and coach lean this way, and you can change it any time in Settings.</p>
-            <div className="chips">
-              {GOALS.map((g) => (
-                <button type="button" key={g} className={'chip' + (form.goals.includes(g) ? ' on' : '')} onClick={() => toggleGoal(g)}>{g}</button>
-              ))}
-            </div>
-            <label className="field">
-              <span>Minutes per day: <b>{form.dailyGoal} minutes</b> (5 to 120)</span>
-              <input type="range" min="5" max="120" step="5" value={form.dailyGoal} onChange={(e) => set({ dailyGoal: Number(e.target.value) })} />
-              <em className="muted small">Your daily training target</em>
-            </label>
-            <label className="field">
-              <span>Minutes per round: <b>{form.roundLength} minutes</b> (3 to 30)</span>
-              <input type="range" min="3" max="30" step="1" value={form.roundLength} onChange={(e) => set({ roundLength: Number(e.target.value) })} />
-              <em className="muted small">How long one drill block lasts</em>
-            </label>
-          </>
-        )}
-
-        {step === 5 && (
-          <>
-            <h2>A quick self-assessment</h2>
-            <p className="muted">Take a moment to reflect on your everyday cognitive habits. These answers describe how things feel day to day, and they help shape your plan. They are not a diagnosis.</p>
-            {ASSESSMENT.map((q) => (
-              <div key={q.key} style={{ marginBottom: 14 }}>
-                <h3 style={{ marginBottom: 6 }}>{q.text}</h3>
-                <div className="chips">
-                  {q.options.map((o, i) => (
-                    <button type="button" key={o} className={'chip' + (form[q.key] === i ? ' on' : '')} onClick={() => set({ [q.key]: i })}>{o}</button>
-                  ))}
-                </div>
-              </div>
-            ))}
-          </>
-        )}
-
-        {step === 6 && (
-          <>
-            <h2>You're in the right place.</h2>
-            <p className="muted">Cognitive training is practice. Just as physical exercise builds strength through repeated effort, mental exercise asks a specific skill to work harder than it usually would, then lets it adapt.</p>
-            <h3>Consistent practice beats long sessions</h3>
-            <p className="muted">The gains people report are strongest in the skills they actually practice, and they build from regular short sessions rather than occasional long ones. Fifteen minutes you repeat is worth more than an hour you do once.</p>
-            <h3>Measured progress is easier to trust</h3>
-            <p className="muted">That is why we start with a baseline before training you, then record every session so you can see change over weeks instead of guessing from day to day.</p>
-            <div className="notice"><b>What we do not claim</b><p style={{ margin: '6px 0 0' }}>Brain training is not a treatment for any medical condition. No game here can promise a specific gain in intelligence, and none of them prevent cognitive decline. What Wiastro offers is structured practice, honest measurement and a clear record of your own progress.</p></div>
-          </>
-        )}
-
-        {step === 7 && (
-          <>
-            <h2>Attention and cognitive health</h2>
-            <p className="muted">Attention is the gateway skill: what you notice, hold in mind and work with all depends on it. It also moves around more than most people expect.</p>
-            <h3>Your attention varies day to day</h3>
-            <p className="muted">Sleep, stress, mood, medication and how much you have already done that day all shift how well you concentrate. One score on one day says very little, which is why we compare each session with your own history rather than with a single number.</p>
-            <h3>Prescription therapeutics are a different thing</h3>
-            <p className="muted">Prescription digital therapeutics are regulated medical products, cleared for a named condition and available only on prescription. Wiastro is not one of them, is not cleared by any regulator as a treatment, and cannot diagnose attention deficit hyperactivity disorder or any other condition.</p>
-            <div className="notice"><b>If something worries you</b><p style={{ margin: '6px 0 0' }}>If you are concerned about your attention, memory or thinking, speak with a qualified clinician. Wiastro is a training and measurement tool, and it is not a substitute for medical advice.</p></div>
-          </>
-        )}
-
-        {step === 8 && (
-          <>
-            <h2>Now, a bit about you.</h2>
-            <p className="muted">Cognitive performance varies with age, background and experience, so these details help us put your scores in the right context. Answer only what you are comfortable sharing.</p>
-            <div style={{ marginBottom: 14 }}>
-              <h3 style={{ marginBottom: 6 }}>First, what is your gender?</h3>
-              <div className="chips">
-                {GENDER_OPTIONS.map((o) => <button type="button" key={o} className={'chip' + (form.gender === o ? ' on' : '')} onClick={() => set({ gender: o })}>{o}</button>)}
-              </div>
-            </div>
-            <div style={{ marginBottom: 14 }}>
-              <h3 style={{ marginBottom: 6 }}>What's the highest level of education you've completed?</h3>
-              <div className="chips">
-                {EDUCATION_OPTIONS.map((o) => <button type="button" key={o} className={'chip' + (form.education === o ? ' on' : '')} onClick={() => set({ education: o })}>{o}</button>)}
-              </div>
-            </div>
-            <div style={{ marginBottom: 14 }}>
-              <h3 style={{ marginBottom: 6 }}>How did you hear about Wiastro?</h3>
-              <div className="chips">
-                {SOURCE_OPTIONS.map((o) => <button type="button" key={o} className={'chip' + (form.source === o ? ' on' : '')} onClick={() => set({ source: o })}>{o}</button>)}
-              </div>
-            </div>
-          </>
-        )}
-
-        {step === 9 && (
-          <>
             <h2>Where are you starting from?</h2>
-            <p className="muted">This sets how hard your first round feels. Every drill adapts as you play, so nothing here is locked in.</p>
+            <p className="muted">This sets how hard your first round feels. Every drill adapts as you play, so nothing is locked in.</p>
             <div className="optionlist">
               {START_CHOICES.map((c) => (
                 <button type="button" key={c.id} className={'optionbtn wide' + (form.startChoice === c.id ? ' good' : '')} onClick={() => set({ startChoice: c.id })}>
-                  {c.label} · Level {c.level}
+                  <strong>{c.label}</strong> · Level {c.level}
                 </button>
               ))}
             </div>
+            <div className="setup-next-note"><Icon name="play" size={16} /><span><strong>Next: your baseline check.</strong> Three short games set your starting point, then you start your first drill. You can skip it and train right away. Wiastro is a training tool, not a diagnosis.</span></div>
           </>
         )}
 
-        <div className="row between wrap" style={{ marginTop: 18 }}>
+        <div className="row between wrap setup-actions">
           <button className="btn ghost" onClick={back} disabled={step === 0}>← Back</button>
-          <div className="row gap wrap">
-            {(step === 8 || step === 9) && <button className="btn ghost" type="button" onClick={finish}>Skip remaining questions</button>}
-            <button className="btn primary" onClick={next}>{step === SETUP_STEPS - 1 ? 'Finish setup' : 'Next →'}</button>
-          </div>
+          <button className="btn primary" onClick={next}>{step === SETUP_STEPS - 1 ? 'Finish setup' : 'Next →'}</button>
         </div>
-        {(step === 8 || step === 9) && <p className="muted small" style={{ marginTop: 8 }}>These last questions are optional. Skip them and your plan still works from your goals and first sessions; you can change your starting level later in Personalize.</p>}
       </div>
     </div>
   );

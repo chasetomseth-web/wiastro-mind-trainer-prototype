@@ -22,7 +22,16 @@ import {
 const SETUP_OPEN = ['/welcome', '/app/welcome', '/account', '/app/account'];
 
 function Loading() {
-  return <div className="page"><div className="card"><p className="muted">Loading your account…</p></div></div>;
+  return (
+    <div className="app-loading" role="status" aria-live="polite">
+      <div className="app-loading-card">
+        <img className="logoimg big" src={`${import.meta.env.BASE_URL}logo.png`} alt="Wiastro MindTrainer logo" />
+        <div className="app-loading-brand">WiAstro <em>MindTrainer</em></div>
+        <div className="app-loading-ring" aria-hidden="true" />
+        <p className="muted">Loading your account…</p>
+      </div>
+    </div>
+  );
 }
 
 function Protected({ children }) {
@@ -30,7 +39,7 @@ function Protected({ children }) {
   const loc = useLocation();
   if (status === 'loading') return <Loading />;
   if (!user) return <Navigate to="/login" replace />;
-  // /welcome stays visible while the 10-step setup is unfinished.
+  // /welcome stays visible while the quick setup is unfinished.
   if (!(data.setup && data.setup.done) && !SETUP_OPEN.includes(loc.pathname)) {
     return <Navigate to="/welcome" replace />;
   }

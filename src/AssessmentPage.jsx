@@ -146,7 +146,9 @@ export function SkillAssessmentPage() {
             <span style={{ width: `${progress}%` }} />
           </div>
           {Engine ? (
-            <Engine key={`${runStart}-${step.index}`} game={GAME_MAP[step.slug]} level={step.level} onFinish={handleFinish} recent={data.antiRepetition} onRecent={noteRecentItem} />
+            <div className="gamepage assessment-engine" data-engine={step.engine} data-skill={step.skill}>
+              <Engine key={`${runStart}-${step.index}`} game={GAME_MAP[step.slug]} level={step.level} onFinish={handleFinish} recent={data.antiRepetition} onRecent={noteRecentItem} />
+            </div>
           ) : (
             <p className="muted">This exercise is not ready. Exit and try again.</p>
           )}

@@ -1,0 +1,348 @@
+/* =========================================================
+   Batch 3 final audit fixes: loading, icons, onboarding,
+   and per-engine play board identities.
+   ========================================================= */
+
+/* Loading screen */
+.app-loading {
+  min-height: 100vh;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background:
+    radial-gradient(700px 460px at 12% 0%, rgba(124, 58, 237, 0.14), transparent 62%),
+    radial-gradient(620px 420px at 100% 100%, rgba(8, 145, 178, 0.12), transparent 60%),
+    var(--bg);
+}
+.app-loading-card {
+  width: min(100%, 340px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  padding: 34px 28px 30px;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 26px;
+  box-shadow: 0 22px 60px rgba(30, 17, 69, 0.12);
+  text-align: center;
+}
+.app-loading-brand { font-size: 16px; font-weight: 800; letter-spacing: -0.02em; }
+.app-loading-brand em { font-style: normal; font-weight: 500; color: var(--muted); margin-left: 4px; }
+.app-loading-ring {
+  width: 34px; height: 34px; margin-top: 6px;
+  border-radius: 50%;
+  border: 3px solid var(--accent-soft);
+  border-top-color: var(--accent);
+  animation: appSpin 0.8s linear infinite;
+}
+.app-loading-card p { margin: 0; font-size: 13px; }
+@keyframes appSpin { to { transform: rotate(360deg); } }
+
+/* Direct page actions should not stretch across the page. */
+.page > .btn, .page > .link { align-self: flex-start; }
+
+/* Trophies */
+.badgegrid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.badgecard {
+  display: flex; align-items: flex-start; gap: 14px;
+  border: 1px solid var(--border); border-radius: 18px;
+  padding: 16px 18px; background: var(--soft-surface);
+  transition: transform 0.16s, border-color 0.16s, box-shadow 0.16s;
+}
+.badgecard:hover { transform: translateY(-2px); border-color: #c4b5fd; box-shadow: 0 10px 24px rgba(76, 29, 149, 0.08); }
+.badgecard > div:last-child { min-width: 0; flex: 1; }
+.badgecard h3 { margin: 0; font-size: 15px; }
+.badgecard p { margin: 4px 0 0; }
+.badgeicon {
+  width: 48px; height: 48px; border-radius: 15px; flex: none;
+  display: inline-flex; align-items: center; justify-content: center;
+  background: #efecf8; color: #8b86a3;
+}
+.badgecard.got { background: linear-gradient(135deg, #fffbeb, #fff); border-color: #fde68a; }
+.badgecard.got .badgeicon { background: linear-gradient(135deg, #f59e0b, #ea580c); color: #fff; box-shadow: 0 8px 18px rgba(234, 88, 12, 0.26); }
+.badgecard.got .pill { background: #fef3c7; color: #b45309; }
+
+/* Onboarding additions */
+.setup-mini-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 16px 0 20px; }
+.setup-mini {
+  display: grid; grid-template-columns: 34px 1fr; column-gap: 9px; row-gap: 1px; align-items: center;
+  padding: 11px 12px; border-radius: 15px; border: 1px solid var(--border); background: var(--soft-surface);
+}
+.setup-mini > span {
+  grid-row: span 2; width: 34px; height: 34px; border-radius: 11px;
+  display: inline-flex; align-items: center; justify-content: center;
+  background: var(--accent-soft); color: var(--accent);
+}
+.setup-mini strong { font-size: 12.5px; letter-spacing: -0.01em; }
+.setup-mini small { font-size: 11px; color: var(--muted); line-height: 1.3; }
+.setup-fields-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.setup-slider-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; margin-top: 18px; }
+.setup-slider-grid .field { margin-bottom: 0; padding: 14px 16px; border: 1px solid var(--border); border-radius: 16px; background: var(--soft-surface); }
+.setup-slider-grid input[type="range"] { width: 100%; margin: 6px 0 2px; }
+.setup-slider-grid em { display: block; font-style: normal; margin-top: 2px; }
+.setup-slider-grid .field > span b { color: var(--accent); }
+.setupflow .optionlist { width: 100%; }
+.setupflow .optionbtn.wide { width: 100%; }
+.assess-qs { display: grid; gap: 10px; }
+.assess-q { padding: 14px 16px; border: 1px solid var(--border); border-radius: 16px; background: var(--soft-surface); }
+.assess-q h3 { margin: 0 0 8px; font-size: 14px; line-height: 1.4; }
+.assess-q .chips { gap: 6px; }
+.assess-q .chip { padding: 7px 11px; font-size: 12px; border-radius: 10px; }
+.assess-q .chip.on { box-shadow: none; }
+.setup-next-note {
+  display: flex; gap: 10px; align-items: flex-start;
+  margin-top: 16px; padding: 13px 15px; border-radius: 15px;
+  background: var(--soft-surface); border: 1px solid var(--border);
+  color: var(--muted); font-size: 12.5px; line-height: 1.5;
+}
+.setup-next-note .ui-icon { color: var(--accent); margin-top: 2px; }
+.setup-next-note strong { color: var(--ink); }
+.setup-actions { margin-top: 22px; padding-top: 18px; border-top: 1px solid var(--border); }
+
+/* Gameplay: scroll/focus on mobile and hide duplicate stats during play */
+.gamepage[data-phase="play"] .game-play,
+.gamepage[data-phase="countdown"] .game-countdown { max-width: 940px; width: 100%; margin-inline: auto; }
+.gamepage[data-phase="play"] .game-play {
+  background:
+    radial-gradient(360px 200px at 100% 0%, var(--game-soft), transparent 72%),
+    var(--card);
+}
+.gamepage[data-phase="play"] .engine-wrap { width: 100%; }
+.gamepage .engine { width: 100%; max-width: 720px; margin: 0 auto; }
+.gamepage .optiongrid { width: min(100%, 460px); gap: 12px; }
+.gamepage .optionbtn { border-radius: 15px; padding: 16px 14px; font-size: 17px; background: #fff; border-color: #ddd8ea; }
+[data-theme="dark"] .gamepage .optionbtn { background: var(--soft-surface); }
+.gamepage .optionbtn.wide { font-size: 15px; padding: 14px 17px; text-align: left; }
+
+/* 1. Mental Math — equation stage */
+.gamepage[data-engine="mental-math"] .speedq {
+  font-size: clamp(34px, 5vw, 48px); letter-spacing: -0.04em;
+  min-width: min(100%, 340px); padding: 22px 38px;
+  border-radius: 22px; border: 1px solid #d9ccfb;
+  background: linear-gradient(160deg, #f5f1ff 0%, #ece5ff 100%);
+  color: #2e1065; box-shadow: inset 0 1px 0 #fff, 0 12px 28px rgba(76, 29, 149, 0.1);
+}
+.gamepage[data-engine="mental-math"] .optionbtn { font-size: 20px; font-weight: 750; padding: 17px 14px; }
+.gamepage[data-engine="mental-math"] .optionbtn:hover { border-color: #7c3aed; background: #f4f0ff; }
+
+/* 2. Speed Match — amber symbol cards */
+.gamepage[data-engine="speed-match"] .speedmatchcard {
+  font-size: 40px; min-width: 150px; padding: 22px 24px;
+  border-radius: 20px; border: 1px solid #fed7aa;
+  background: linear-gradient(160deg, #fff7ed, #ffedd5);
+  color: #7c2d12; box-shadow: 0 12px 26px rgba(217, 119, 6, 0.14);
+}
+.gamepage[data-engine="speed-match"] .optionbtn { font-weight: 700; }
+
+/* 3. Rule Switch — violet reference stage and large shape pads */
+.gamepage[data-engine="rule-switch"] .refitem {
+  width: 176px; height: 124px; border-radius: 22px; border: 1px solid #d9ccfb;
+  background: linear-gradient(160deg, #f5f1ff, #ece5ff);
+  box-shadow: inset 0 1px 0 #fff, 0 12px 26px rgba(76, 29, 149, 0.1);
+}
+.gamepage[data-engine="rule-switch"] .optiongrid.four { width: min(100%, 460px); gap: 12px; }
+.gamepage[data-engine="rule-switch"] .shapebtn { height: 92px; border-radius: 18px; }
+.gamepage[data-engine="rule-switch"] .shapebtn:hover { background: #f5f1ff; }
+.gamepage[data-engine="rule-switch"] .rulebanner { background: #f5f1ff; border-color: #d9ccfb; }
+
+/* 4. Visual Search — cyan search mat with white symbol tiles */
+.gamepage[data-engine="visual-search"] .searchgrid {
+  width: min(100%, 440px); gap: 10px; padding: 14px;
+  border-radius: 22px; border: 1px solid #bae6fd;
+  background: linear-gradient(160deg, #ecfeff, #f0fdfa);
+  box-shadow: inset 0 1px 0 #fff, 0 12px 28px rgba(8, 145, 178, 0.1);
+}
+.gamepage[data-engine="visual-search"] .searchcell {
+  background: #fff; border: 1px solid #cfeaf4; border-radius: 12px;
+  font-size: 25px; font-weight: 700; color: #164e63;
+  box-shadow: 0 2px 5px rgba(8, 145, 178, 0.08);
+}
+.gamepage[data-engine="visual-search"] .searchcell:hover { border-color: #0891b2; transform: translateY(-2px); }
+.gamepage[data-engine="visual-search"] .searchcell.good { background: #dcfce7; border-color: #22c55e; color: #14532d; }
+.gamepage[data-engine="visual-search"] .searchcell.bad { background: #fee2e2; border-color: #ef4444; color: #7f1d1d; }
+
+/* 5. Sequence Logic — emerald sequence stage */
+.gamepage[data-engine="sequence-logic"] .quizq {
+  font-size: 22px; line-height: 1.5; padding: 20px 26px; max-width: 620px;
+  border-radius: 20px; border: 1px solid #a7f3d0;
+  background: linear-gradient(160deg, #ecfdf5, #d1fae5);
+  color: #064e3b; letter-spacing: 0.01em;
+}
+.gamepage[data-engine="sequence-logic"] .optionlist { width: min(100%, 620px); }
+.gamepage[data-engine="sequence-logic"] .optionbtn.wide { border-radius: 14px; background: #fff; }
+
+/* 6. Verbal Analogies — warm paper reading card */
+.gamepage[data-engine="verbal-analogies"] .quizq {
+  font-family: 'Fraunces', Georgia, serif; font-style: italic; font-weight: 500;
+  font-size: 23px; line-height: 1.5; padding: 22px 28px; max-width: 640px;
+  border-radius: 20px; border: 1px solid #fde68a;
+  background: linear-gradient(160deg, #fffdf5, #fef9e7); color: #422006;
+  box-shadow: 0 12px 26px rgba(180, 83, 9, 0.08);
+}
+.gamepage[data-engine="verbal-analogies"] .optionlist { width: min(100%, 620px); }
+
+/* 7. Mental Rotation — framed shape canvas and white option tiles */
+.gamepage[data-engine="mental-rotation"] .rotref {
+  width: 168px; height: 140px; border-radius: 22px;
+  border: 1px solid #c7d2fe; background: linear-gradient(160deg, #eef2ff, #e0e7ff);
+  box-shadow: inset 0 1px 0 #fff, 0 12px 26px rgba(67, 56, 202, 0.12);
+}
+.gamepage[data-engine="mental-rotation"] .optiongrid.four { width: min(100%, 460px); gap: 12px; }
+.gamepage[data-engine="mental-rotation"] .shapebtn { height: 96px; border-radius: 18px; background: #fff; }
+.gamepage[data-engine="mental-rotation"] .rulebanner { background: #eef2ff; border-color: #c7d2fe; }
+
+/* 8. Emotion Recognition — rose scenario card */
+.gamepage[data-engine="emotion-recognition"] .quizq {
+  font-size: 21px; line-height: 1.55; padding: 22px 28px; max-width: 640px;
+  border-radius: 22px; border: 1px solid #fbcfe8;
+  background: linear-gradient(160deg, #fdf2f8, #fce7f3); color: #831843;
+}
+.gamepage[data-engine="emotion-recognition"] .optionlist { width: min(100%, 620px); }
+.gamepage[data-engine="emotion-recognition"] .optionbtn.wide { border-radius: 14px; background: #fff; }
+
+/* 9. Impulse Control — Stroop board */
+.gamepage[data-engine="impulse-control"] .stroopword {
+  font-size: clamp(56px, 8vw, 78px); letter-spacing: 0.06em;
+  padding: 22px 34px; border-radius: 24px; min-width: min(100%, 360px);
+  border: 1px solid #e2dcf2; background: #fff;
+  box-shadow: inset 0 1px 0 #fff, 0 16px 36px rgba(15, 23, 42, 0.09);
+}
+.gamepage[data-engine="impulse-control"] .optiongrid.four { width: min(100%, 460px); }
+
+/* 10. N-Back — bold letter tile */
+.gamepage[data-engine="n-back"] .nback-letter {
+  font-size: 82px; min-width: 190px; padding: 24px 48px; border-radius: 26px;
+  background: linear-gradient(150deg, #3b1d7a 0%, #5b21b6 55%, #0891b2 130%);
+  color: #fff; border: 0;
+  box-shadow: 0 20px 42px rgba(59, 29, 122, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.25);
+}
+.gamepage[data-engine="n-back"] .btn.primary { min-width: 150px; padding: 14px 28px; font-size: 16px; letter-spacing: 0.06em; text-transform: uppercase; }
+
+/* 11. Target Tracker — radar frame */
+.gamepage[data-engine="target-tracker"] .trackcanvas {
+  width: min(100%, 600px); border-radius: 24px;
+  border: 5px solid #1e1145;
+  box-shadow: 0 20px 44px rgba(30, 17, 69, 0.2);
+  background: #f5f3ff;
+}
+
+/* 12. Go No-Go — soft stage with large signal shapes */
+.gamepage[data-engine="go-no-go"] .gonogo-area {
+  width: min(100%, 430px); height: 220px; border-radius: 24px;
+  border: 1px solid #c7d2fe;
+  background: radial-gradient(circle at 50% 50%, #ffffff 0%, #eef2ff 62%, #e0e7ff 100%);
+  box-shadow: inset 0 1px 0 #fff, 0 12px 28px rgba(67, 56, 202, 0.1);
+}
+.gamepage[data-engine="go-no-go"] .gostim { width: 136px; height: 136px; font-size: 21px; box-shadow: 0 16px 34px rgba(15, 23, 42, 0.2); }
+
+/* 13. Memory Matrix — dark indigo board */
+.gamepage[data-engine="memory-matrix"] .cellgrid {
+  width: min(100%, 430px); gap: 10px; padding: 16px; border-radius: 24px;
+  background: linear-gradient(150deg, #1e1145 0%, #3b1d7a 58%, #0e4e66 120%);
+  box-shadow: 0 20px 44px rgba(30, 17, 69, 0.25), inset 0 1px 0 rgba(255, 255, 255, 0.16);
+}
+.gamepage[data-engine="memory-matrix"] .cell {
+  aspect-ratio: 1; border-radius: 13px; border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(255, 255, 255, 0.1);
+}
+.gamepage[data-engine="memory-matrix"] .cell:hover { background: rgba(255, 255, 255, 0.18); }
+.gamepage[data-engine="memory-matrix"] .cell.active {
+  background: linear-gradient(135deg, #a5f3fc, #67e8f9); border-color: #ecfeff;
+  box-shadow: 0 0 0 3px rgba(165, 243, 252, 0.28), 0 8px 20px rgba(8, 145, 178, 0.35);
+}
+.gamepage[data-engine="memory-matrix"] .cell.wrong { background: #f87171; border-color: #fecaca; }
+
+/* 14. Memory Match — premium card backs */
+.gamepage[data-engine="memory-match"] .matchgrid { width: min(100%, 440px); gap: 12px; }
+.gamepage[data-engine="memory-match"] .matchcard {
+  aspect-ratio: 0.86; border-radius: 17px; border: 1px solid #c7d2fe;
+  background:
+    radial-gradient(circle at 30% 24%, rgba(255, 255, 255, 0.75) 0 2px, transparent 2.5px),
+    linear-gradient(150deg, #ede9fe, #cffafe);
+  color: #3b1d7a; font-size: 30px;
+  box-shadow: 0 6px 14px rgba(76, 29, 149, 0.1);
+  transition: transform 0.16s, box-shadow 0.16s, background 0.16s;
+}
+.gamepage[data-engine="memory-match"] .matchcard:hover { transform: translateY(-3px); box-shadow: 0 12px 24px rgba(76, 29, 149, 0.16); }
+.gamepage[data-engine="memory-match"] .matchcard.open { background: #fff; border-color: var(--accent); color: var(--ink); }
+.gamepage[data-engine="memory-match"] .matchcard.matched { background: linear-gradient(150deg, #dcfce7, #bbf7d0); border-color: #22c55e; color: #14532d; }
+
+/* 15. Sequence Recall — dark tile pad */
+.gamepage[data-engine="sequence-recall"] .seqgrid {
+  width: min(100%, 390px); gap: 12px; padding: 16px; border-radius: 26px;
+  background: linear-gradient(150deg, #1e1145 0%, #3b1d7a 58%, #0e4e66 120%);
+  box-shadow: 0 20px 44px rgba(30, 17, 69, 0.25), inset 0 1px 0 rgba(255, 255, 255, 0.16);
+}
+.gamepage[data-engine="sequence-recall"] .seqtile {
+  border-radius: 18px; border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(255, 255, 255, 0.1); color: rgba(255, 255, 255, 0.65);
+  font-size: 26px;
+}
+.gamepage[data-engine="sequence-recall"] .seqtile:hover { background: rgba(255, 255, 255, 0.18); }
+.gamepage[data-engine="sequence-recall"] .seqtile.active {
+  background: linear-gradient(135deg, #c4b5fd, #67e8f9); border-color: #fff; color: #fff;
+  box-shadow: 0 0 0 4px rgba(196, 181, 253, 0.22), 0 10px 24px rgba(8, 145, 178, 0.35);
+  transform: scale(1.05);
+}
+
+/* 16. Route Optimizer — puzzle board */
+.gamepage[data-engine="path-planner"] .plannergrid {
+  width: min(100%, 360px); gap: 8px; padding: 14px; border-radius: 24px;
+  background: linear-gradient(160deg, #f5f1ff, #ecfeff); border: 1px solid #ddd6fe;
+  box-shadow: inset 0 1px 0 #fff, 0 14px 30px rgba(76, 29, 149, 0.1);
+}
+.gamepage[data-engine="path-planner"] .plannercell {
+  border-radius: 12px; border: 1px solid #ddd6ea; background: #fff; font-size: 22px;
+}
+.gamepage[data-engine="path-planner"] .plannercell.wall { background: #1e1145; border-color: #1e1145; }
+.gamepage[data-engine="path-planner"] .plannercell.goal { background: #fef3c7; border-color: #f59e0b; color: #b45309; }
+.gamepage[data-engine="path-planner"] .plannercell.player { box-shadow: inset 0 0 0 3px var(--accent); }
+.gamepage[data-engine="path-planner"] .plannerpad .optionbtn { min-width: 62px; background: #fff; }
+
+/* Tighter mobile audit fixes */
+@media (max-width: 760px) {
+  .badgegrid { grid-template-columns: 1fr; gap: 10px; }
+  .badgecard { padding: 13px 14px; border-radius: 16px; gap: 11px; }
+  .badgeicon { width: 42px; height: 42px; border-radius: 13px; }
+  .setup-mini-grid { grid-template-columns: 1fr; gap: 7px; margin: 12px 0 14px; }
+  .setup-mini { padding: 9px 11px; }
+  .setup-mini small { display: inline; }
+  .setup-fields-grid, .setup-slider-grid { grid-template-columns: 1fr; gap: 10px; }
+  .setup-fields-grid .field { margin-bottom: 0; }
+  .setup-slider-grid { margin-top: 14px; }
+  .assess-q { padding: 12px; border-radius: 14px; }
+  .assess-q h3 { font-size: 13px; }
+  .assess-q .chip { padding: 7px 9px; font-size: 11.5px; }
+  .setup-actions { margin-top: 18px; padding-top: 14px; }
+  .gamepage[data-phase="play"] .statgrid,
+  .gamepage[data-phase="countdown"] .statgrid { display: none; }
+  .gamepage[data-phase="play"] .pagehead,
+  .gamepage[data-phase="play"] > h1,
+  .gamepage[data-phase="play"] > .lead,
+  .gamepage[data-phase="play"] > .cardhead,
+  .gamepage[data-phase="countdown"] .pagehead,
+  .gamepage[data-phase="countdown"] > h1,
+  .gamepage[data-phase="countdown"] > .lead,
+  .gamepage[data-phase="countdown"] > .cardhead { display: none; }
+  .gamepage[data-phase="play"] .game-play { padding: 10px 10px 14px; border-radius: 20px; }
+  .gamepage .engine { gap: 13px; padding: 10px 0 4px; }
+  .gamepage .optiongrid { gap: 9px; }
+  .gamepage .optionbtn { padding: 14px 12px; font-size: 16px; border-radius: 14px; }
+  .gamepage[data-engine="speed-match"] .speedmatchcard { font-size: 30px; min-width: 116px; padding: 16px 14px; }
+  .gamepage[data-engine="mental-math"] .speedq { font-size: 36px; padding: 18px 22px; min-width: 0; }
+  .gamepage[data-engine="n-back"] .nback-letter { font-size: 60px; min-width: 140px; padding: 20px 30px; }
+  .gamepage[data-engine="impulse-control"] .stroopword { font-size: 46px; padding: 16px 18px; min-width: 0; }
+  .gamepage[data-engine="visual-search"] .searchgrid { padding: 10px; gap: 7px; }
+  .gamepage[data-engine="visual-search"] .searchcell { font-size: 20px; border-radius: 10px; }
+  .gamepage[data-engine="memory-matrix"] .cellgrid { width: min(100%, 330px); padding: 11px; gap: 8px; border-radius: 20px; }
+  .gamepage[data-engine="sequence-recall"] .seqgrid { width: min(100%, 310px); padding: 11px; gap: 9px; border-radius: 20px; }
+  .gamepage[data-engine="sequence-recall"] .seqtile { border-radius: 14px; }
+  .gamepage[data-engine="memory-match"] .matchgrid { width: min(100%, 340px); gap: 9px; }
+  .gamepage[data-engine="path-planner"] .plannergrid { width: min(100%, 310px); padding: 10px; gap: 6px; }
+  .gamepage[data-engine="target-tracker"] .trackcanvas { border-width: 4px; border-radius: 18px; }
+  .gamepage[data-engine="go-no-go"] .gonogo-area { height: 190px; border-radius: 20px; }
+  .gamepage .trialbar { font-size: 11px; padding: 7px 10px; }
+  .gamepage[data-engine="mental-rotation"] .rotref, .gamepage[data-engine="rule-switch"] .refitem { width: 150px; height: 112px; border-radius: 18px; }
+  .gamepage[data-engine="rule-switch"] .shapebtn, .gamepage[data-engine="mental-rotation"] .shapebtn { height: 78px; }
+}

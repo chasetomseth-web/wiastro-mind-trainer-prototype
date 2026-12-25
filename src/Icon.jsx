@@ -21,6 +21,14 @@ const PATHS = {
   layers: <><path d="M12 3l9 5-9 5-9-5z" /><path d="M3 12l9 5 9-5M3 16l9 5 9-5" /></>,
   arrow: <path d="M5 12h14M13 6l6 6-6 6" />,
   menu: <path d="M4 7h16M4 12h16M4 17h16" />,
+  flag: <><path d="M5 21V4" /><path d="M5 5h12l-2.5 4L17 13H5" /></>,
+  repeat: <><path d="M17 2l3 3-3 3" /><path d="M4 11V8a3 3 0 013-3h13" /><path d="M7 22l-3-3 3-3" /><path d="M20 13v3a3 3 0 01-3 3H4" /></>,
+  calendar: <><rect x="4" y="5" width="16" height="15" rx="3" /><path d="M8 3v4M16 3v4M4 10h16" /><path d="M9 15l2 2 4-4" /></>,
+  zap: <path d="M13 2L4 14h6l-1 8 9-12h-6z" />,
+  award: <><circle cx="12" cy="9" r="5.5" /><path d="M8.5 13.5L7 22l5-2.6L17 22l-1.5-8.5" /></>,
+  book: <><path d="M4 5.5A2.5 2.5 0 016.5 3H12v18H6.5A2.5 2.5 0 014 18.5z" /><path d="M20 5.5A2.5 2.5 0 0017.5 3H12v18h5.5a2.5 2.5 0 002.5-2.5z" /></>,
+  medal: <><circle cx="12" cy="15" r="5" /><path d="M8.5 10.5L6 3h12l-2.5 7.5" /><path d="M12 13l.9 1.8 2 .3-1.4 1.4.3 2-1.8-1-1.8 1 .3-2-1.4-1.4 2-.3z" /></>,
+
 };
 
 export default function Icon({ name = 'spark', size = 18, className = '', strokeWidth = 1.8 }) {

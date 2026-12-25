@@ -18,16 +18,12 @@ export async function nextSetupStep(page) {
   await page.waitForTimeout(120);
 }
 
-// Walks through the 10-step setup flow that every new account sees after registering.
+// Walks through the 4-step setup flow that every new account sees after registering.
 export async function completeSetup(page, name = NAME) {
-  await expect(page.getByText(/Step 1 of 10/)).toBeVisible();
+  await expect(page.getByText(/Step 1 of 4/)).toBeVisible();
   await page.locator('input[type=date]').fill('1990-05-15');
-  await nextSetupStep(page);
-
   const nameInput = page.locator('input[placeholder="e.g. Alex"]');
   if (await nameInput.count()) await nameInput.fill(name);
-  await nextSetupStep(page);
-
   const tz = page.locator('select').first();
   if (await tz.count()) {
     const value = await tz.inputValue();
@@ -35,9 +31,11 @@ export async function completeSetup(page, name = NAME) {
   }
   await nextSetupStep(page);
 
-  // Steps 4 to 8 (welcome, goals, self-assessment, two reading steps).
-  for (let i = 0; i < 5; i++) await nextSetupStep(page);
+  // Step 2: goals and session length. Pick the first goal.
+  await page.locator('.chips').first().locator('.chip').first().click();
+  await nextSetupStep(page);
 
+  // Step 3: quick self-assessment. Pick the first answer for each question.
   const groups = await page.locator('.chips').count();
   for (let i = 0; i < groups; i++) {
     const chip = page.locator('.chips').nth(i).locator('.chip').first();
@@ -45,7 +43,7 @@ export async function completeSetup(page, name = NAME) {
   }
   await nextSetupStep(page);
 
-  // Final step: starting level.
+  // Step 4: starting level.
   await page.locator('.optionbtn').first().click();
   await page.getByRole('button', { name: 'Finish setup' }).click();
   await page.waitForURL(/\/app$/, { timeout: 20_000 });

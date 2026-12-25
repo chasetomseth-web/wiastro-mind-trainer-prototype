@@ -46,7 +46,7 @@ test.describe('accounts', () => {
     expect(me.user.email).toBe(email);
     expect(me.user.emailVerified).toBe(true);
 
-    // Finish the 10-step setup and land on the app.
+    // Finish the 4-step setup and land on the app.
     await page.goto('/app');
     await page.waitForURL(/\/welcome/, { timeout: 15_000 });
     await completeSetup(page, NAME);

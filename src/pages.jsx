@@ -429,6 +429,10 @@ export function GamePage() {
   useEffect(() => () => { resetClock(); }, []);
 
   useEffect(() => {
+    if (phase === 'countdown' || phase === 'play') window.scrollTo(0, 0);
+  }, [phase]);
+
+  useEffect(() => {
     if (!paused) return undefined;
     const onKey = (e) => {
       if (e.key === 'Escape') { e.preventDefault(); resumeClock(); setPaused(false); }
@@ -436,6 +440,16 @@ export function GamePage() {
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [paused]);
+
+  useEffect(() => {
+    if (phase !== 'countdown') return undefined;
+    if (count <= 0) {
+      const t = setTimeout(() => { resetClock(); setPhase('play'); }, 280);
+      return () => clearTimeout(t);
+    }
+    const t = setTimeout(() => setCount((c) => c - 1), 400);
+    return () => clearTimeout(t);
+  }, [phase, count]);
 
   if (!game) return <NotFoundPage />;
   const Engine = ENGINES[game.engine];
@@ -447,15 +461,6 @@ export function GamePage() {
   const secondary = meta.secondary || [];
 
   const begin = () => { resetClock(); setPaused(false); setResult(null); setRoundKey((k) => k + 1); setCount(3); setPhase('countdown'); };
-  useEffect(() => {
-    if (phase !== 'countdown') return undefined;
-    if (count <= 0) {
-      const t = setTimeout(() => { resetClock(); setPhase('play'); }, 280);
-      return () => clearTimeout(t);
-    }
-    const t = setTimeout(() => setCount((c) => c - 1), 400);
-    return () => clearTimeout(t);
-  }, [phase, count]);
   const togglePause = () => {
     if (paused) { resumeClock(); setPaused(false); } else { pauseClock(); setPaused(true); }
   };
@@ -475,7 +480,7 @@ export function GamePage() {
   };
 
   return (
-    <div className="page gamepage" data-skill={game.skill} data-engine={game.engine}>
+    <div className="page gamepage" data-skill={game.skill} data-engine={game.engine} data-phase={phase}>
       <div className="cardhead nomargin">
         <Link to="/app/train" className="backlink">← Today's plan</Link>
         <div className="row gap wrap"><span className="tag">{skill.name}</span><span className="tag soft">{ENGINE_LABELS[game.engine]}</span><span className="tag soft">Adaptive training</span></div>
@@ -1270,7 +1275,7 @@ export function AnalyticsPage() {
 
 /* ================= Trophies ================= */
 // Glyphs for the lucide icon names stored on each trophy.
-const TROPHY_ICONS = { Flag: '⚑', Repeat: '🔁', CalendarCheck: '📅', Flame: '🔥', Trophy: '🏆', Target: '🎯', Zap: '⚡', Award: '🎖', Layers: '📚', BookOpen: '📖', Medal: '🏅' };
+const TROPHY_ICONS = { Flag: 'flag', Repeat: 'repeat', CalendarCheck: 'calendar', Flame: 'flame', Trophy: 'trophy', Target: 'target', Zap: 'zap', Award: 'award', Layers: 'layers', BookOpen: 'book', Medal: 'medal' };
 export function AchievementsPage() {
   const { derived, data } = useApp();
   const { summary } = derived;
@@ -1285,7 +1290,7 @@ export function AchievementsPage() {
           const got = summary.earned.includes(a.id);
           return (
             <div key={a.id} className={'badgecard' + (got ? ' got' : '')}>
-              <div className="badgeicon">{got ? (TROPHY_ICONS[a.icon] || '🏅') : '🔒'}</div>
+              <div className="badgeicon">{got ? <Icon name={TROPHY_ICONS[a.icon] || 'medal'} size={24} /> : <Icon name="lock" size={20} />}</div>
               <div>
                 <div className="row between"><h3>{a.name}</h3><span className="pill">{got ? 'Earned' : 'Locked'}</span></div>
                 <p className="muted small">{a.desc}</p>
