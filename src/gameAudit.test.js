@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { GAMES, GAME_MAP, ENGINE_GROUPS, QUIZ_BANK } from './data.js';
+import { LOGIC_BANK, VOCAB_BANK, ANALOGY_BANK, SOCIAL_BANK } from './contentBanks.js';
 import {
   ENGINES, ENGINE_LABELS, ENGINE_META, ENGINE_SCORING, ENGINE_SESSION_FORMAT,
   SESSION_TRIALS, START_LEVEL, MAX_LEVEL, pointsForLevel, createScorer,
@@ -235,7 +236,7 @@ describe('question generators', () => {
   });
 
   it('makeSeqQuestion uses the logic bank for logic-named exercises and generated sequences otherwise', () => {
-    const logicQuestions = new Set(QUIZ_BANK.logic.map((x) => x.q));
+    const logicQuestions = new Set(LOGIC_BANK.map((x) => x.q));
     const logicSlugs = GAMES.filter((g) => g.engine === 'sequence-logic' && LOGIC_SEQUENCE_SLUGS.includes(g.slug)).map((g) => g.slug);
     const numericSlugs = GAMES.filter((g) => g.engine === 'sequence-logic' && !LOGIC_SEQUENCE_SLUGS.includes(g.slug)).map((g) => g.slug);
     expect(logicSlugs).toHaveLength(8);
@@ -259,11 +260,12 @@ describe('question generators', () => {
   });
 
   it('makeAnalogyQuestion uses the right bank for analogies, vocabulary and logic exercises', () => {
+    const analogyKeys = new Set(ANALOGY_BANK.map((x) => `${x.a} is to ${x.b} as ${x.c} is to…`));
     const analogyQs = new Set();
     for (let i = 0; i < 100; i++) analogyQs.add(makeAnalogyQuestion('verbal-analogies').q);
-    expect([...analogyQs].every((q) => / is to .* is to…$/.test(q))).toBe(true);
-    const logicQs = new Set(QUIZ_BANK.logic.map((x) => x.q));
-    const verbalQs = new Set(QUIZ_BANK.verbal.map((x) => x.q));
+    expect([...analogyQs].every((q) => analogyKeys.has(q))).toBe(true);
+    const logicQs = new Set(LOGIC_BANK.map((x) => x.q));
+    const verbalQs = new Set(VOCAB_BANK.map((x) => x.q));
     for (const slug of LOGIC_WORD_SLUGS) {
       for (let i = 0; i < 20; i++) expect(logicQs.has(makeAnalogyQuestion(slug).q), slug).toBe(true);
     }
@@ -279,8 +281,8 @@ describe('question generators', () => {
   });
 
   it('makeEmotionRound separates feeling items from response items for Social Scenarios', () => {
-    const feeling = new Set([0, 1, 2, 6, 8].map((i) => QUIZ_BANK.social[i].q));
-    const response = new Set([3, 4, 5, 7, 9].map((i) => QUIZ_BANK.social[i].q));
+    const feeling = new Set(SOCIAL_BANK.filter((x) => x.kind === 'feeling').map((x) => x.q));
+    const response = new Set(SOCIAL_BANK.filter((x) => x.kind === 'response').map((x) => x.q));
     for (let i = 0; i < 40; i++) {
       expect(response.has(makeEmotionRound('social-scenarios').q)).toBe(true);
       expect(feeling.has(makeEmotionRound('emotion-recognition').q)).toBe(true);
@@ -537,3 +539,66 @@ function scoringForEngine(engine) {
 function modelHas(set, value, label) {
   if (!set.has(value)) throw new Error(`${label}: question not from expected bank: ${value}`);
 }
+
+
+describe('anti-repetition in question generators', () => {
+  it('returns fresh items across repeated calls when recent keys are passed', () => {
+    let recent = [];
+    const keys = [];
+    for (let i = 0; i < 12; i++) {
+      const q = makeAnalogyQuestion('verbal-analogies', 3, recent);
+      keys.push(q.key);
+      recent = [q.key, ...recent];
+      expect(q.explanation.length).toBeGreaterThan(10);
+      expect(q.options[q.answer]).toBeTruthy();
+    }
+    expect(new Set(keys).size).toBe(12);
+  });
+
+  it('does not repeat recent logic, reading or social items until the tier is used up', () => {
+    for (const call of [
+      (recent) => makeSeqQuestion(3, false, 'logic-grid', recent),
+      (recent) => makeAnalogyQuestion('reading-comprehension', 3, recent),
+      (recent) => makeEmotionRound('emotion-recognition', 5, recent),
+      (recent) => makeEmotionRound('social-scenarios', 1, recent),
+    ]) {
+      let recent = [];
+      const keys = [];
+      for (let i = 0; i < 5; i++) {
+        const q = call(recent);
+        keys.push(q.key);
+        recent = [q.key, ...recent];
+      }
+      expect(new Set(keys).size).toBe(5);
+    }
+  });
+
+  it('uses higher-level items and more complex patterns at higher levels', () => {
+    const low = new Set();
+    const high = new Set();
+    for (let i = 0; i < 80; i++) {
+      low.add(makeAnalogyQuestion('verbal-analogies', 1, []).q);
+      high.add(makeAnalogyQuestion('verbal-analogies', 10, []).q);
+    }
+    const lowBank = new Set(ANALOGY_BANK.filter((x) => x.level === 1).map((x) => `${x.a} is to ${x.b} as ${x.c} is to…`));
+    const highBank = new Set(ANALOGY_BANK.filter((x) => x.level === 5).map((x) => `${x.a} is to ${x.b} as ${x.c} is to…`));
+    expect([...low].every((q) => lowBank.has(q))).toBe(true);
+    expect([...high].every((q) => highBank.has(q))).toBe(true);
+    const kinds = new Set();
+    for (let i = 0; i < 200; i++) {
+      const q = makeSeqQuestion(10, false, 'sequence-logic', []);
+      expect(q.explanation.length).toBeGreaterThan(8);
+      expect(new Set(q.options).size).toBe(4);
+      kinds.add(q.q.startsWith('Next number') ? 'number' : q.q.startsWith('Next letter') ? 'letter' : 'symbol');
+    }
+    expect(kinds.has('number')).toBe(true);
+  });
+
+  it('handles a bank that is entirely in recent history', () => {
+    const all = ANALOGY_BANK.filter((x) => x.level === 1).map((x) => x.id);
+    const q = makeAnalogyQuestion('verbal-analogies', 1, all);
+    expect(q).toBeTruthy();
+    expect(q.options).toHaveLength(4);
+    expect(q.key).toBeTruthy();
+  });
+});

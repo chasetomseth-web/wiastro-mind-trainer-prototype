@@ -99,3 +99,20 @@ play on both pages. Every engine's timers are cleared on unmount (`useTimers`).
 - Several exercises named around 3D or audio remain 2D visual tasks, and their
   copy now says so. Adding real audio or 3D content is a content project, not a
   quick fix.
+
+
+## Phase 5 Batch 2 content checkpoint
+
+Exact counts are in `docs/CONTENT_AND_ANTI_REPETITION.md`.
+
+- Vocabulary: 15 → 60 items (5 tiers of 12).
+- Verbal analogies: 24 → 60 items (5 tiers of 12).
+- Logic and deduction: 15 → 60 items (5 tiers of 12).
+- Reading comprehension: 10 → 37 original passages.
+- Social scenarios: 10 → 50 items (25 feeling, 25 response; 5 tiers of 10).
+- Total question-bank items: 74 → 267.
+- All bank items have one answer, three plausible wrong answers, a tier and an explanation.
+- Pattern sequences add five harder families at levels 4+ and 7+ and always four unique options.
+- Explanations now show after answering in question-based engines.
+- Anti-repetition (recent window 30, tier widening, exhaustion fallback, sync merge) is active in 49 question-based exercises.
+- Still below the 100–300-per-exercise target, and procedural memory/visual/spatial engines do not record question history yet.

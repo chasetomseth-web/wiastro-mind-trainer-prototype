@@ -780,7 +780,7 @@ const FIT_GAMES = [
 const FIT_AREA = { 'rule-switch': 'cognitive-flexibility', 'mental-math': 'quantitative-reasoning', 'memory-matrix': 'working-memory' };
 
 export function FitTestPage() {
-  const { setFocus, recordFitSession, saveFitBaseline } = useApp();
+  const { setFocus, recordFitSession, saveFitBaseline, data, noteRecentItem } = useApp();
   const nav = useNavigate();
   const [step, setStep] = useState(0);
   const [playing, setPlaying] = useState(false);
@@ -911,7 +911,7 @@ export function FitTestPage() {
               <p className="muted small">Level {FIT_LEVEL} · {SESSION_TRIALS} trials</p>
             </>
           ) : (
-            <Engine key={roundKey} game={gm.game} level={FIT_LEVEL} onFinish={onEngineFinish} />
+            <Engine key={roundKey} game={gm.game} level={FIT_LEVEL} onFinish={onEngineFinish} recent={data.antiRepetition} onRecent={noteRecentItem} />
           )}
         </div>
       )}

@@ -9,6 +9,7 @@
 // - Settings and profile fields use a three-way pick: a field this browser
 //   changed wins over the remote copy; otherwise the remote copy is kept.
 
+import { mergeAntiRepetition } from './antiRepetition.js';
 const clone = (x) => (x === undefined ? undefined : JSON.parse(JSON.stringify(x)));
 const isObj = (x) => !!x && typeof x === 'object' && !Array.isArray(x);
 const same = (a, b) => JSON.stringify(a === undefined ? null : a) === JSON.stringify(b === undefined ? null : b);
@@ -207,7 +208,7 @@ export function mergeProgress(base, local, remote) {
   const special = new Set([
     'sessions', 'gameStats', 'trophies', 'records', 'lessonsDone', 'articlesRead', 'cards',
     'reviews', 'customDecks', 'coach', 'tests', 'fitTest', 'plan', 'settings', 'focus',
-    'setup', 'personalize', 'profile', 'brainProfile', 'workouts', 'programs', 'activeWorkout', 'skillAssessments',
+    'setup', 'personalize', 'profile', 'brainProfile', 'workouts', 'programs', 'activeWorkout', 'skillAssessments', 'antiRepetition',
   ]);
 
   for (const k of keys) {
@@ -239,6 +240,7 @@ export function mergeProgress(base, local, remote) {
   out.focus = pick(b.focus, l.focus, r.focus);
   out.fitTest = mergeFitTest(b.fitTest, l.fitTest, r.fitTest);
   out.skillAssessments = mergeSkillAssessments(b.skillAssessments, l.skillAssessments, r.skillAssessments);
+  out.antiRepetition = mergeAntiRepetition(b.antiRepetition, l.antiRepetition, r.antiRepetition);
 
   // Brain profile: the newest snapshot wins.
   const bp = [b.brainProfile, l.brainProfile, r.brainProfile].filter(isObj)

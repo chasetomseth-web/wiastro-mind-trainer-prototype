@@ -406,7 +406,7 @@ export function GamesLibraryPage() {
 export function GamePage() {
   const { slug } = useParams();
   const game = GAME_MAP[slug];
-  const { data, recordSession, user } = useApp();
+  const { data, recordSession, user, noteRecentItem } = useApp();
   const [phase, setPhase] = useState('intro');
   const [result, setResult] = useState(null);
   const [roundKey, setRoundKey] = useState(0);
@@ -522,7 +522,7 @@ export function GamePage() {
             </div>
           )}
           <div ref={wrapRef} className={'engine-wrap' + (paused ? ' paused' : '')} aria-hidden={paused || undefined}>
-            <Engine key={roundKey} game={game} level={level} onFinish={onFinish} />
+            <Engine key={roundKey} game={game} level={level} onFinish={onFinish} recent={data.antiRepetition} onRecent={noteRecentItem} />
           </div>
         </div>
       )}

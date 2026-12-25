@@ -349,3 +349,12 @@ The per-engine tables above describe the Phase 2/3 state for the six families. T
 | Stroop | 2 | 2 | Answer the ink colour (`impulse-control`); answer the word and ignore the ink (`rule-inhibition`). Ink colours darkened to meet contrast. |
 
 Still shared after Phase 4: the other engines keep their Phase 2 families (40 families total outside these six groups). Within the six changed engines, exercises in the same variant still share one template. See `docs/EXERCISE_QUALITY.md` for the full quality report and limits.
+
+
+## Batch 2 content note
+
+The question banks used by 49 exercises were replaced or expanded in Phase 5 Batch 2:
+vocabulary 60 items (`src/vocabContent.js`), analogies 60 (`src/analogyContent.js`), logic 60 (`src/logicContent.js`),
+social scenarios 50 (`src/socialContent.js`), reading passages 37 (`src/readingContent.js` + `src/readingMore.js`).
+Question-based engines now receive `data.antiRepetition` and show an explanation after an answer.
+Details and exact before/after counts: `docs/CONTENT_AND_ANTI_REPETITION.md`.

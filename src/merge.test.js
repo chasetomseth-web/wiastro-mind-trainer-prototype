@@ -181,4 +181,14 @@ describe('mergeProgress', () => {
     const discarded = { ...base, activeWorkout: null };
     expect(mergeProgress(base, discarded, base).activeWorkout).toBeNull();
   });
+
+  it('merges anti-repetition history per bank without duplicates and keeps it capped', () => {
+    const base = { ...baseDoc(), antiRepetition: { vocab: ['vocab-1', 'vocab-2'] } };
+    const local = { ...base, antiRepetition: { vocab: ['vocab-3', 'vocab-1'], reading: ['harbour-fog'] } };
+    const remote = { ...base, antiRepetition: { vocab: ['vocab-4', 'vocab-3'], reading: ['bakery-queue'] } };
+    const merged = mergeProgress(base, local, remote);
+    expect(merged.antiRepetition.vocab).toEqual(['vocab-3', 'vocab-1', 'vocab-4', 'vocab-2']);
+    expect(merged.antiRepetition.reading).toEqual(['harbour-fog', 'bakery-queue']);
+    expect(mergeProgress({ ...baseDoc(), antiRepetition: {} }, { ...baseDoc(), antiRepetition: {} }, { ...baseDoc(), antiRepetition: {} }).antiRepetition).toEqual({});
+  });
 });

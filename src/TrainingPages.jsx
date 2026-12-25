@@ -282,7 +282,7 @@ export function WorkoutsPage() {
 export function WorkoutSessionPage() {
   const {
     status, data, completeWorkoutStep, skipWorkoutStep, startPlanWorkout, startDailyWorkout,
-    repeatWorkout, discardWorkout,
+    repeatWorkout, discardWorkout, noteRecentItem,
   } = useApp();
   const [params] = useSearchParams();
   const nav = useNavigate();
@@ -500,6 +500,8 @@ export function WorkoutSessionPage() {
                 game={game}
                 level={step.level}
                 onFinish={onFinish}
+                recent={data.antiRepetition}
+                onRecent={noteRecentItem}
               />
             ) : (
               <div className="error">This exercise could not be loaded. Go back to Workouts and start a new session.</div>

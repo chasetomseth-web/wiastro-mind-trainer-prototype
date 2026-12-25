@@ -2,7 +2,9 @@
 // All passages and questions are new text created for this project. No third-party
 // articles, test items or copyrighted passages are used.
 
-export const READING_ITEMS = [
+import { READING_MORE } from './readingMore.js';
+
+const ORIGINAL_READING = [
   {
     id: 'harbour-fog',
     title: 'The harbour in fog',
@@ -94,6 +96,8 @@ export const READING_ITEMS = [
     explanation: 'The guide spoke in a near whisper, visitors leaned in, and the room went quiet to hear her. The passage does not mention lunch, a new rule or the tour not starting.',
   },
 ];
+
+export const READING_ITEMS = [...ORIGINAL_READING, ...READING_MORE];
 
 export function readingItems() {
   return READING_ITEMS;

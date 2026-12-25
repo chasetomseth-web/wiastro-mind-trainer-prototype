@@ -682,3 +682,5 @@ h1, h2, h3, h4, p, li, a, button, label, strong, td, th { overflow-wrap: break-w
   .assesshead span:nth-child(4) { display: none; }
   .assessrow > span:nth-child(4) { grid-column: 1 / -1; }
 }
+
+.enginenote { margin: 14px 0 0; padding: 10px 12px; border-radius: 12px; background: rgba(37, 99, 235, .07); font-size: 14px; line-height: 1.45; }

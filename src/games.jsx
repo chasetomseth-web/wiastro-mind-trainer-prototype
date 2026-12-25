@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { READING_ITEMS } from './readingContent.js';
+import { READING_BANK, VOCAB_BANK, LOGIC_BANK, ANALOGY_BANK, SOCIAL_BANK, makeBankQuestion, shuffleWithRng } from './contentBanks.js';
+import { recordRecent, pickFromBank } from './antiRepetition.js';
 import { setTimeoutPaused, clearTimeoutPaused, requestFrame, cancelFrame, now as clockNow, isPaused as clockPaused } from './clock.js';
-import { QUIZ_BANK } from './data.js';
 
 /* ================= Scoring rules =================
    Every correct answer scores 10 points + 2 per difficulty level.
@@ -119,6 +119,20 @@ function Shape({ shape, color, size = 48 }) {
   if (shape === 'square') return <span className="shape square" style={style} />;
   if (shape === 'triangle') return <span className="shape triangle" style={{ borderBottomColor: color.c, borderLeftWidth: size * 0.58, borderRightWidth: size * 0.58, borderBottomWidth: size }} />;
   return <span className="shape diamond" style={style} />;
+}
+
+// Shared anti-repetition picker for question engines. The parent passes the
+// synced `data.antiRepetition` map and a callback that saves each new key.
+function useQuestionPicker(recent, onRecent) {
+  const histRef = useRef(null);
+  if (histRef.current === null) histRef.current = { ...(recent && typeof recent === 'object' ? recent : {}) };
+  const recentFor = (bank) => histRef.current[bank] || [];
+  const note = (bank, key) => {
+    if (!key) return;
+    histRef.current = { ...histRef.current, [bank]: recordRecent(recentFor(bank), key) };
+    if (onRecent) onRecent(bank, key);
+  };
+  return { recentFor, note };
 }
 
 /* ================= 1. Sequence recall (5 exercises) ================= */
@@ -1094,7 +1108,7 @@ function SpeedMatchEngine({ game, level, onFinish }) {
 }
 
 /* ================= 10. Mental math (8 exercises) ================= */
-export function makeMathQuestion(slug, level) {
+function makeMathQuestionRaw(slug, level) {
   const hard = Math.min(4, level);
   const opts = (ans, spread) => {
     const set = new Set([ans]);
@@ -1108,7 +1122,7 @@ export function makeMathQuestion(slug, level) {
       const exact = a * b;
       const ans = Math.round(exact / 10) * 10;
       const options = shuffle([ans, ans + 100, Math.max(10, ans - 100), ans + 250]);
-      return { q: `Estimate: ${a} × ${b}`, options: options.map((v) => '≈ ' + v), answer: options.indexOf(ans) };
+      return { q: `Estimate: ${a} × ${b}`, options: options.map((v) => '≈ ' + v), answer: options.indexOf(ans), explanation: `The exact product is ${exact}. The nearest choice is ${ans}.` };
     }
     case 'probability-challenge': {
       const red = 2 + rnd(4), blue = 2 + rnd(4);
@@ -1121,21 +1135,21 @@ export function makeMathQuestion(slug, level) {
         `${num}/${total + 2}`, `${num + 1}/${total}`, `${total}/${num}`, `${Math.max(1, num - 1)}/${total + 1}`,
       ]).filter((o) => o !== frac));
       const opts4 = shuffle([frac, ...distractors.slice(0, 3)]);
-      return { q: `A bag has ${red} red and ${blue} blue balls. What is the chance of ${asksRed ? 'red' : 'blue'}?`, options: opts4, answer: opts4.indexOf(frac) };
+      return { q: `A bag has ${red} red and ${blue} blue balls. What is the chance of ${asksRed ? 'red' : 'blue'}?`, options: opts4, answer: opts4.indexOf(frac), explanation: `${num} of the ${total} balls are ${asksRed ? 'red' : 'blue'}, so the chance is ${num}/${total}.` };
     }
     case 'percentages': {
       const p = pick([10, 20, 25, 50, 15]);
       const base = pick([40, 60, 80, 120, 200]);
       const ans = (p / 100) * base;
       const options = shuffle([ans, ans + base * 0.05, ans + base * 0.1, Math.max(1, ans - base * 0.05)].map((v) => Math.round(v * 100) / 100));
-      return { q: `What is ${p}% of ${base}?`, options: options.map(fmt), answer: options.indexOf(ans) };
+      return { q: `What is ${p}% of ${base}?`, options: options.map(fmt), answer: options.indexOf(ans), explanation: `${p}% of ${base} = ${p}/100 × ${base} = ${fmt(ans)}.` };
     }
     case 'equation-solver': {
       const x = 2 + rnd(12 + hard * 3);
       const a = 2 + rnd(8);
       const b = 1 + rnd(20);
       const options = shuffle([x, x + 1, x - 1, x + 2]);
-      return { q: `If ${a}x + ${b} = ${a * x + b}, what is x?`, options: options.map(String), answer: options.indexOf(x) };
+      return { q: `If ${a}x + ${b} = ${a * x + b}, what is x?`, options: options.map(String), answer: options.indexOf(x), explanation: `Subtract ${b}: ${a}x = ${a * x}. Divide by ${a}: x = ${x}.` };
     }
     case 'ratio-reasoning': {
       const unit = 1 + rnd(6);
@@ -1144,7 +1158,7 @@ export function makeMathQuestion(slug, level) {
       const distractors = shuffle(uniq([ans + unit, Math.max(1, ans - unit), ans + unit * 2, unit * n1, n1 * n2, ans + 1, Math.max(1, ans - 1)])
         .filter((v) => v !== ans && v > 0));
       const options = shuffle([ans, ...distractors.slice(0, 3)]);
-      return { q: `If ${n1} items cost ${unit * n1}, what do ${n2} items cost?`, options: options.map(String), answer: options.indexOf(ans) };
+      return { q: `If ${n1} items cost ${unit * n1}, what do ${n2} items cost?`, options: options.map(String), answer: options.indexOf(ans), explanation: `One item costs ${unit}. Then ${n2} × ${unit} = ${ans}.` };
     }
     case 'quantitative-reasoning': {
       const total = pick([60, 80, 120, 180, 240]);
@@ -1155,7 +1169,7 @@ export function makeMathQuestion(slug, level) {
       const distractors = shuffle(uniq([part, total, ans + half, Math.max(1, ans - half), ans + 10, Math.max(1, ans - 10), part + 10])
         .filter((v) => v !== ans && v > 0 && Number.isFinite(v)));
       const options = shuffle([ans, ...distractors.slice(0, 3)]);
-      return { q: `A class has ${total} students. ${part} are absent. How many are present?`, options: options.map(fmt), answer: options.indexOf(ans) };
+      return { q: `A class has ${total} students. ${part} are absent. How many are present?`, options: options.map(fmt), answer: options.indexOf(ans), explanation: `${total} − ${part} = ${ans}.` };
     }
     default: {
       // Mental Math and Math Blitz
@@ -1165,15 +1179,29 @@ export function makeMathQuestion(slug, level) {
       else if (op === '−') { a = 20 + rnd(60 + hard * 10); b = 2 + rnd(a - 5); ans = a - b; }
       else { a = 12 + rnd(60 + hard * 20); b = 8 + rnd(50 + hard * 10); ans = a + b; }
       const options = opts(ans, Math.max(3, Math.round(ans * 0.15)));
-      return { q: `${a} ${op} ${b}`, options: options.map(String), answer: options.indexOf(ans) };
+      return { q: `${a} ${op} ${b}`, options: options.map(String), answer: options.indexOf(ans), explanation: `${a} ${op} ${b} = ${ans}.` };
     }
   }
 }
-function MentalMathEngine({ game, level, onFinish }) {
+export function makeMathQuestion(slug, level, recent = []) {
+  const seen = new Set(Array.isArray(recent) ? recent : []);
+  let last = null;
+  for (let i = 0; i < 24; i++) {
+    const q = makeMathQuestionRaw(slug, level);
+    q.key = q.q;
+    last = q;
+    if (!seen.has(q.key)) return q;
+  }
+  return last;
+}
+
+function MentalMathEngine({ game, level, onFinish, recent, onRecent }) {
   const timers = useTimers();
   const total = SESSION_TRIALS;
+  const picker = useQuestionPicker(recent, onRecent);
+  const bank = `math:${game.slug}`;
   const [trial, setTrial] = useState(0);
-  const [q, setQ] = useState(() => makeMathQuestion(game.slug, level));
+  const [q, setQ] = useState(() => makeMathQuestion(game.slug, level, picker.recentFor(bank)));
   const [picked, setPicked] = useState(-1);
   const [feedback, setFeedback] = useState(null);
   const { scorer, record, hud } = useScorer(level);
@@ -1181,6 +1209,7 @@ function MentalMathEngine({ game, level, onFinish }) {
   const scoreRef = useRef(0);
   const m = useMeasure();
 
+  useEffect(() => { picker.note(bank, q.key); }, [q.key]);
   useEffect(() => { m.reset(); }, [trial]);
 
   const choose = (i) => {
@@ -1196,7 +1225,7 @@ function MentalMathEngine({ game, level, onFinish }) {
     timers.set(() => {
       if (trial + 1 >= total) finish(onFinish, scorer, timesRef.current, 2, { score: scoreRef.current });
       else {
-        setQ(makeMathQuestion(game.slug, scorer.state.level));
+        setQ(makeMathQuestion(game.slug, scorer.state.level, picker.recentFor(bank)));
         setTrial((t) => t + 1);
         setPicked(-1);
         setFeedback(null);
@@ -1213,6 +1242,7 @@ function MentalMathEngine({ game, level, onFinish }) {
           <button key={i} className={'optionbtn' + (picked === i ? (i === q.answer ? ' good' : ' bad') : '')} onClick={() => choose(i)} disabled={picked !== -1}>{opt}</button>
         ))}
       </div>
+      {picked !== -1 && q.explanation ? <p className="enginenote">{q.explanation}</p> : null}
     </div>
   );
 }
@@ -1461,61 +1491,133 @@ function RotateEngine({ game, level, onFinish }) {
 // Exercises whose names describe a logic problem use the logic question bank;
 // the rest use generated number, letter and symbol sequences.
 export const LOGIC_SEQUENCE_SLUGS = ['logic-grid', 'deduction-master', 'truth-and-lies', 'conditional-logic', 'constraint-solver', 'pet-detective', 'masterpiece', 'decision-matrix'];
-export function makeSeqQuestion(level, useBank, slug = 'sequence-logic') {
-  if (useBank || LOGIC_SEQUENCE_SLUGS.includes(slug)) {
-    const q = pick(QUIZ_BANK.logic);
-    return { q: q.q, options: q.options, answer: q.answer };
+function pickFourOptions(ans, extras) {
+  const out = [ans];
+  for (const x of extras) {
+    if (!out.includes(x)) out.push(x);
+    if (out.length === 4) break;
   }
+  for (let d = 1; out.length < 4; d++) {
+    if (!out.includes(ans + d)) out.push(ans + d);
+  }
+  return shuffle(out);
+}
+
+export function makeSeqQuestionRaw(level, kind) {
   const hard = Math.min(5, level);
-  const kind = pick(['arith', 'arith', 'geo', 'alt', 'letters', 'symbols']);
-  let seq = [], ans = 0, prompt = 'What comes next?';
+  let seq = [], ans = 0, explanation = '';
   if (kind === 'arith') {
     const start = 1 + rnd(9), step = 2 + rnd(3 + hard);
     seq = [start, start + step, start + 2 * step, start + 3 * step];
     ans = start + 4 * step;
-    const options = shuffle(uniq([ans, ans + step, ans - step, ans + 2 * step]));
-    return { q: `Next number: ${seq.join(', ')}, ?`, options: options.map(String), answer: options.indexOf(ans) };
+    const options = pickFourOptions(ans, [ans + step, ans - step, ans + 2 * step]);
+    return { q: `Next number: ${seq.join(', ')}, ?`, options: options.map(String), answer: options.indexOf(ans), explanation: `The rule adds ${step} each time.` };
   }
   if (kind === 'geo') {
     const start = 1 + rnd(4), ratio = pick([2, 3]);
     seq = [start, start * ratio, start * ratio * ratio, start * ratio * ratio * ratio];
     ans = start * ratio ** 4;
-    const options = shuffle(uniq([ans, ans * ratio, ans + ratio * start, Math.max(1, ans - start)]));
-    return { q: `Next number: ${seq.join(', ')}, ?`, options: options.map(String), answer: options.indexOf(ans) };
+    const options = pickFourOptions(ans, [ans * ratio, Math.max(1, ans - start), ans + ratio * start]);
+    return { q: `Next number: ${seq.join(', ')}, ?`, options: options.map(String), answer: options.indexOf(ans), explanation: `Each term is multiplied by ${ratio}.` };
   }
   if (kind === 'alt') {
     const a = 1 + rnd(6), b = 2 + rnd(6), start = 1 + rnd(5);
     seq = [start, start + a, start + a + b, start + 2 * a + b, start + 2 * a + 2 * b];
     ans = start + 3 * a + 2 * b;
-    const options = shuffle(uniq([ans, ans + a, ans + b, ans - a]));
-    return { q: `Next number: ${seq.join(', ')}, ?`, options: options.map(String), answer: options.indexOf(ans) };
+    const options = pickFourOptions(ans, [ans + a, ans + b, ans - a]);
+    return { q: `Next number: ${seq.join(', ')}, ?`, options: options.map(String), answer: options.indexOf(ans), explanation: `The gaps alternate between ${a} and ${b}.` };
   }
   if (kind === 'letters') {
     const step = pick([1, 2, 3]);
     const startCode = 65 + rnd(10);
     seq = [0, 1, 2, 3].map((i) => String.fromCharCode(startCode + i * step));
     const nextCh = String.fromCharCode(startCode + 4 * step);
-    const options = shuffle(uniq([nextCh, String.fromCharCode(nextCh.charCodeAt(0) + 1), String.fromCharCode(nextCh.charCodeAt(0) - 1), String.fromCharCode(startCode + 3 * step + 1)]));
-    return { q: `Next letter: ${seq.join(', ')}, ?`, options, answer: options.indexOf(nextCh) };
+    const options = shuffle([nextCh, String.fromCharCode(nextCh.charCodeAt(0) + 1), String.fromCharCode(nextCh.charCodeAt(0) - 1), String.fromCharCode(nextCh.charCodeAt(0) + 2)]);
+    return { q: `Next letter: ${seq.join(', ')}, ?`, options, answer: options.indexOf(nextCh), explanation: `The letters move forward ${step} place${step === 1 ? '' : 's'} each time.` };
   }
-  const syms = ['●', '▲', '■', '◆', '★'];
-  const cycle = shuffle(syms).slice(0, 3);
-  seq = [cycle[0], cycle[1], cycle[2], cycle[0], cycle[1]];
-  ans = cycle[2];
-  const options = shuffle(uniq([ans, ...cycle.filter((s) => s !== ans), pick(syms)]));
-  return { q: `Next symbol: ${seq.join(' ')}, ?`, options: options.slice(0, 4), answer: options.slice(0, 4).indexOf(ans) };
+  if (kind === 'symbols') {
+    const syms = ['●', '▲', '■', '◆', '★'];
+    const cycle = shuffle(syms).slice(0, 3);
+    seq = [cycle[0], cycle[1], cycle[2], cycle[0], cycle[1]];
+    ans = cycle[2];
+    const others = shuffle([...cycle.filter((s) => s !== ans), ...syms.filter((s) => !cycle.includes(s))]).slice(0, 3);
+    const options = shuffle([ans, ...others]);
+    return { q: `Next symbol: ${seq.join(' ')}, ?`, options, answer: options.indexOf(ans), explanation: 'The same three symbols repeat in the same order.' };
+  }
+  if (kind === 'squares') {
+    const s = 2 + rnd(8);
+    seq = [s * s, (s + 1) ** 2, (s + 2) ** 2, (s + 3) ** 2];
+    ans = (s + 4) ** 2;
+    const options = pickFourOptions(ans, [(s + 5) ** 2, ans - 2, ans + 2]);
+    return { q: `Next number: ${seq.join(', ')}, ?`, options: options.map(String), answer: options.indexOf(ans), explanation: `The terms are consecutive squares: ${s}², ${s + 1}², ${s + 2}², ${s + 3}², then ${s + 4}² = ${ans}.` };
+  }
+  if (kind === 'addstep') {
+    const s = 1 + rnd(6), d = 2 + rnd(4), k = 1 + rnd(3);
+    seq = [s];
+    let cur = s, gap = d;
+    for (let i = 0; i < 4; i++) { cur += gap; seq.push(cur); gap += k; }
+    ans = cur + gap;
+    const options = pickFourOptions(ans, [ans + k, ans - d, ans + d + k]);
+    return { q: `Next number: ${seq.join(', ')}, ?`, options: options.map(String), answer: options.indexOf(ans), explanation: `Each gap grows by ${k}: ${d}, ${d + k}, ${d + 2 * k}, ${d + 3 * k}, then +${d + 4 * k}.` };
+  }
+  if (kind === 'interleave') {
+    const a = 1 + rnd(6), b = 2 + rnd(8), d1 = 2 + rnd(4), d2 = 2 + rnd(4);
+    seq = [a, b, a + d1, b + d2, a + 2 * d1, b + 2 * d2];
+    ans = a + 3 * d1;
+    const options = pickFourOptions(ans, [b + 3 * d2, a + 2 * d1 + d2, ans + 1]);
+    return { q: `Next number: ${seq.join(', ')}, ?`, options: options.map(String), answer: options.indexOf(ans), explanation: `Two sequences alternate: the odd positions go up by ${d1} and the even positions go up by ${d2}. The next odd position is ${a} + 3 × ${d1} = ${ans}.` };
+  }
+  if (kind === 'fib') {
+    const a = 1 + rnd(5), b = a + 1 + rnd(5);
+    seq = [a, b, a + b, a + 2 * b, 2 * a + 3 * b];
+    ans = 3 * a + 5 * b;
+    const options = pickFourOptions(ans, [ans + a, ans - b, seq[4] + seq[3] + 2]);
+    return { q: `Next number: ${seq.join(', ')}, ?`, options: options.map(String), answer: options.indexOf(ans), explanation: 'Each number is the sum of the two before it.' };
+  }
+  // muladd
+  const s = 1 + rnd(4), r = pick([2, 3]), c = 1 + rnd(4);
+  seq = [s];
+  let cur = s;
+  for (let i = 0; i < 3; i++) { cur = cur * r + c; seq.push(cur); }
+  ans = cur * r + c;
+  const options = pickFourOptions(ans, [cur * r, cur + r + c, ans + c]);
+  return { q: `Next number: ${seq.join(', ')}, ?`, options: options.map(String), answer: options.indexOf(ans), explanation: `The rule is ×${r}, then +${c}.` };
 }
-function SequenceLogicEngine({ game, level, onFinish }) {
+
+export function makeSeqQuestion(level, useBank = false, slug = 'sequence-logic', recent = []) {
+  if (useBank || LOGIC_SEQUENCE_SLUGS.includes(slug)) {
+    const q = makeBankQuestion(LOGIC_BANK, level, recent);
+    return q;
+  }
+  const seen = new Set(Array.isArray(recent) ? recent : []);
+  const hard = Math.min(5, level);
+  const kinds = ['arith', 'arith', 'geo', 'alt', 'letters', 'symbols'];
+  if (hard >= 4) kinds.push('squares', 'addstep', 'interleave');
+  if (hard >= 7) kinds.push('fib', 'muladd');
+  let last = null;
+  for (let i = 0; i < 24; i++) {
+    const q = makeSeqQuestionRaw(level, pick(kinds));
+    q.key = q.q;
+    last = q;
+    if (!seen.has(q.key)) return q;
+  }
+  return last;
+}
+
+function SequenceLogicEngine({ game, level, onFinish, recent, onRecent }) {
   const timers = useTimers();
   const total = SESSION_TRIALS;
+  const picker = useQuestionPicker(recent, onRecent);
+  const bank = LOGIC_SEQUENCE_SLUGS.includes(game.slug) ? 'logic' : 'pattern';
   const [trial, setTrial] = useState(0);
-  const [q, setQ] = useState(() => makeSeqQuestion(level, false, game.slug));
+  const [q, setQ] = useState(() => makeSeqQuestion(level, false, game.slug, picker.recentFor(bank)));
   const [picked, setPicked] = useState(-1);
   const [feedback, setFeedback] = useState(null);
   const { scorer, record, hud } = useScorer(level);
   const timesRef = useRef([]);
   const m = useMeasure();
 
+  useEffect(() => { picker.note(bank, q.key); }, [q.key]);
   useEffect(() => { m.reset(); }, [trial]);
 
   const choose = (i) => {
@@ -1528,7 +1630,7 @@ function SequenceLogicEngine({ game, level, onFinish }) {
     timers.set(() => {
       if (trial + 1 >= total) finish(onFinish, scorer, timesRef.current, 3);
       else {
-        setQ(makeSeqQuestion(scorer.state.level, false, game.slug));
+        setQ(makeSeqQuestion(scorer.state.level, false, game.slug, picker.recentFor(bank)));
         setTrial((t) => t + 1);
         setPicked(-1);
         setFeedback(null);
@@ -1546,71 +1648,66 @@ function SequenceLogicEngine({ game, level, onFinish }) {
           <button key={i} className={'optionbtn wide' + (picked !== -1 && i === q.answer ? ' good' : '') + (picked === i && i !== q.answer ? ' bad' : '')} onClick={() => choose(i)} disabled={picked !== -1}>{opt}</button>
         ))}
       </div>
+      {picked !== -1 && q.explanation ? <p className="enginenote">{q.explanation}</p> : null}
     </div>
   );
 }
 
 /* ================= 14. Word analogy (14 exercises) ================= */
-const ANALOGIES = [
-  { a: 'HOT', b: 'COLD', c: 'UP', ans: 'DOWN', wrong: ['HIGH', 'TOP', 'OVER'] },
-  { a: 'PEN', b: 'WRITE', c: 'KNIFE', ans: 'CUT', wrong: ['SHARP', 'METAL', 'KITCHEN'] },
-  { a: 'DOCTOR', b: 'PATIENT', c: 'TEACHER', ans: 'STUDENT', wrong: ['SCHOOL', 'BOOK', 'LESSON'] },
-  { a: 'BIRD', b: 'NEST', c: 'BEE', ans: 'HIVE', wrong: ['FLOWER', 'HONEY', 'STING'] },
-  { a: 'BOOK', b: 'READ', c: 'SONG', ans: 'SING', wrong: ['LOUD', 'MUSIC', 'HEAR'] },
-  { a: 'SUN', b: 'DAY', c: 'MOON', ans: 'NIGHT', wrong: ['STAR', 'SKY', 'ROUND'] },
-  { a: 'FISH', b: 'SWIM', c: 'BIRD', ans: 'FLY', wrong: ['WING', 'SKY', 'EGG'] },
-  { a: 'WHEEL', b: 'CAR', c: 'SAIL', ans: 'BOAT', wrong: ['WIND', 'SEA', 'MAST'] },
-  { a: 'LIBRARY', b: 'BOOKS', c: 'GALLERY', ans: 'PAINTINGS', wrong: ['ARTISTS', 'MUSEUMS', 'FRAMES'] },
-  { a: 'WINTER', b: 'SNOW', c: 'SUMMER', ans: 'SUN', wrong: ['SEA', 'HOLIDAY', 'HOT'] },
-  { a: 'AUTHOR', b: 'NOVEL', c: 'COMPOSER', ans: 'SYMPHONY', wrong: ['PIANO', 'ORCHESTRA', 'CONCERT'] },
-  { a: 'SEED', b: 'PLANT', c: 'EGG', ans: 'BIRD', wrong: ['NEST', 'SHELL', 'YOLK'] },
-  { a: 'PENCIL', b: 'DRAW', c: 'SCISSORS', ans: 'CUT', wrong: ['PAPER', 'SHARP', 'GLUE'] },
-  { a: 'THIRST', b: 'WATER', c: 'HUNGER', ans: 'FOOD', wrong: ['PLATE', 'EATING', 'COOK'] },
-  { a: 'CLOCK', b: 'TIME', c: 'THERMOMETER', ans: 'TEMPERATURE', wrong: ['WEATHER', 'HEAT', 'MERCURY'] },
-  { a: 'PILOT', b: 'PLANE', c: 'CAPTAIN', ans: 'SHIP', wrong: ['SAILOR', 'SEA', 'PORT'] },
-  { a: 'MELODY', b: 'MUSIC', c: 'STEP', ans: 'DANCE', wrong: ['FOOT', 'SHOE', 'WALK'] },
-  { a: 'BRUSH', b: 'PAINT', c: 'NEEDLE', ans: 'SEW', wrong: ['THREAD', 'CLOTH', 'SHARP'] },
-  { a: 'FOREST', b: 'TREES', c: 'DESERT', ans: 'SAND', wrong: ['CACTUS', 'DRY', 'CAMEL'] },
-  { a: 'KEY', b: 'LOCK', c: 'PASSWORD', ans: 'ACCOUNT', wrong: ['EMAIL', 'SECRET', 'LOGIN'] },
-  { a: 'GLASS', b: 'FRAGILE', c: 'IRON', ans: 'STRONG', wrong: ['METAL', 'HEAVY', 'RUST'] },
-  { a: 'NOVEL', b: 'CHAPTER', c: 'HOUSE', ans: 'ROOM', wrong: ['ROOF', 'BRICK', 'HOME'] },
-  { a: 'RAIN', b: 'UMBRELLA', c: 'SUN', ans: 'SUNSCREEN', wrong: ['SHADE', 'BEACH', 'HOT'] },
-  { a: 'SILENCE', b: 'NOISE', c: 'DARKNESS', ans: 'LIGHT', wrong: ['NIGHT', 'SHADOW', 'BLACK'] },
-];
-// Three question families share the word engine: word analogies, vocabulary
-// and sentence items, and short logic problems.
 export const ANALOGY_PAIR_SLUGS = ['verbal-analogies', 'word-bubbles', 'word-snatchers', 'synonym-search', 'antonym-challenge', 'verbal-association'];
 export const LOGIC_WORD_SLUGS = ['syllogisms', 'argument-analyzer'];
-export function makeAnalogyQuestion(slug = 'verbal-analogies') {
-  if (slug === 'reading-comprehension') {
-    const item = pick(READING_ITEMS);
-    const correct = item.options[item.answer];
-    const options = shuffle([correct, ...item.options.filter((_, i) => i !== item.answer)]);
-    return { q: `${item.passage}\n\n${item.question}`, options, answer: options.indexOf(correct), kind: 'reading', explanation: item.explanation };
-  }
-  if (LOGIC_WORD_SLUGS.includes(slug)) {
-    const q = pick(QUIZ_BANK.logic);
-    return { q: q.q, options: q.options, answer: q.answer, kind: 'logic' };
-  }
-  if (!ANALOGY_PAIR_SLUGS.includes(slug)) {
-    const q = pick(QUIZ_BANK.verbal);
-    return { q: q.q, options: q.options, answer: q.answer, kind: 'verbal' };
-  }
-  const item = pick(ANALOGIES);
-  const options = shuffle([item.ans, ...item.wrong]);
-  return { q: `${item.a} is to ${item.b} as ${item.c} is to…`, options, answer: options.indexOf(item.ans), kind: 'analogy' };
+
+export function wordBankKey(slug) {
+  if (slug === 'reading-comprehension') return 'reading';
+  if (LOGIC_WORD_SLUGS.includes(slug)) return 'logic';
+  if (ANALOGY_PAIR_SLUGS.includes(slug)) return 'analogy';
+  return 'vocab';
 }
-function WordAnalogyEngine({ game, level, onFinish }) {
+
+export function makeAnalogyQuestion(slug = 'verbal-analogies', level = START_LEVEL, recent = [], rng = Math.random) {
+  const bankKey = wordBankKey(slug);
+  if (bankKey === 'reading') {
+    const item = pickFromReading(level, recent, rng);
+    const correct = item.options[item.answer];
+    const options = shuffleWithRng([correct, ...item.options.filter((_, i) => i !== item.answer)], rng);
+    return { q: `${item.passage}\n\n${item.question}`, options, answer: options.indexOf(correct), kind: 'reading', key: item.id, level: item.level, explanation: item.explanation };
+  }
+  if (bankKey === 'logic') {
+    const item = makeBankQuestion(LOGIC_BANK, level, recent, rng);
+    return { q: item.q, options: item.options, answer: item.answer, kind: 'logic', key: item.key, level: item.level, explanation: item.explanation };
+  }
+  if (bankKey === 'analogy') {
+    const pool = ANALOGY_BANK;
+    const item = pickBankItem(pool, level, recent, rng);
+    const options = shuffleWithRng([item.answer, ...item.wrong], rng);
+    return { q: `${item.a} is to ${item.b} as ${item.c} is to…`, options, answer: options.indexOf(item.answer), kind: 'analogy', key: item.id, level: item.level, explanation: item.explanation };
+  }
+  const item = makeBankQuestion(VOCAB_BANK, level, recent, rng);
+  return { q: item.q, options: item.options, answer: item.answer, kind: 'verbal', key: item.key, level: item.level, explanation: item.explanation };
+}
+
+function pickFromReading(level, recent, rng) {
+  const item = pickFromBank(READING_BANK, level, recent, (x) => x.id, rng);
+  return item;
+}
+function pickBankItem(pool, level, recent, rng) {
+  return pickFromBank(pool, level, recent, (x) => x.id, rng);
+}
+
+function WordAnalogyEngine({ game, level, onFinish, recent, onRecent }) {
   const timers = useTimers();
   const total = SESSION_TRIALS;
+  const picker = useQuestionPicker(recent, onRecent);
+  const bank = wordBankKey(game.slug);
   const [trial, setTrial] = useState(0);
-  const [q, setQ] = useState(() => makeAnalogyQuestion(game.slug));
+  const [q, setQ] = useState(() => makeAnalogyQuestion(game.slug, level, picker.recentFor(bank)));
   const [picked, setPicked] = useState(-1);
   const [feedback, setFeedback] = useState(null);
   const { scorer, record, hud } = useScorer(level);
   const timesRef = useRef([]);
   const m = useMeasure();
 
+  useEffect(() => { picker.note(bank, q.key); }, [q.key]);
   useEffect(() => { m.reset(); }, [trial]);
 
   const choose = (i) => {
@@ -1623,7 +1720,7 @@ function WordAnalogyEngine({ game, level, onFinish }) {
     timers.set(() => {
       if (trial + 1 >= total) finish(onFinish, scorer, timesRef.current, 3);
       else {
-        setQ(makeAnalogyQuestion(game.slug));
+        setQ(makeAnalogyQuestion(game.slug, scorer.state.level, picker.recentFor(bank)));
         setTrial((t) => t + 1);
         setPicked(-1);
         setFeedback(null);
@@ -1641,6 +1738,7 @@ function WordAnalogyEngine({ game, level, onFinish }) {
           <button key={i} className={'optionbtn wide' + (picked !== -1 && i === q.answer ? ' good' : '') + (picked === i && i !== q.answer ? ' bad' : '')} onClick={() => choose(i)} disabled={picked !== -1}>{opt}</button>
         ))}
       </div>
+      {picked !== -1 && q.explanation ? <p className="enginenote">{q.explanation}</p> : null}
     </div>
   );
 }
@@ -2017,28 +2115,32 @@ function PathPlannerEngine({ game, level, onFinish }) {
 
 /* ================= 16. Emotion recognition (6 exercises) ================= */
 // Emotion recognition is text scenarios with four written options. No face images, no emoji faces.
-// Two item sets from the social bank: reading a feeling or intention, and choosing
-// the most helpful response. 'Social Scenarios' uses the response set; the other
-// five names use the feeling set.
+// Two item sets: reading a feeling or intention, and choosing the most helpful
+// response. 'Social Scenarios' uses the response set; the other five names use
+// the feeling set.
 export const SOCIAL_RESPONSE_SLUGS = ['social-scenarios'];
-const FEELING_ITEMS = [0, 1, 2, 6, 8];
-const RESPONSE_ITEMS = [3, 4, 5, 7, 9];
-export function makeEmotionRound(slug = 'emotion-recognition') {
-  const indices = SOCIAL_RESPONSE_SLUGS.includes(slug) ? RESPONSE_ITEMS : FEELING_ITEMS;
-  const q = QUIZ_BANK.social[pick(indices)];
-  return { q: q.q, options: q.options, answer: q.answer };
+export function makeEmotionRound(slug = 'emotion-recognition', level = START_LEVEL, recent = []) {
+  const kind = SOCIAL_RESPONSE_SLUGS.includes(slug) ? 'response' : 'feeling';
+  const bankKey = `social-${kind}`;
+  const pool = SOCIAL_BANK.filter((x) => x.kind === kind);
+  const item = pickFromBank(pool, level, recent, (x) => x.id);
+  const options = shuffle([item.answer, ...item.wrong]);
+  return { q: item.q, options, answer: options.indexOf(item.answer), explanation: item.explanation, key: item.id, bankKey, level: item.level };
 }
-function EmotionEngine({ game, level, onFinish }) {
+function EmotionEngine({ game, level, onFinish, recent, onRecent }) {
   const timers = useTimers();
   const total = SESSION_TRIALS;
+  const picker = useQuestionPicker(recent, onRecent);
+  const bank = `social-${SOCIAL_RESPONSE_SLUGS.includes(game.slug) ? 'response' : 'feeling'}`;
   const [trial, setTrial] = useState(0);
-  const [q, setQ] = useState(() => makeEmotionRound(game.slug));
+  const [q, setQ] = useState(() => makeEmotionRound(game.slug, level, picker.recentFor(bank)));
   const [picked, setPicked] = useState(-1);
   const [feedback, setFeedback] = useState(null);
   const { scorer, record, hud } = useScorer(level);
   const timesRef = useRef([]);
   const m = useMeasure();
 
+  useEffect(() => { picker.note(bank, q.key); }, [q.key]);
   useEffect(() => { m.reset(); }, [trial]);
 
   const choose = (i) => {
@@ -2051,7 +2153,7 @@ function EmotionEngine({ game, level, onFinish }) {
     timers.set(() => {
       if (trial + 1 >= total) finish(onFinish, scorer, timesRef.current, 3);
       else {
-        setQ(makeEmotionRound(game.slug));
+        setQ(makeEmotionRound(game.slug, scorer.state.level, picker.recentFor(bank)));
         setTrial((t) => t + 1);
         setPicked(-1);
         setFeedback(null);
@@ -2069,6 +2171,7 @@ function EmotionEngine({ game, level, onFinish }) {
           <button key={i} className={'optionbtn wide' + (picked !== -1 && i === q.answer ? ' good' : '') + (picked === i && i !== q.answer ? ' bad' : '')} onClick={() => choose(i)} disabled={picked !== -1}>{opt}</button>
         ))}
       </div>
+      {picked !== -1 && q.explanation ? <p className="enginenote">{q.explanation}</p> : null}
     </div>
   );
 }

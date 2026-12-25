@@ -8,6 +8,7 @@ import { buildDailyWorkout, buildPlanWorkout, buildProgramWorkout, buildProgramA
 import { effectiveSessionMinutes, programNeedsPremium } from './entitlements.js';
 import { PROGRAM_MAP, getDifficulty, programProgress } from './programs.js';
 import { summarizeSkillAssessment } from './skillAssessments.js';
+import { recordRecent } from './antiRepetition.js';
 
 const dayKey = (d) => {
   const x = new Date(d);
@@ -177,6 +178,7 @@ const emptyData = () => ({
   setup: null,
   personalize: null,
   fitTest: null,
+  antiRepetition: {},
   skillAssessments: [],
   tests: {},
   profile: null,
@@ -196,6 +198,7 @@ function normalizeData(raw) {
   d.activeWorkout = aw && typeof aw === 'object' && Array.isArray(aw.steps) && aw.steps.length ? aw : null;
   d.programs = raw && raw.programs && typeof raw.programs === 'object' && !Array.isArray(raw.programs) ? raw.programs : {};
   d.skillAssessments = Array.isArray(raw && raw.skillAssessments) ? raw.skillAssessments : [];
+  d.antiRepetition = raw && raw.antiRepetition && typeof raw.antiRepetition === 'object' && !Array.isArray(raw.antiRepetition) ? raw.antiRepetition : {};
   return d;
 }
 
@@ -875,6 +878,16 @@ export function AppProvider({ children }) {
     return record;
   };
 
+  // Remembers which question item was just shown for a bank, so the next
+  // question avoids it. Saved with progress and synced to the account.
+  const noteRecentItem = (bank, key) => {
+    if (!bank || !key) return;
+    saveData((d) => {
+      const prev = (d.antiRepetition && d.antiRepetition[bank]) || [];
+      return { ...d, antiRepetition: { ...(d.antiRepetition || {}), [bank]: recordRecent(prev, key) } };
+    });
+  };
+
   const toggleFavorite = (slug) => {
     saveData((d) => {
       const prev = d.gameStats[slug] || { best: 0, sessions: 0, bestLevel: 0 };
@@ -1270,7 +1283,7 @@ export function AppProvider({ children }) {
     isPremium: !!user && (user.role === 'admin' || user.plan === 'premium'),
     login, register, logout, verifyEmail, resendVerification, requestPasswordReset, resetPassword,
     updateName, changePassword, deleteAccount, exportData, refreshUser, updateReminders,
-    recordSession, recordFitSession, recordSkillAssessment, toggleFavorite, markLesson, markArticle, reviewCard, addCoach, addDeck, updateSettings,
+    recordSession, recordFitSession, recordSkillAssessment, noteRecentItem, toggleFavorite, markLesson, markArticle, reviewCard, addCoach, addDeck, updateSettings,
     saveSetup, savePersonalize, setFocus, saveFitTest, saveFitBaseline, saveTest,
     startWorkout, startDailyWorkout, startPlanWorkout, completeWorkoutStep, skipWorkoutStep, discardWorkout, repeatWorkout,
     enrollProgram, setProgramDifficulty, resetProgram, startProgramSession, startProgramAssessment,

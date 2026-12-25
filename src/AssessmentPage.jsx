@@ -26,7 +26,7 @@ function msDeltaText(delta) {
 }
 
 export function SkillAssessmentPage() {
-  const { data, recordSkillAssessment, setFocus } = useApp();
+  const { data, recordSkillAssessment, setFocus, noteRecentItem } = useApp();
   const saved = data.skillAssessments || [];
   const history = assessmentHistory(saved);
   const [view, setView] = useState(history.length ? 'results' : 'intro');
@@ -146,7 +146,7 @@ export function SkillAssessmentPage() {
             <span style={{ width: `${progress}%` }} />
           </div>
           {Engine ? (
-            <Engine key={`${runStart}-${step.index}`} game={GAME_MAP[step.slug]} level={step.level} onFinish={handleFinish} />
+            <Engine key={`${runStart}-${step.index}`} game={GAME_MAP[step.slug]} level={step.level} onFinish={handleFinish} recent={data.antiRepetition} onRecent={noteRecentItem} />
           ) : (
             <p className="muted">This exercise is not ready. Exit and try again.</p>
           )}
