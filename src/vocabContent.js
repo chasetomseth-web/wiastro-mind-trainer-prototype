@@ -74,4 +74,54 @@ export const VOCAB_BANK = [
   V(58, 5, '"Prosaic" most nearly means:', 'ordinary and unimaginative', ['written in verse', 'extremely emotional', 'carefully planned'], 'Prosaic means dull or matter-of-fact.'),
   V(59, 5, 'Which word fits: "The report was criticized for being ___ rather than rigorous, since it offered lists but no evidence."', 'superficial', ['empirical', 'tentative', 'colloquial'], 'Superficial work stays on the surface and lacks depth or evidence.'),
   V(60, 5, '"Quiescent" most nearly means:', 'inactive or at rest', ['quickly growing', 'loudly demanding', 'bitterly divided'], 'Quiescent means temporarily quiet or at rest.'),
+
+  // Tier 1 — everyday words (continued)
+  V(61, 1, 'Choose the word closest in meaning to "begin".', 'start', ['end', 'pause', 'finish'], 'To begin is to start.'),
+  V(62, 1, 'Choose the word opposite in meaning to "noisy".', 'quiet', ['loud', 'busy', 'rough'], 'Noisy means full of sound; quiet means with little or no sound.'),
+  V(63, 1, 'Choose the word closest in meaning to "gather".', 'collect', ['scatter', 'drop', 'sell'], 'To gather is to bring things together or collect them.'),
+  V(64, 1, '"Vacant" most nearly means:', 'empty', ['crowded', 'locked', 'dirty'], 'A vacant room or seat is empty and not in use.'),
+  V(65, 1, 'Choose the word opposite in meaning to "include".', 'exclude', ['contain', 'add', 'count'], 'To include is to put in; to exclude is to leave out.'),
+  V(66, 1, 'Which word fits: "The soup was too ___ to drink, so she waited for it to cool."', 'hot', ['cold', 'sweet', 'thick'], 'Waiting for it to cool shows that the soup was too hot.'),
+  V(67, 1, 'The root "mal" means:', 'bad', ['good', 'water', 'many'], 'The Latin root "mal" means bad, as in malice or malfunction.'),
+  V(68, 1, 'Choose the word closest in meaning to "repair".', 'fix', ['break', 'clean', 'paint'], 'To repair something is to fix it after damage.'),
+
+  // Tier 2 — common but precise (continued)
+  V(69, 2, 'Choose the word closest in meaning to "depart".', 'leave', ['arrive', 'stay', 'enter'], 'To depart is to leave a place.'),
+  V(70, 2, 'Choose the word opposite in meaning to "permit".', 'forbid', ['allow', 'request', 'obey'], 'To permit is to allow; to forbid is to order someone not to do it.'),
+  V(71, 2, '"Weary" most nearly means:', 'very tired', ['very hungry', 'very angry', 'easily bored'], 'Weary means tired after effort or a long time.'),
+  V(72, 2, 'Which word fits: "The map was ___ enough to show every small street."', 'precise', ['vague', 'colourful', 'old'], 'A precise map shows details exactly and clearly.'),
+  V(73, 2, 'Choose the word closest in meaning to "construct".', 'build', ['destroy', 'design', 'measure'], 'To construct is to build or put together.'),
+  V(74, 2, '"Inexpensive" most nearly means:', 'cheap', ['worthless', 'valuable', 'complicated'], 'Inexpensive means costing little money. It does not mean poor quality.'),
+  V(75, 2, 'Choose the word opposite in meaning to "voluntary".', 'forced', ['optional', 'unpaid', 'willing'], 'A voluntary act is chosen freely; a forced act is not.'),
+  V(76, 2, 'Choose the word closest in meaning to "purchase".', 'buy', ['sell', 'rent', 'borrow'], 'To purchase something is to buy it.'),
+
+  // Tier 3 — academic words (continued)
+  V(77, 3, 'Choose the word closest in meaning to "advocate".', 'support', ['oppose', 'mention', 'postpone'], 'To advocate a plan is to speak in favour of it and support it.'),
+  V(78, 3, 'Choose the word opposite in meaning to "transient".', 'permanent', ['temporary', 'brief', 'moving'], 'Transient means lasting only a short time; permanent means lasting.'),
+  V(79, 3, '"Candid" most nearly means:', 'honest and direct', ['shy and quiet', 'rude and loud', 'cheerful and lively'], 'A candid person speaks honestly and directly, even about hard facts.'),
+  V(80, 3, 'Which word fits: "The new evidence was ___ with the witness account, so the police released him."', 'consistent', ['contradictory', 'silent', 'unfamiliar'], '"Consistent with" means it agrees with or matches the other account.'),
+  V(81, 3, 'Choose the word closest in meaning to "scrutinize".', 'examine closely', ['overlook quickly', 'summarize briefly', 'approve easily'], 'To scrutinize something is to examine it very closely.'),
+  V(82, 3, 'Choose the word opposite in meaning to "obsolete".', 'current', ['outdated', 'rare', 'broken'], 'Obsolete means no longer in use; current means in use now.'),
+  V(83, 3, 'Which word fits: "The committee reached a ___ decision; nobody voted against it."', 'unanimous', ['divided', 'hasty', 'private'], 'A unanimous decision has the agreement of every voter.'),
+  V(84, 3, 'Which word fits: "The delay was ___ to heavy rain, so it was not the driver\'s fault."', 'attributable', ['acceptable', 'comparable', 'available'], '"Attributable to" means able to be caused by or credited to something.'),
+
+  // Tier 4 — nuanced distinctions (continued)
+  V(85, 4, '"Acrimonious" most nearly means:', 'bitter and angry', ['calm and polite', 'cautious and slow', 'dull and boring'], 'An acrimonious debate is full of bitterness and sharp anger.'),
+  V(86, 4, 'Choose the word opposite in meaning to "ubiquitous".', 'rare', ['everywhere', 'modern', 'useful'], 'Ubiquitous means present everywhere; rare means found only seldom.'),
+  V(87, 4, '"Astute" most nearly means:', 'clever at judging situations', ['generous with money', 'careless about detail', 'eager to talk'], 'An astute person notices what matters and judges situations well.'),
+  V(88, 4, 'Which word fits: "The minister\'s answer was ___; it avoided the key point while sounding helpful."', 'evasive', ['emphatic', 'factual', 'reluctant'], 'An evasive answer dodges the real question instead of answering it directly.'),
+  V(89, 4, '"Conceded" in "He conceded that his opponent was right" means:', 'admitted', ['denied', 'argued', 'concealed'], 'To concede a point is to admit that it is true.'),
+  V(90, 4, 'Choose the word opposite in meaning to "gregarious".', 'unsociable', ['friendly', 'talkative', 'wealthy'], 'Gregarious means enjoying the company of others; unsociable means avoiding it.'),
+  V(91, 4, '"Impending" most nearly means:', 'about to happen', ['long overdue', 'almost finished', 'widely feared'], 'Impending describes something, often unwelcome, that is coming soon.'),
+  V(92, 4, 'Which word fits: "A ___ remark is one that makes a tense situation less severe."', 'conciliatory', ['confrontational', 'verbose', 'premature'], 'A conciliatory remark is meant to calm anger and reduce conflict.'),
+
+  // Tier 5 — advanced precision (continued)
+  V(93, 5, '"Sisyphean" most nearly means:', 'endless and futile', ['extremely risky', 'quietly pleasant', 'carefully organised'], 'Sisyphean describes a task that is endless and achieves nothing, like the myth of Sisyphus.'),
+  V(94, 5, '"Panacea" most nearly means:', 'a cure for every problem', ['a rare disease', 'a strong warning', 'a careful plan'], 'A panacea is imagined as a solution to all problems, not one specific cure.'),
+  V(95, 5, '"Laconic" most nearly means:', 'using very few words', ['highly emotional', 'deliberately rude', 'richly detailed'], 'A laconic reply is short and uses very few words.'),
+  V(96, 5, 'Choose the word opposite in meaning to "impecunious".', 'wealthy', ['penniless', 'generous', 'careful'], 'Impecunious means having little or no money; wealthy means having much.'),
+  V(97, 5, '"Truculent" most nearly means:', 'aggressively defiant', ['silently depressed', 'easily amused', 'highly organised'], 'A truculent person is aggressively defiant and eager to fight.'),
+  V(98, 5, 'Which word fits: "The proposal was ___; it had fine aims but no practical steps."', 'quixotic', ['meticulous', 'lucrative', 'coherent'], 'Quixotic describes an idealistic plan that is impractical.'),
+  V(99, 5, 'Which word fits: "His ___ smile suggested he found the situation grimly funny."', 'wry', ['beaming', 'stern', 'blank'], 'A wry smile shows dry, often grim humour.'),
+  V(100, 5, '"Supercilious" most nearly means:', 'arrogant and condescending', ['excessively modest', 'easily distracted', 'deeply superstitious'], 'Supercilious describes someone who looks down on others as inferior.'),
 ];

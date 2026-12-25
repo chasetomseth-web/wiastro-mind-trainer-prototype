@@ -3,6 +3,8 @@
 // articles, test items or copyrighted passages are used.
 
 import { READING_MORE } from './readingMore.js';
+import { READING_EXTRA_A } from './readingExtraA.js';
+import { READING_EXTRA_B } from './readingExtraB.js';
 
 const ORIGINAL_READING = [
   {
@@ -97,7 +99,7 @@ const ORIGINAL_READING = [
   },
 ];
 
-export const READING_ITEMS = [...ORIGINAL_READING, ...READING_MORE];
+export const READING_ITEMS = [...ORIGINAL_READING, ...READING_MORE, ...READING_EXTRA_A, ...READING_EXTRA_B];
 
 export function readingItems() {
   return READING_ITEMS;

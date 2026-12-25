@@ -98,13 +98,13 @@ describe('content banks and difficulty progression', () => {
 
   for (const [name, bank] of banks) {
     it(`${name} bank is valid, unique and covers all five difficulty tiers`, () => {
-      expect(bank.length).toBeGreaterThanOrEqual(40);
+      expect(bank.length).toBeGreaterThanOrEqual(100);
       const ids = bank.map((x) => x.id);
       expect(new Set(ids).size).toBe(ids.length);
       const qs = bank.map((x) => (x.q || `${x.a}|${x.b}|${x.c}`).toLowerCase().replace(/\s+/g, ' ').trim());
       expect(new Set(qs).size).toBe(qs.length);
       for (const tier of [1, 2, 3, 4, 5]) {
-        expect(bank.filter((x) => x.level === tier).length, `${name} tier ${tier}`).toBeGreaterThanOrEqual(8);
+        expect(bank.filter((x) => x.level === tier).length, `${name} tier ${tier}`).toBeGreaterThanOrEqual(15);
       }
       for (const item of bank) {
         expect(item.answer, item.id).toBeTruthy();
@@ -122,16 +122,16 @@ describe('content banks and difficulty progression', () => {
     });
   }
 
-  it('reading bank covers 37 original passages with unique ids and all five tiers', () => {
-    expect(READING_BANK.length).toBe(37);
-    expect(new Set(READING_BANK.map((x) => x.id)).size).toBe(37);
-    expect(new Set(READING_BANK.map((x) => x.passage)).size).toBe(37);
-    for (const tier of [1, 2, 3, 4, 5]) expect(READING_BANK.filter((x) => x.level === tier).length, `tier ${tier}`).toBeGreaterThanOrEqual(5);
+  it('reading bank covers at least 100 original passages with unique ids and all five tiers', () => {
+    expect(READING_BANK.length).toBeGreaterThanOrEqual(100);
+    expect(new Set(READING_BANK.map((x) => x.id)).size).toBe(READING_BANK.length);
+    expect(new Set(READING_BANK.map((x) => x.passage)).size).toBe(READING_BANK.length);
+    for (const tier of [1, 2, 3, 4, 5]) expect(READING_BANK.filter((x) => x.level === tier).length, `tier ${tier}`).toBeGreaterThanOrEqual(15);
   });
 
-  it('social bank keeps feeling and response families separate, 25 each', () => {
-    expect(SOCIAL_BANK.filter((x) => x.kind === 'feeling')).toHaveLength(25);
-    expect(SOCIAL_BANK.filter((x) => x.kind === 'response')).toHaveLength(25);
+  it('social bank keeps feeling and response families separate, 50 each', () => {
+    expect(SOCIAL_BANK.filter((x) => x.kind === 'feeling')).toHaveLength(50);
+    expect(SOCIAL_BANK.filter((x) => x.kind === 'response')).toHaveLength(50);
   });
 
   it('higher logic tiers are harder on average by text length and not copies', () => {

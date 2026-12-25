@@ -74,4 +74,54 @@ export const ANALOGY_BANK = [
   A(58, 5, 'PRECIPITATE', 'CAUTION', 'PROCRASTINATE', 'URGENCY', ['DELAY', 'ACTION', 'HURRY'], 'To precipitate is to act with too little caution; to procrastinate delays despite urgency.'),
   A(59, 5, 'STOIC', 'COMPLAINT', 'GARRULOUS', 'SILENCE', ['SPEECH', 'TALK', 'STORY'], 'A stoic endures without complaint; a garrulous person talks without silence.'),
   A(60, 5, 'MITIGATE', 'SEVERITY', 'EXACERBATE', 'TENSION', ['CALM', 'STRESS', 'CONFLICT'], 'To mitigate reduces severity; to exacerbate increases tension.'),
+
+  // Tier 1 — everyday pairs (items 61–68)
+  A(61, 1, 'DAY', 'NIGHT', 'SUMMER', 'WINTER', ['SPRING', 'HEAT', 'JUNE'], 'Day and night are opposites; summer and winter are opposite seasons.'),
+  A(62, 1, 'CUP', 'DRINK', 'PLATE', 'EAT', ['FOOD', 'KITCHEN', 'ROUND'], 'A cup is used to drink; a plate is used to eat.'),
+  A(63, 1, 'DOG', 'PUPPY', 'CAT', 'KITTEN', ['CUB', 'TAIL', 'WHISKER'], 'A puppy is a baby dog; a kitten is a baby cat.'),
+  A(64, 1, 'HEAD', 'HAT', 'HAND', 'GLOVE', ['FINGER', 'ARM', 'COAT'], 'A hat is worn on the head; a glove is worn on the hand.'),
+  A(65, 1, 'ICE', 'COLD', 'FIRE', 'HOT', ['FLAME', 'BURN', 'WARM'], 'Ice is cold; fire is hot.'),
+  A(66, 1, 'ONE', 'TWO', 'THREE', 'FOUR', ['FIVE', 'SIX', 'TEN'], 'Two follows one in counting; four follows three.'),
+  A(67, 1, 'EYE', 'SEE', 'EAR', 'HEAR', ['SOUND', 'NOSE', 'MOUTH'], 'You see with your eyes and hear with your ears.'),
+  A(68, 1, 'PAINTING', 'PAINTER', 'SONG', 'SINGER', ['MUSIC', 'GUITAR', 'STAGE'], 'A painter makes a painting; a singer makes a song.'),
+
+  // Tier 2 — function, product and part-whole (items 69–76)
+  A(69, 2, 'FARMER', 'CROP', 'FISHER', 'CATCH', ['BOAT', 'NET', 'RIVER'], 'A farmer brings in a crop; a fisher brings in a catch.'),
+  A(70, 2, 'CHAPTER', 'BOOK', 'EPISODE', 'SERIES', ['ACTOR', 'CAMERA', 'SCREEN'], 'A chapter is one part of a book; an episode is one part of a series.'),
+  A(71, 2, 'SUGAR', 'SWEET', 'LEMON', 'SOUR', ['YELLOW', 'FRUIT', 'JUICE'], 'Sugar has a sweet taste; a lemon has a sour taste.'),
+  A(72, 2, 'THERMOSTAT', 'TEMPERATURE', 'BAROMETER', 'PRESSURE', ['WEATHER', 'RAIN', 'STORM'], 'A thermostat measures or controls temperature; a barometer measures air pressure.'),
+  A(73, 2, 'WOOL', 'SWEATER', 'CLAY', 'POT', ['KILN', 'SOIL', 'WHEEL'], 'Wool is made into a sweater; clay is made into a pot.'),
+  A(74, 2, 'SMILE', 'HAPPINESS', 'TEARS', 'SADNESS', ['EYES', 'WATER', 'LAUGHTER'], 'A smile shows happiness; tears show sadness.'),
+  A(75, 2, 'DIRECTOR', 'ACTOR', 'CONDUCTOR', 'MUSICIAN', ['ORCHESTRA', 'SYMPHONY', 'AUDIENCE'], 'A director guides an actor; a conductor guides a musician.'),
+  A(76, 2, 'GIVE', 'TAKE', 'BUY', 'SELL', ['MONEY', 'SHOP', 'TRADE'], 'Give and take are a matched pair of opposite actions; buy and sell are a matched pair too.'),
+
+  // Tier 3 — degree, category and cause (items 77–84)
+  A(77, 3, 'MURMUR', 'ROAR', 'TRICKLE', 'FLOOD', ['STREAM', 'DROP', 'RAIN'], 'A roar is a much stronger murmur; a flood is a much stronger trickle.'),
+  A(78, 3, 'ANNOYED', 'FURIOUS', 'PLEASED', 'DELIGHTED', ['ANGRY', 'CONTENT', 'CALM'], 'Furious is the extreme of annoyed; delighted is the extreme of pleased.'),
+  A(79, 3, 'BEE', 'SWARM', 'WOLF', 'PACK', ['FOREST', 'HUNT', 'HOWL'], 'A group of bees is a swarm; a group of wolves is a pack.'),
+  A(80, 3, 'DROUGHT', 'CROP FAILURE', 'FLOOD', 'PROPERTY DAMAGE', ['WATER', 'RAIN', 'RIVER'], 'A drought can cause crop failure; a flood can cause property damage.'),
+  A(81, 3, 'NOVICE', 'EXPERT', 'AMATEUR', 'PROFESSIONAL', ['BEGINNER', 'STUDENT', 'HOBBY'], 'A novice is at the start of a field and an expert is at the top; an amateur is at the start and a professional is at the top.'),
+  A(82, 3, 'PEDOMETER', 'STEPS', 'SPEEDOMETER', 'SPEED', ['CAR', 'DISTANCE', 'PETROL'], 'A pedometer measures steps; a speedometer measures speed.'),
+  A(83, 3, 'MEMBER', 'TEAM', 'ACTOR', 'CAST', ['PLAY', 'STAGE', 'SCRIPT'], 'A member is one person in a team; an actor is one person in a cast.'),
+  A(84, 3, 'SPRINT', 'FATIGUE', 'STUDY', 'KNOWLEDGE', ['BOOK', 'EXAM', 'SCHOOL'], 'A sprint can cause fatigue; study can lead to knowledge.'),
+
+  // Tier 4 — precision, process and less obvious links (items 85–92)
+  A(85, 4, 'EDITOR', 'MANUSCRIPT', 'CURATOR', 'EXHIBITION', ['MUSEUM', 'PAINTING', 'TICKET'], 'An editor prepares a manuscript; a curator prepares an exhibition.'),
+  A(86, 4, 'DAM', 'FLOOD', 'VACCINE', 'INFECTION', ['NEEDLE', 'HOSPITAL', 'PATIENT'], 'A dam prevents a flood; a vaccine prevents an infection.'),
+  A(87, 4, 'ARID', 'MOISTURE', 'BARREN', 'FERTILITY', ['DESERT', 'SOIL', 'GROWTH'], 'Arid land lacks moisture; barren land lacks fertility.'),
+  A(88, 4, 'SYNOPSIS', 'PLOT', 'ABSTRACT', 'ARTICLE', ['TITLE', 'AUTHOR', 'PAGE'], 'A synopsis gives the plot in brief; an abstract gives an article in brief.'),
+  A(89, 4, 'ENTOMOLOGIST', 'INSECTS', 'ORNITHOLOGIST', 'BIRDS', ['CAGES', 'FEATHERS', 'NESTS'], 'An entomologist studies insects; an ornithologist studies birds.'),
+  A(90, 4, 'DETOUR', 'DIRECT ROUTE', 'DIGRESSION', 'MAIN ARGUMENT', ['SPEECH', 'SENTENCE', 'TOPIC'], 'A detour turns away from a direct route; a digression turns away from the main argument.'),
+  A(91, 4, 'SCARCITY', 'PRICE RISE', 'GLUT', 'PRICE FALL', ['SHORTAGE', 'DEMAND', 'PROFIT'], 'Scarcity tends to push prices up; a glut tends to push prices down.'),
+  A(92, 4, 'SHROUD', 'VIEW', 'MASK', 'IDENTITY', ['MIRROR', 'WINDOW', 'LIGHT'], 'A shroud hides something from view; a mask hides a person or their identity.'),
+
+  // Tier 5 — abstract and precise relationships (items 93–100)
+  A(93, 5, 'AUGMENT', 'SIZE', 'AMPLIFY', 'VOLUME', ['REDUCE', 'SIGNAL', 'SOUND'], 'To augment is to increase size; to amplify is to increase volume.'),
+  A(94, 5, 'DORMANT', 'ACTIVITY', 'INERT', 'MOVEMENT', ['SLEEP', 'REST', 'STILLNESS'], 'Dormant describes a lack of activity; inert describes a lack of movement.'),
+  A(95, 5, 'EPHEMERAL', 'PERMANENCE', 'TENTATIVE', 'CERTAINTY', ['PLAN', 'DECISION', 'PROVISIONAL'], 'Ephemeral means lacking permanence; tentative means lacking certainty.'),
+  A(96, 5, 'LACONIC', 'WORDS', 'FRUGAL', 'MONEY', ['SPEECH', 'WEALTH', 'CHEAP'], 'Laconic speech uses very few words; frugal spending uses very little money.'),
+  A(97, 5, 'OBFUSCATE', 'CLARITY', 'PREVARICATE', 'TRUTH', ['SPEECH', 'STORY', 'ANSWER'], 'To obfuscate removes clarity; to prevaricate avoids the truth.'),
+  A(98, 5, 'PROFLIGATE', 'THRIFT', 'PUSILLANIMOUS', 'COURAGE', ['MONEY', 'FEAR', 'SPENDING'], 'Profligate means wasteful and is the opposite of thrift; pusillanimous means timid and is the opposite of courage.'),
+  A(99, 5, 'TAUTOLOGY', 'INFORMATION', 'PLATITUDE', 'INSIGHT', ['TRUTH', 'SPEECH', 'SENTENCE'], 'A tautology repeats its own meaning and gives no information; a platitude is a dull remark that gives no insight.'),
+  A(100, 5, 'EXTOL', 'PRAISE', 'VILIFY', 'ABUSE', ['BLAME', 'IGNORE', 'CRITICISE'], 'To extol is to praise strongly; to vilify is to abuse strongly.'),
 ];

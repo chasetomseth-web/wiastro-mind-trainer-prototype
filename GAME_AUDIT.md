@@ -353,8 +353,8 @@ Still shared after Phase 4: the other engines keep their Phase 2 families (40 fa
 
 ## Batch 2 content note
 
-The question banks used by 49 exercises were replaced or expanded in Phase 5 Batch 2:
-vocabulary 60 items (`src/vocabContent.js`), analogies 60 (`src/analogyContent.js`), logic 60 (`src/logicContent.js`),
-social scenarios 50 (`src/socialContent.js`), reading passages 37 (`src/readingContent.js` + `src/readingMore.js`).
-Question-based engines now receive `data.antiRepetition` and show an explanation after an answer.
-Details and exact before/after counts: `docs/CONTENT_AND_ANTI_REPETITION.md`.
+Inventory reconciled in Phase 5 Batch 2: **45 question-based + 81 procedural = 126 exercises** across 16 engines. The earlier 49 + 68 split counted 12 mental-math exercises (there are 8) and omitted all 13 path-planner exercises. The path-planner exercises are listed in `docs/CONTENT_AND_ANTI_REPETITION.md`.
+
+Question banks now hold **502 original items**: vocabulary 100 (`src/vocabContent.js`), analogies 100 (`src/analogyContent.js`), logic 100 (`src/logicContent.js`), social 100 (`src/socialContent.js`), reading 102 (`src/readingContent.js`, `readingMore.js`, `readingExtraA.js`, `readingExtraB.js`). Every bank has at least 17 items in each tier 1–5. Logic items were audited for soundness and corrected (see docs).
+
+Anti-repetition history (`data.antiRepetition`) is active in 45 question-based exercises and 69 procedural exercises across 9 engines. The other 12 exercises (target-tracker, go-no-go, stroop) are continuous trial tasks with fresh random signals. Cloud saves of recent-item keys are batched every 5 seconds. Details and exact counts: `docs/CONTENT_AND_ANTI_REPETITION.md`.

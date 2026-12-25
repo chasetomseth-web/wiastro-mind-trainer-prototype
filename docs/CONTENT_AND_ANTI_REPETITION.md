@@ -1,71 +1,100 @@
 # Batch 2 — Content depth and anti-repetition
 
-Status: implemented and tested checkpoint. The 100–300 items per applicable question-based exercise target is **not fully met**. Counts below are exact.
+Status: **complete as a content, anti-repetition and validation checkpoint**. All five question banks hold 100 or more original items. 114 of 126 exercises use shared anti-repetition history. The remaining 12 are fast continuous-trial attention tasks with no lasting layout or sequence to store.
 
-## 1. Audit of the 126 exercises and 16 engines
+## 1. Reconciled inventory — 126 exercises, 16 engines
 
-| Engine | Exercises | Content source before Batch 2 | Weakness found |
-|---|---|---|---|
-| word-analogy (vocabulary) | 5 | 15 shared `QUIZ_BANK.verbal` items, no levels | All 5 exercises shared 15 items. No explanations. Immediate repeats common. |
-| word-analogy (analogies) | 6 | 24 `ANALOGIES` pairs, no levels | 24 items, no explanations, repeats within a few sessions. |
-| word-analogy (reading) | 1 | 10 original passages from Phase 5 | Only 10 passages, no levels. |
-| word-analogy (logic word) | 2 | shared 15 `QUIZ_BANK.logic` items | Same 15 items as sequence logic; no explanations or levels. |
-| sequence-logic (logic bank) | 8 | shared 15 logic items | Same weakness as above. |
-| sequence-logic (generated) | 9 | 6 sequence kinds, flat random difficulty | Same kinds at all levels; symbols/letter options sometimes gave only 3 unique choices. |
-| mental-math | 12 | procedural generator, 7 question families | No explanations; option positions sometimes predictable; no anti-repeat. |
-| emotion-recognition | 6 | 10 social items split 5/5 by hard-coded indices | Only 5 items per family; repeats every session. |
-| memory-matrix, memory-match, sequence-recall, n-back, go/no-go, target-tracker, visual-search, speed-match, rule-switch, stroop, spatial-rotation, path-planner | 68 | Procedural round generators | Not question banks. Randomised each round; anti-repetition history was not added to these engines in this batch (see limits). |
+The earlier audit had two counting errors:
 
-## 2. Original content added (exact counts)
+- It counted **12 mental-math exercises**. There are **8**. That added 4 phantom question-based exercises.
+- It left out all **13 path-planner exercises**. The 68 procedural count was 13 short.
+- Net missing count = 13 − 4 = **9**. The correct split is **45 question-based + 81 procedural = 126**.
 
-| Category | Before | After | Added (new original items) | Difficulty tiers | Notes |
-|---|---:|---:|---:|---|---|
-| Vocabulary (`src/vocabContent.js`) | 15 | 60 | 45 net (60-item bank, replaces the 15 legacy items; all have new/expanded explanations) | 12 per tier × 5 | Plausible wrong answers and explanation on all 60. |
-| Verbal analogies (`src/analogyContent.js`) | 24 | 60 | 36 | 12 per tier × 5 | Relationship types: opposite, function, degree, part-whole, cause-effect, product, abstract. |
-| Logic and deductive reasoning (`src/logicContent.js`) | 15 | 60 | 45 | 12 per tier × 5 | Used by 8 sequence-logic logic games and 2 word-logic games. |
-| Reading comprehension (`src/readingMore.js` added to `READING_ITEMS`) | 10 | 37 | 27 new passages | 5–10 passages per tier | Every passage 40+ words, four options, explanation. |
-| Social scenarios (`src/socialContent.js`) | 10 | 50 | 40 | 10 per tier × 5; 25 feeling + 25 response | Replaces hard-coded index split with explicit `kind`. |
-| **Total bank items** | **74** | **267** | **193 net new** | All cover tiers 1–5 | 267 unique items with answer, three distractors, explanation. |
+| Engine | Exercises | Category | Content source | Repetition behaviour |
+|---|---:|---|---|---|
+| mental-math | 8 | Question-based | 7 generated math families + explanations | History per item key (4 banks) |
+| sequence-logic | 17 | Question-based | 8 use `LOGIC_BANK`; 9 use generated sequence families | History per bank / generated prompt |
+| word-analogy | 14 | Question-based | 5 vocab, 6 analogy, 1 reading, 2 word-logic | History per bank |
+| emotion-recognition | 6 | Question-based | `SOCIAL_BANK` (feeling and response families) | History per bank |
+| sequence-recall | 5 | Procedural memory | `SequenceEngine` | Recent round keys (`proc:<slug>`) |
+| memory-matrix | 7 | Procedural visual memory | `GridEngine` | Recent grid layout keys |
+| n-back | 3 | Procedural working memory | `NBackEngine` | Recent stream keys |
+| memory-match | 10 | Procedural memory | `MatchEngine` | Recent deck keys |
+| visual-search | 5 | Procedural attention | `SearchEngine` | Recent pair + odd-position keys |
+| rule-switch | 11 | Procedural attention | `SwitchEngine` | Recent rule-round keys |
+| speed-match | 7 | Procedural attention | `SpeedMatchEngine` | Recent trial-pair keys |
+| spatial-rotation | 8 | Procedural spatial | `RotateEngine` | Recent target keys |
+| **path-planner** | **13** | **Procedural spatial / planning** | **`PathPlannerEngine` + `makePlannerRound` (maze, ice-slide, key-door, collect-all, ordered-stars)** | **Recent layout keys — this engine was absent from the earlier audit** |
+| target-tracker | 5 | Continuous attention | `TrackEngine` | Fresh random motion each trial; no stored key (by design) |
+| go-no-go | 5 | Continuous attention | `GoNoGoEngine` | Fresh random signals each trial; no stored key (by design) |
+| stroop | 2 | Continuous attention | `StroopEngine` | Fresh random colour/word trials; no stored key (by design) |
+| **Total** | **126** | **45 question + 81 procedural** | | **114 with history; 12 continuous-trial random-only** |
 
-Procedural expansion (not counted as bank items):
+### Path-planner exercises (the 13 omitted before)
 
-- Pattern recognition generator: added 5 genuinely harder sequence families (consecutive squares, growing gaps, interleaved two sequences, Fibonacci-style, multiply-then-add). Levels 1–3 use the original 6 families; level 4+ adds squares, growing gaps and interleaved; level 7+ adds Fibonacci-style and multiply-then-add.
-- Answer options: every generated sequence question now guarantees 4 unique options. Letters and symbols previously could produce 3.
-- Math: explanations added to all 7 math question families (mental math, estimation, probability, percentages, equations, ratio, quantitative reasoning).
-- Explanations are shown after answering in mental math, sequence logic, word analogy, reading comprehension, social scenarios and emotion recognition engines.
+`route-optimizer`, `pirate-passage`, `tower-planner`, `resource-manager`, `move-minimizer`, `constraint-challenge`, `multi-step-mission`, `strategic-planner`, `spatial-navigation`, `priority-planner`, `working-strategy`, `goal-tracker`, `planning-under-pressure`.
 
-Target check: 100–300 items per applicable question-based exercise is **not met**. Banks hold 37–60 items per subject family, shared across exercises. The gap is documented in the checklist. No competitor content was copied; all items are original.
+They are procedural spatial-planning exercises, not question-bank exercises. Each round builds a fresh grid with walls, stars, a key or an ice-slide goal. The engine now stores a stable layout key per round and avoids layouts from the recent 30 keys plus the current session.
 
-## 3. Anti-repetition
+## 2. Original content — exact counts
 
-Module: `src/antiRepetition.js`.
+| Bank | Source file | Before | Now | Tier counts (1 / 2 / 3 / 4 / 5) |
+|---|---|---:|---:|---|
+| Vocabulary (5 exercises) | `src/vocabContent.js` | 15 | **100** | 20 / 20 / 20 / 20 / 20 |
+| Verbal analogies (6 exercises) | `src/analogyContent.js` | 24 | **100** | 20 / 20 / 20 / 20 / 20 |
+| Logic and reasoning (10 exercises) | `src/logicContent.js` | 15 | **100** | 20 / 20 / 20 / 20 / 20 |
+| Social scenarios (6 exercises) | `src/socialContent.js` | 10 | **100** | 20 / 20 / 20 / 20 / 20 (50 feeling, 50 response) |
+| Reading comprehension (1 exercise) | `src/readingContent.js`, `readingMore.js`, `readingExtraA.js`, `readingExtraB.js` | 10 | **102** | 18 / 23 / 24 / 20 / 17 |
+| **Total** | | **74** | **502** | Every tier has 17–24 items |
 
-- Keys: one key per bank item (`item.id`), stored newest first in `data.antiRepetition[bank]`.
-- Recent window: last 30 keys per bank (`RECENT_LIMIT`). Selecting a question avoids any key in that window.
-- Exhaustion: when every item in the current and neighbouring tiers was seen recently, `pickFresh` picks among the least recently seen items and never the single immediate last item when another exists.
-- Difficulty widening: `pickFromBank` looks in the current tier (level 1–2 → tier 1, 3–4 → tier 2, …, 9–10 → tier 5). If that tier has no unseen item, it widens to the nearest tier, then to exhausted behaviour. This is why the second vocabulary session at level 3 moved from 12 tier-2 items to 12 tier-3 items (24 unique items across two sessions in the browser test).
-- Option positions: shuffled for every question (`shuffle` / `shuffleWithRng`), including right after shuffling on every retry.
-- Persistence: `noteRecentItem(bank, key)` in `src/store.jsx` saves `data.antiRepetition` with progress (debounced cloud save).
-- Sync/merge: `mergeAntiRepetition` joins local, remote and base lists per bank, removes duplicates, caps at 40. Called from `mergeProgress`.
-- Engines wired: mental math (12 exercises), sequence logic (17), word analogy (14 including reading and logic), emotion recognition (6). Passing `recent={data.antiRepetition}` and `onRecent={noteRecentItem}` from GamePage, workout sessions, FitTest and the 12-skill assessment.
-- Assessment compatibility: assessment drills use the same engines and same recent history, so repeat exposure is reduced there too. No assessment scoring change.
-- Personalization compatibility: no change to `skillProfile`, `recommendDifficulty`, or session rows. Anti-repetition history is a separate top-level field.
-- Deliberate review: flashcards keep their spaced-repetition schedule (`cards`, SM-2 style) and are not touched by this system.
+Each bank item has one clear answer, three plausible wrong answers (four unique options total), a difficulty tier and an explanation. All content is original. No competitor items were copied. Reading passages are over 40 words and 250 characters, and each has a unique title, question and explanation.
 
-## 4. Tests
+Procedural additions from the earlier checkpoint remain: 5 harder sequence families, four unique options for every generated sequence, and math explanations for all 7 families.
 
-- `src/antiRepetition.test.js`: 14 tests — record/cap, fresh selection, exhausted bank, tier mapping, tier widening, sync merge, option building; bank validity for vocabulary, logic, analogy and social (≥40 items, unique ids and questions, ≥8 per tier, 4 unique options, explanation, answer present); reading bank (37 unique passages, all tiers); harder logic tiers; social 25/25 split.
-- `src/gameAudit.test.js`: updated bank expectations plus 4 new tests — fresh 12 analogy items, no repeats for logic/reading/social, level 1 vs 10 items and generated explanation/4 options, exhausted bank still returns a valid question.
-- `src/merge.test.js`: new test for anti-repetition merge, dedupe and cap.
-- `e2e/antiRepeat.spec.js`: desktop browser test. Plays a full Vocabulary Builder session, checks the explanation appears, checks 12 unique keys in the cloud export, reloads, checks history is restored, plays a second session and checks 12 more unique keys (24 total). Passed locally.
-- Focused browser run of changed engines (`mental-math`, `sequence-logic`, `word-analogy`, `emotion-recognition`): 4 passed.
-- Web tests: 177 passed. API tests: 71 passed. Production build passes.
-- Full Playwright suite: runs in GitHub Actions; the full two-check assessment browser test and all engine tests run there.
+## 3. Logic soundness audit and fixes
 
-## 5. Limits and remaining work
+All 60 earlier logic items were checked for valid inference. The following items were corrected or rewritten:
 
-- Bank sizes are 37–60 per subject family, below the requested 100–300 per applicable exercise. Add more items in a later batch to reach that target; the architecture and tests support any bank size.
-- Procedural visual, memory, attention and spatial engines (68 exercises) are randomised each round but do not yet record per-round history in `data.antiRepetition`. They do not use fixed question banks.
-- `QUIZ_BANK` in `src/data.js` is still used by other parts of the app (coach starters etc.) but no longer by the question engines. The old constants add dead weight; removal can be a later cleanup.
-- No human editorial review has checked every new item beyond the automated validity tests and the author's review. A second reader should check levels 4–5 vocabulary, analogy and logic wording.
-- Answer positions are shuffled but there is no analysis of position bias over time.
+- **L1** — the original answer depended on a vague "may"; replaced with a sound two-step "all" chain.
+- **L21** — replaced a trivial/odd lamp premise with a clean "all cups on the shelf" deduction.
+- **L25** — answer changed to "Priya did not travel by train" and wording clarified (1 pm arrival is after noon).
+- **L28** — now asks about the specific fictional book Ravi read; answer "It is not a biography".
+- **L31** — the old answer was a tautology; now states that the team has cyclists and asks for the entailed result.
+- **L35** — added Mina as a club poet so the correct answer follows directly.
+- **L40** — "divisible by 2 and 3" wording made explicit.
+- **L41** — "lost contract" wording clarified; no lost document is valid.
+- **L42** — **answer changed from Eve to Gus**. With Hal and Fran at the ends, Eve sits beside Fran and Gus must sit in the middle.
+- **L45** — replaced with a sound contrapositive chain about invoices.
+- **L46** — removed the unsupported "four sides" option; now a clean contrapositive chain.
+- **L48** — added explicit premises: every door opens with exactly one key, and K and J are different keys. The answer now follows.
+- **L52** — replaced an unsound inference with a valid contrapositive.
+- **L58** — **answer changed from 3 to 1**. A valid case has one member reading mystery+history, one mystery+poetry, one history+poetry, and two single-genre readers. Zero is impossible because poetry has only 2 readers.
+- **L60** — "one party refused to agree" wording tightened to remove scope ambiguity.
+
+Items L61–L100 were added after this audit. L1–L60 and L61–L100 all have 4 unique options and explanations. No open logic soundness bug is known. Human editorial review of higher-tier items is still a launch limitation.
+
+## 4. Anti-repetition
+
+Module: `src/antiRepetition.js`. History: `data.antiRepetition[bank]`, newest first.
+
+- **Question banks:** last 30 keys per bank. Picker uses the current tier, widens to the nearest tier when it is exhausted, then uses the least recently seen item. It never picks the single immediate last item when another exists.
+- **Procedural rounds (69 exercises across 9 engines):** `pickFreshGenerated` generates a round until its key is not in the recent 30. A local session set also stops repeats between consecutive rounds. Wired engines: sequence-recall, memory-matrix, n-back, memory-match, visual-search, path-planner, spatial-rotation, rule-switch, speed-match. Each bank is `proc:<slug>`.
+- **Random-only by design (12 exercises):** target-tracker (5), go-no-go (5), stroop (2). These are fast trial-by-trial tasks. Positions and signals change on every trial, so a stored layout key would not prevent any recognisable repeat.
+- **Cloud save batching:** `noteRecentItem` updates memory and schedules one batched cloud save every 5 seconds, instead of saving on every answer. A drill's 12 keys go up together or with the end-of-session save. The batch timer is cleared on flush, logout and page-hide.
+- **Sync/merge:** `mergeAntiRepetition` joins local, remote and base lists, removes duplicates and caps each bank at 40 items.
+- **Assessment and spaced repetition:** assessment scoring, levels and personalization are unchanged. Flashcards keep their own spaced-repetition schedule and are not touched.
+
+## 5. Automated validation
+
+- `src/contentQuality.test.js` (8 tests): inventory 45 + 81 = 126; every bank ≥100; every tier ≥15; unique ids/prompts/passages/titles; four unique non-empty options; answer not in wrong answers; explanation present; corrected logic answers; no immediate repeat; **60-day simulation** (24 questions per day, levels 1–10, 1,440 draws per bank) with **no repeat inside the 30-item window** and full bank coverage; procedural helper checks.
+- `src/readingContent.test.js`: ≥100 passages, unique text, answer index valid, explanation length, word count.
+- `src/antiRepetition.test.js`: bank validity and tier coverage updated to 100 items and ≥15 per tier; social 50/50 split.
+- `src/gameAudit.test.js`: all 126 exercises, 16 engines, four unique options and generator audits.
+- `e2e/antiRepeat.spec.js`: full vocabulary drill, batched cloud saves counted (at most 4 `PUT /api/data` calls for 12 answers), cloud history restored after reload, second drill uses 12 new items.
+
+## 6. Remaining limitations
+
+- No audio, face-photo, speech or 3D content.
+- Human editorial review of every higher-tier item is still recommended.
+- Full validity of future procedural rounds cannot be proven by a unit test; generators keep their existing solvability checks.
+- The attached landing-page HTML and Batch 3 visual redesign are separate follow-up work. They were not started in this checkpoint.

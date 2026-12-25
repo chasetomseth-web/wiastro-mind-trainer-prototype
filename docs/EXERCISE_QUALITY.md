@@ -101,18 +101,18 @@ play on both pages. Every engine's timers are cleared on unmount (`useTimers`).
   quick fix.
 
 
-## Phase 5 Batch 2 content checkpoint
+## Phase 5 Batch 2 content (complete)
 
-Exact counts are in `docs/CONTENT_AND_ANTI_REPETITION.md`.
+Exact counts and validation are in `docs/CONTENT_AND_ANTI_REPETITION.md`.
 
-- Vocabulary: 15 → 60 items (5 tiers of 12).
-- Verbal analogies: 24 → 60 items (5 tiers of 12).
-- Logic and deduction: 15 → 60 items (5 tiers of 12).
-- Reading comprehension: 10 → 37 original passages.
-- Social scenarios: 10 → 50 items (25 feeling, 25 response; 5 tiers of 10).
-- Total question-bank items: 74 → 267.
-- All bank items have one answer, three plausible wrong answers, a tier and an explanation.
+- Reconciled inventory: 45 question-based + 81 procedural = 126 exercises across 16 engines. All 13 path-planner exercises are included.
+- Vocabulary: 15 → 100 items (20 per tier).
+- Verbal analogies: 24 → 100 items (20 per tier).
+- Logic and deduction: 15 → 100 items (20 per tier); soundness audit fixed 15 earlier items.
+- Reading comprehension: 10 → 102 original passages (18/23/24/20/17 by tier).
+- Social scenarios: 10 → 100 items (50 feeling, 50 response; 20 per tier).
+- Total question-bank items: 74 → 502.
+- All bank items have one answer, three plausible wrong answers, a tier and an explanation; automated checks cover duplicates, options, tiers and a 60-day no-repeat simulation.
 - Pattern sequences add five harder families at levels 4+ and 7+ and always four unique options.
-- Explanations now show after answering in question-based engines.
-- Anti-repetition (recent window 30, tier widening, exhaustion fallback, sync merge) is active in 49 question-based exercises.
-- Still below the 100–300-per-exercise target, and procedural memory/visual/spatial engines do not record question history yet.
+- Anti-repetition (recent window 30, tier widening, exhaustion fallback, sync merge) is active in all 45 question-based exercises. It is also active in 69 procedural exercises across 9 engines. The remaining 12 continuous-trial attention exercises use fresh random signals.
+- Recent-item cloud saves are batched every 5 seconds instead of one save per answer.

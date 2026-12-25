@@ -28,8 +28,14 @@ test.describe('anti-repetition persistence', () => {
     test.setTimeout(150_000);
     const errors = trackPageErrors(page);
     const user = await createReadyUser(request, page, { email: uniqueEmail('e2e.antirepeat') });
+    let dataSaves = 0;
+    page.on('request', (req) => {
+      if (req.method() === 'PUT' && req.url().includes('/api/data')) dataSaves += 1;
+    });
 
     await playVocabSession(page, user.token);
+    // 12 answers in one drill must not make 12 cloud saves. The store batches keys.
+    expect(dataSaves).toBeLessThanOrEqual(4);
     let history = [];
     const start = Date.now();
     while (Date.now() - start < 10_000) {

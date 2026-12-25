@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { READING_BANK, VOCAB_BANK, LOGIC_BANK, ANALOGY_BANK, SOCIAL_BANK, makeBankQuestion, shuffleWithRng } from './contentBanks.js';
-import { recordRecent, pickFromBank } from './antiRepetition.js';
+import { recordRecent, pickFromBank, pickFreshGenerated } from './antiRepetition.js';
 import { setTimeoutPaused, clearTimeoutPaused, requestFrame, cancelFrame, now as clockNow, isPaused as clockPaused } from './clock.js';
 
 /* ================= Scoring rules =================
@@ -136,7 +136,7 @@ function useQuestionPicker(recent, onRecent) {
 }
 
 /* ================= 1. Sequence recall (5 exercises) ================= */
-function SequenceEngine({ game, level, onFinish }) {
+function SequenceEngine({ game, level, onFinish, recent, onRecent }) {
   const isNum = game.slug === 'number-recall';
   const isLetter = game.slug === 'letter-recall';
   const isReverse = game.slug === 'reverse-sequence';
@@ -156,9 +156,15 @@ function SequenceEngine({ game, level, onFinish }) {
   const timesRef = useRef([]);
   const bestRef = useRef(0);
   const m = useMeasure();
+  const lastSeqKeyRef = useRef('');
 
   useEffect(() => {
-    const s = Array.from({ length: runLen }, () => rnd(9));
+    const bank = `proc:${game.slug}`;
+    const blocked = [...((recent && recent[bank]) || []), ...(lastSeqKeyRef.current ? [lastSeqKeyRef.current] : [])];
+    const s = pickFreshGenerated(blocked, () => Array.from({ length: runLen }, () => rnd(9)), (arr) => `seq:${arr.join('')}`);
+    const seqKey = `seq:${s.join('')}`;
+    lastSeqKeyRef.current = seqKey;
+    if (onRecent) onRecent(bank, seqKey);
     setSeq(s);
     setInput([]);
     setFeedback(null);
@@ -272,12 +278,21 @@ export function makeNBackStream(variant, n, total = SESSION_TRIALS) {
   }
   return stream;
 }
-function NBackEngine({ game, level, onFinish }) {
+function nBackStreamKey(stream, variant, n) {
+  return `stream:${variant}:${n}:${stream.map((x) => (
+    variant === 'dual' ? `${x.letter}${x.pos}` : variant === 'colour' ? `${x.shape}${x.colour.n || x.colour.name || x.colour}` : x
+  )).join('')}`;
+}
+function NBackEngine({ game, level, onFinish, recent, onRecent }) {
   const timers = useTimers();
   const variant = NBACK_VARIANT_FOR[game.slug] || 'letters';
   const n = nBackN(level, variant);
   const total = SESSION_TRIALS;
-  const [stream] = useState(() => makeNBackStream(variant, n, total));
+  const [stream] = useState(() => {
+    const bank = `proc:${game.slug}`;
+    const blocked = (recent && recent[bank]) || [];
+    return pickFreshGenerated(blocked, () => makeNBackStream(variant, n, total), (arr) => nBackStreamKey(arr, variant, n));
+  });
   const [step, setStep] = useState(0);
   const [responded, setResponded] = useState(false);
   const [feedback, setFeedback] = useState(null);
@@ -286,6 +301,10 @@ function NBackEngine({ game, level, onFinish }) {
   const m = useMeasure();
   const respondedRef = useRef(false);
   const windowMs = variant === 'dual' ? 2200 : variant === 'colour' ? 1600 : 1400;
+
+  useEffect(() => {
+    if (onRecent) onRecent(`proc:${game.slug}`, nBackStreamKey(stream, variant, n));
+  }, []);
 
   useEffect(() => {
     if (step >= total) { finish(onFinish, scorer, timesRef.current, 2); return; }
@@ -363,7 +382,7 @@ export function makeGridRound(gridN, level) {
   return { n: gridN, count };
 }
 export const LARGE_GRID_SLUGS = ['map-memory', 'image-recall', 'memory-palace'];
-function GridEngine({ game, level, onFinish }) {
+function GridEngine({ game, level, onFinish, recent, onRecent }) {
   const timers = useTimers();
   // Spatial and map-style grids open bigger than the plain memory grids.
   const startN = LARGE_GRID_SLUGS.includes(game.slug) ? 5 : 4;
@@ -376,11 +395,18 @@ function GridEngine({ game, level, onFinish }) {
   const { scorer, record, hud } = useScorer(level);
   const timesRef = useRef([]);
   const patternsRef = useRef(0);
+  const lastPatternRef = useRef('');
   const m = useMeasure();
   const { n, count } = round;
 
   useEffect(() => {
-    const cells = shuffle(Array.from({ length: n * n }, (_, i) => i)).slice(0, count);
+    const bank = `proc:${game.slug}`;
+    const blocked = [...((recent && recent[bank]) || []), ...(lastPatternRef.current ? [lastPatternRef.current] : [])];
+    const keyOf = (arr) => `grid:${n}:${[...arr].sort((a, b) => a - b).join(',')}`;
+    const cells = pickFreshGenerated(blocked, () => shuffle(Array.from({ length: n * n }, (_, i) => i)).slice(0, count), keyOf);
+    const patternKey = keyOf(cells);
+    lastPatternRef.current = patternKey;
+    if (onRecent) onRecent(bank, patternKey);
     setTarget(cells);
     setChosen([]);
     setFeedback(null);
@@ -465,14 +491,23 @@ export const MATCH_POOL_FOR = {
   'concept-recall': 'icons',
   'social-memory': 'faces',
 };
-function MatchEngine({ game, level, onFinish }) {
+function MatchEngine({ game, level, onFinish, recent, onRecent }) {
   const timers = useTimers();
   const pool = MATCH_POOLS[MATCH_POOL_FOR[game.slug] || (game.skill === 'long-term-memory' || game.skill === 'social-cognition' ? 'icons' : 'colours')];
   const boardsTarget = 3;
   const startPairs = level >= 6 ? 4 : 3;
   const [board, setBoard] = useState(0);
   const [pairs, setPairs] = useState(startPairs);
-  const [cards, setCards] = useState(() => matchDeck(pool, startPairs));
+  const lastDeckKeyRef = useRef('');
+  const deckKey = (cards) => `match:${cards.length / 2}:${[...new Set(cards.map((c) => c.face))].sort().join('|')}`;
+  const freshDeck = (pairsCount) => {
+    const bank = `proc:${game.slug}`;
+    const blocked = [...((recent && recent[bank]) || []), ...(lastDeckKeyRef.current ? [lastDeckKeyRef.current] : [])];
+    const deck = pickFreshGenerated(blocked, () => matchDeck(pool, pairsCount), deckKey);
+    lastDeckKeyRef.current = deckKey(deck);
+    return deck;
+  };
+  const [cards, setCards] = useState(() => freshDeck(startPairs));
   const [flipped, setFlipped] = useState([]);
   const [matched, setMatched] = useState([]);
   const [turns, setTurns] = useState(0);
@@ -482,8 +517,12 @@ function MatchEngine({ game, level, onFinish }) {
   const turnsRef = useRef(0);
   const { scorer, record, hud } = useScorer(level);
 
+  useEffect(() => {
+    if (onRecent && cards.length) onRecent(`proc:${game.slug}`, deckKey(cards));
+  }, [cards]);
+
   const startBoard = (pairsCount, boardIdx) => {
-    setCards(matchDeck(pool, pairsCount));
+    setCards(freshDeck(pairsCount));
     setPairs(pairsCount);
     setFlipped([]);
     setMatched([]);
@@ -944,7 +983,7 @@ const SEARCH_POOLS = {
   mixed: [['●', '○'], ['▲', '△'], ['★', '☆'], ['B', '8'], ['M', 'W'], ['E', 'F'], ['O', 'Q'], ['◆', '◇']],
 };
 export const SEARCH_POOL_FOR = { 'focus-finder': 'shapes', 'visual-search': 'shapes', 'selective-attention': 'mixed', 'change-detection': 'glyphs', 'symbol-search': 'glyphs' };
-function SearchEngine({ game, level, onFinish }) {
+function SearchEngine({ game, level, onFinish, recent, onRecent }) {
   const timers = useTimers();
   const total = SESSION_TRIALS;
   const [gridN, setGridN] = useState(level >= 6 ? 5 : 4);
@@ -959,13 +998,21 @@ function SearchEngine({ game, level, onFinish }) {
   const { scorer, record, hud } = useScorer(level);
   const timesRef = useRef([]);
   const scoreRef = useRef(0);
+  const lastSearchKeyRef = useRef('');
   const m = useMeasure();
 
   useEffect(() => {
-    const [base, alt] = pick(pairs);
-    const oddIdx = rnd(size);
-    setOdd(oddIdx);
-    setGrid(Array.from({ length: size }, (_, i) => (i === oddIdx ? alt : base)));
+    const bank = `proc:${game.slug}`;
+    const blocked = [...((recent && recent[bank]) || []), ...(lastSearchKeyRef.current ? [lastSearchKeyRef.current] : [])];
+    const chosen = pickFreshGenerated(blocked, () => {
+      const [base, alt] = pick(pairs);
+      const oddIdx = rnd(size);
+      return { base, alt, oddIdx, key: `search:${base}:${alt}:${oddIdx}` };
+    }, (x) => x.key);
+    lastSearchKeyRef.current = chosen.key;
+    if (onRecent) onRecent(bank, chosen.key);
+    setOdd(chosen.oddIdx);
+    setGrid(Array.from({ length: size }, (_, i) => (i === chosen.oddIdx ? chosen.alt : chosen.base)));
     setPicked(-1);
     setFeedback(null);
     setPhase('show');
@@ -1048,11 +1095,22 @@ export function makeSpeedMatchRound(level, slug = 'speed-match') {
   }
   return { a, b, same };
 }
-function SpeedMatchEngine({ game, level, onFinish }) {
+function speedRoundKey(round) {
+  return `speed:${round.a}|${round.b}|${round.same}`;
+}
+function SpeedMatchEngine({ game, level, onFinish, recent, onRecent }) {
   const timers = useTimers();
   const total = SESSION_TRIALS;
+  const lastSpeedKeyRef = useRef('');
   const [trial, setTrial] = useState(0);
-  const [round, setRound] = useState(() => makeSpeedMatchRound(level, game.slug));
+  const freshSpeed = (lvl) => {
+    const bank = `proc:${game.slug}`;
+    const blocked = [...((recent && recent[bank]) || []), ...(lastSpeedKeyRef.current ? [lastSpeedKeyRef.current] : [])];
+    const next = pickFreshGenerated(blocked, () => makeSpeedMatchRound(lvl, game.slug), speedRoundKey);
+    lastSpeedKeyRef.current = speedRoundKey(next);
+    return next;
+  };
+  const [round, setRound] = useState(() => freshSpeed(level));
   const [picked, setPicked] = useState(-1);
   const [feedback, setFeedback] = useState(null);
   const [streak, setStreak] = useState(0);
@@ -1062,6 +1120,10 @@ function SpeedMatchEngine({ game, level, onFinish }) {
   const m = useMeasure();
 
   useEffect(() => { m.reset(); }, [trial]);
+
+  useEffect(() => {
+    if (onRecent && round) onRecent(`proc:${game.slug}`, speedRoundKey(round));
+  }, [round]);
 
   const choose = (isSame) => {
     if (picked !== -1) return;
@@ -1083,7 +1145,7 @@ function SpeedMatchEngine({ game, level, onFinish }) {
     timers.set(() => {
       if (trial + 1 >= total) finish(onFinish, scorer, timesRef.current, 2, { score: scoreRef.current });
       else {
-        setRound(makeSpeedMatchRound(scorer.state.level, game.slug));
+        setRound(freshSpeed(scorer.state.level));
         setTrial((t) => t + 1);
         setPicked(-1);
         setFeedback(null);
@@ -1248,14 +1310,26 @@ function MentalMathEngine({ game, level, onFinish, recent, onRecent }) {
 }
 
 /* ================= 11. Rule switch (11 exercises) ================= */
-function SwitchEngine({ game, level, onFinish }) {
+function switchRoundKey(round) {
+  const options = round.options.map((o) => `${o.color.n}-${o.shape}-${o.correct ? 1 : 0}`).join('|');
+  return `switch:${round.reverse ? 'rev' : 'match'}:${round.rule}:${round.ref.color.n}:${round.ref.shape}:${options}`;
+}
+function SwitchEngine({ game, level, onFinish, recent, onRecent }) {
   const timers = useTimers();
   const total = SESSION_TRIALS;
   // Reverse Rules asks for the option that does NOT match the named feature.
   const reverse = game.slug === 'reverse-rules';
   const colors = [{ n: 'red', c: '#ef4444' }, { n: 'blue', c: '#3b82f6' }, { n: 'green', c: '#22c55e' }, { n: 'yellow', c: '#eab308' }];
   const shapes = ['circle', 'square', 'triangle', 'diamond'];
+  const lastSwitchKeyRef = useRef('');
   const [trial, setTrial] = useState(0);
+  const makeRound = () => {
+    const bank = `proc:${game.slug}`;
+    const blocked = [...((recent && recent[bank]) || []), ...(lastSwitchKeyRef.current ? [lastSwitchKeyRef.current] : [])];
+    const next = pickFreshGenerated(blocked, rawRound, switchRoundKey);
+    lastSwitchKeyRef.current = switchRoundKey(next);
+    return next;
+  };
   const [round, setRound] = useState(() => makeRound());
   const [picked, setPicked] = useState(-1);
   const [feedback, setFeedback] = useState(null);
@@ -1263,7 +1337,7 @@ function SwitchEngine({ game, level, onFinish }) {
   const timesRef = useRef([]);
   const m = useMeasure();
 
-  function makeRound() {
+  function rawRound() {
     const ref = { color: pick(colors), shape: pick(shapes) };
     const rule = pick(['color', 'shape']);
     const otherColors = colors.filter((c) => c.n !== ref.color.n);
@@ -1296,6 +1370,10 @@ function SwitchEngine({ game, level, onFinish }) {
   }
 
   useEffect(() => { m.reset(); }, [trial]);
+
+  useEffect(() => {
+    if (onRecent && round) onRecent(`proc:${game.slug}`, switchRoundKey(round));
+  }, [round]);
 
   const choose = (i) => {
     if (picked !== -1) return;
@@ -1437,12 +1515,23 @@ function MiniGrid({ m, size = 8 }) {
     </span>
   );
 }
-function RotateEngine({ game, level, onFinish }) {
+function rotateRoundKey(round) {
+  return `rotate:${round.task}:${mkey(round.target)}:${round.options.findIndex((o) => o.correct)}`;
+}
+function RotateEngine({ game, level, onFinish, recent, onRecent }) {
   const timers = useTimers();
   const total = SESSION_TRIALS;
   const task = rotateTask(game.slug);
+  const lastRotateKeyRef = useRef('');
   const [trial, setTrial] = useState(0);
-  const [round, setRound] = useState(() => makeRotateRound(game.slug));
+  const freshRotate = () => {
+    const bank = `proc:${game.slug}`;
+    const blocked = [...((recent && recent[bank]) || []), ...(lastRotateKeyRef.current ? [lastRotateKeyRef.current] : [])];
+    const next = pickFreshGenerated(blocked, () => makeRotateRound(game.slug), rotateRoundKey);
+    lastRotateKeyRef.current = rotateRoundKey(next);
+    return next;
+  };
+  const [round, setRound] = useState(() => freshRotate());
   const [picked, setPicked] = useState(-1);
   const [feedback, setFeedback] = useState(null);
   const { scorer, record, hud } = useScorer(level);
@@ -1450,6 +1539,10 @@ function RotateEngine({ game, level, onFinish }) {
   const m = useMeasure();
 
   useEffect(() => { m.reset(); }, [trial]);
+
+  useEffect(() => {
+    if (onRecent && round) onRecent(`proc:${game.slug}`, rotateRoundKey(round));
+  }, [round]);
 
   const prompt = task === 'mirror' ? 'Find the exact mirror image (flipped, not turned)' : task === 'odd' ? 'Find the shape that is NOT a rotation (it is mirrored)' : 'Find the same shape, turned (not flipped)';
   const wrongMsg = task === 'mirror' ? 'Not quite — that option is turned, not mirrored' : task === 'odd' ? 'Not quite — that one is a rotation. Find the mirrored shape.' : 'Not quite — look for the same shape, turned only';
@@ -1463,7 +1556,7 @@ function RotateEngine({ game, level, onFinish }) {
     timers.set(() => {
       if (trial + 1 >= total) finish(onFinish, scorer, timesRef.current, 3);
       else {
-        setRound(makeRotateRound(game.slug));
+        setRound(freshRotate());
         setTrial((t) => t + 1);
         setPicked(-1);
         setFeedback(null);
@@ -1938,12 +2031,23 @@ export function makePlannerRound(level = 3, slug = 'route-optimizer') {
   const dist = plannerSolve(fallback);
   return { ...fallback, dist, allowed: plannerAllowance(variant, dist) };
 }
-function PathPlannerEngine({ game, level, onFinish }) {
+function plannerLayoutKey(round) {
+  return `layout:${round.variant}:${round.n}:${[...round.walls].sort((a, b) => a - b).join(',')}:${round.key ?? ''}:${(round.stars || []).join(',')}`;
+}
+function PathPlannerEngine({ game, level, onFinish, recent, onRecent }) {
   const timers = useTimers();
   const total = SESSION_TRIALS;
   const variant = plannerVariant(game.slug);
+  const lastLayoutKeyRef = useRef('');
   const [trial, setTrial] = useState(0);
-  const [round, setRound] = useState(() => makePlannerRound(level, game.slug));
+  const freshLayout = (lvl) => {
+    const bank = `proc:${game.slug}`;
+    const blocked = [...((recent && recent[bank]) || []), ...(lastLayoutKeyRef.current ? [lastLayoutKeyRef.current] : [])];
+    const next = pickFreshGenerated(blocked, () => makePlannerRound(lvl, game.slug), plannerLayoutKey);
+    lastLayoutKeyRef.current = plannerLayoutKey(next);
+    return next;
+  };
+  const [round, setRound] = useState(() => freshLayout(level));
   const [pos, setPos] = useState(0);
   const [moves, setMoves] = useState(0);
   const [locked, setLocked] = useState(false);
@@ -1957,6 +2061,10 @@ function PathPlannerEngine({ game, level, onFinish }) {
   const m = useMeasure();
 
   useEffect(() => { m.reset(); }, [trial]);
+
+  useEffect(() => {
+    if (onRecent && round) onRecent(`proc:${game.slug}`, plannerLayoutKey(round));
+  }, [round]);
 
   const applyStep = (nk, stepCost) => {
     const n = round.n;
@@ -2054,7 +2162,7 @@ function PathPlannerEngine({ game, level, onFinish }) {
   function nextRound() {
     if (trial + 1 >= total) finish(onFinish, scorer, timesRef.current, 3, { score: scoreRef.current });
     else {
-      setRound(makePlannerRound(scorer.state.level, game.slug));
+      setRound(freshLayout(scorer.state.level));
       setPos(0);
       setMoves(0);
       setLocked(false);

@@ -108,3 +108,19 @@ export function buildOptions(item, shuffle) {
   const options = typeof shuffle === 'function' ? shuffle(base) : base.slice().reverse();
   return { options, answer: options.indexOf(answer) };
 }
+
+// Procedural round helper. Call generate() until it makes a key that is not in
+// the recent window. Keep the last result when every try is blocked. This stops
+// recognisable repeats of layouts, sequences and symbol grids between sessions.
+export function pickFreshGenerated(recent, generate, keyOf, maxTries = 25) {
+  const hist = Array.isArray(recent) ? recent.slice(0, RECENT_LIMIT) : [];
+  const blocked = new Set(hist);
+  const key = typeof keyOf === 'function' ? keyOf : (x) => x && x.key;
+  let last = null;
+  for (let i = 0; i < maxTries; i++) {
+    last = generate(i);
+    if (!last) continue;
+    if (!blocked.has(key(last))) return last;
+  }
+  return last;
+}

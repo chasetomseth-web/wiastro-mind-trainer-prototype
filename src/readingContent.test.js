@@ -4,8 +4,8 @@ import { makeAnalogyQuestion, instructionFor, gameCardText } from './games.jsx';
 import { GAME_MAP } from './data.js';
 
 describe('original reading comprehension content', () => {
-  it('has at least 10 original passages with four unique options and a valid answer', () => {
-    expect(READING_ITEMS.length).toBeGreaterThanOrEqual(10);
+  it('has at least 100 original passages with four unique options and a valid answer', () => {
+    expect(READING_ITEMS.length).toBeGreaterThanOrEqual(100);
     const ids = new Set();
     for (const item of READING_ITEMS) {
       expect(ids.has(item.id)).toBe(false);

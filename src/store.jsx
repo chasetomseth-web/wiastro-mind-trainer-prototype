@@ -521,6 +521,7 @@ export function AppProvider({ children }) {
   const baseRef = useRef(null);
   const pendingRef = useRef(false);
   const timerRef = useRef(null);
+  const recentTimerRef = useRef(null);
   const noticeRef = useRef(null);
 
   if (dataRef.current === null) dataRef.current = data;
@@ -568,6 +569,7 @@ export function AppProvider({ children }) {
 
   const flush = async () => {
     if (timerRef.current) { clearTimeout(timerRef.current); timerRef.current = null; }
+    if (recentTimerRef.current) { clearTimeout(recentTimerRef.current); recentTimerRef.current = null; }
     if (!pendingRef.current || !userRef.current) return;
     pendingRef.current = false;
     patchSync({ state: 'saving', error: null });
@@ -882,10 +884,20 @@ export function AppProvider({ children }) {
   // question avoids it. Saved with progress and synced to the account.
   const noteRecentItem = (bank, key) => {
     if (!bank || !key) return;
-    saveData((d) => {
-      const prev = (d.antiRepetition && d.antiRepetition[bank]) || [];
-      return { ...d, antiRepetition: { ...(d.antiRepetition || {}), [bank]: recordRecent(prev, key) } };
-    });
+    // Keep the new history in memory right away for the next question, but batch
+    // the cloud write. All item keys from one drill go up in a single save
+    // instead of one request per answer.
+    const d = dataRef.current;
+    const prev = (d.antiRepetition && d.antiRepetition[bank]) || [];
+    const next = { ...d, antiRepetition: { ...(d.antiRepetition || {}), [bank]: recordRecent(prev, key) } };
+    dataRef.current = next;
+    setData(next);
+    if (userRef.current) {
+      pendingRef.current = true;
+      if (!recentTimerRef.current) {
+        recentTimerRef.current = setTimeout(() => { recentTimerRef.current = null; flush(); }, 5000);
+      }
+    }
   };
 
   const toggleFavorite = (slug) => {
