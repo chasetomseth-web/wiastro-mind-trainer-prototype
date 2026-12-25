@@ -303,3 +303,13 @@ their progress follows.
 - **Live checks:** after about one minute of Pages custom-domain propagation, `https://app.wiastro.com/` served `assets/index-ClRfwO8d.js`. The live bundle contains `antiRepetition`, the new passage "The bakery queue", the math explanation path and `enginenote`. `/api/health` still shows `paymentsConfigured:false`, `paymentsEnabled:false`, `paymentsMode:"off"`. Read-only live browser smoke: landing redirects to login with a password field; `/app/assessment` redirects to login when signed out; no page errors.
 - **Not run live:** a signed-in session against production. Anti-repetition persistence, reload and second session ran in `e2e/antiRepeat.spec.js` against the local Worker and in the GitHub Actions E2E gate; changed-engine browser tests passed locally.
 - **Status:** Batch 2 is a tested checkpoint, not complete against the 100–300-items-per-applicable-exercise target. Details in `docs/CONTENT_AND_ANTI_REPETITION.md`.
+
+## Phase 5 Batch 2 completion deployment record (25 December 2026)
+
+- **Source commit:** `47eed42` (reconciled inventory; logic audit and fixes; 502 original bank items; procedural anti-repetition in 9 engines; batched recent-item cloud saves; quality tests and docs). GitHub Actions run `51699021336` completed **success** (unit, API, full Playwright gate, Pages build and mirror).
+- **Production Worker:** unchanged at version `a3c0b01e-a393-4e5d-b933-8da7f7d57f93` (frontend and progress JSON only; no API change). Rollback target unchanged: `1a6cb61d-f439-4f11-9a19-d5f7a9714162`.
+- **Production Pages:** deployment `87f89196-bc59-4757-8074-7f2146fbd117`, source `47eed42`, bundle `assets/index-CCVCwITe.js` (864,956 bytes). **Rollback target:** `618b7eb7-2f13-4276-929e-37c03b4985ab` (earlier Batch 2 checkpoint).
+- **D1:** no new migration. Anti-repetition history and procedural round keys use the existing progress JSON document under `antiRepetition`.
+- **Live checks:** `https://app.wiastro.com/` served `assets/index-CCVCwITe.js`. The live bundle contains the new logic item text (logic-100), the new reading passage "The two queues at the clinic", `antiRepetition` and the `proc:` procedural bank prefix. `/api/health` shows `paymentsConfigured:false`, `paymentsEnabled:false`, `paymentsMode:"off"`. Read-only live browser smoke: `/` and `/app/assessment` redirect to login when signed out; password field present; no page errors.
+- **Not run live:** signed-in production session. Batched saves, reload persistence and changed procedural engines ran in local and GitHub Actions browser tests against the local Worker.
+- **Status:** Batch 2 content, logic audit, anti-repetition and validation complete. Attached landing-page HTML and Batch 3 visual redesign are not started. Readiness 92%.
