@@ -1,5 +1,8 @@
 # WIASTRO Mind Trainer — launch checklist
 
+> Phase 6 launch-readiness validation: see [docs/PHASE6_LAUNCH_READINESS.md](docs/PHASE6_LAUNCH_READINESS.md), [docs/PHASE6_CONTENT_REVIEW.md](docs/PHASE6_CONTENT_REVIEW.md) and [docs/PHASE6_OPERATIONS_REVIEW.md](docs/PHASE6_OPERATIONS_REVIEW.md). Payments remain disabled.
+
+
 Status of every item between the current code and a launch-ready product.
 Last updated: 24 December 2026 (after Phase 5). The Phase 5 section near the end is the newest status.
 

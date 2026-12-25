@@ -92,10 +92,13 @@ describe('legal and support pages', () => {
     for (const [to] of LEGAL_LINKS) {
       expect(app, `public route ${to}`).toContain(`path="${to}"`);
     }
+    const shell = read('./AppShell.jsx');
+    expect(shell, 'protected routes live in the lazy app shell').toContain('<Protected>');
     const legalRouteStart = app.indexOf('<Route path="/privacy"');
-    const protectedStart = app.indexOf('<Protected>');
+    const appCatchAllStart = app.indexOf('<Route path="/*"');
     expect(legalRouteStart).toBeGreaterThan(-1);
-    expect(legalRouteStart).toBeLessThan(protectedStart);
+    expect(appCatchAllStart).toBeGreaterThan(-1);
+    expect(legalRouteStart).toBeLessThan(appCatchAllStart);
     const auth = read('./AuthPages.jsx');
     expect(auth).toContain('to="/terms"');
     expect(auth).toContain('to="/privacy"');

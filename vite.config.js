@@ -23,4 +23,16 @@ export default defineConfig({
   // In development the app calls /api on its own origin; Vite forwards it to the local Worker.
   server: { host: '0.0.0.0', port: 3000, allowedHosts: true, proxy: { '/api': { target: process.env.API_PROXY || 'http://127.0.0.1:8787', changeOrigin: false } } },
   preview: { host: '0.0.0.0', port: 3000, allowedHosts: true },
+  build: {
+    rollupOptions: {
+      output: {
+        // Keep the 16 game engines out of the public entry bundle. They load
+        // with the authenticated app and the assessment pages that use them.
+        manualChunks(id) {
+          if (id.includes('/src/games.jsx')) return 'game-engines';
+          if (id.includes('node_modules')) return 'vendor';
+        },
+      },
+    },
+  },
 });

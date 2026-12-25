@@ -73,11 +73,11 @@ const ORIGINAL_READING = [
   {
     id: 'signals-clock',
     title: 'The clock that ran slow',
-    passage: 'For months the clock in the staff room ran five minutes slow. Nobody fixed it, so people silently added five minutes when they checked it. When a new manager arrived, she had the clock repaired. The next morning two people were late for a meeting. They had waited in the staff room for the clock to show five minutes past the hour, as they always had, and then walked in late. The manager laughed and said a clock that is wrong for long enough can confuse people even after it is fixed.',
+    passage: 'For months the clock in the staff room ran five minutes fast. Nobody fixed it, so people silently subtracted five minutes when they checked it. When a new manager arrived, she had the clock repaired. The next morning two people were late for a meeting. They had glanced at the corrected clock, taken off five minutes as they always had, and only set off when they thought it was time. The manager laughed and said a clock that is wrong for long enough can confuse people even after it is fixed.',
     question: 'Why were two people late after the clock was repaired?',
-    options: ['They had not heard the meeting time.', 'They still added five minutes to the correct time.', 'The clock had stopped completely.', 'The manager changed the meeting time.'],
+    options: ['They had not heard the meeting time.', 'They still subtracted five minutes from the correct time.', 'The clock had stopped completely.', 'The manager changed the meeting time.'],
     answer: 1,
-    explanation: 'People had learned to add five minutes to the slow clock. After it was fixed, they still added time and left earlier than needed, wait—the text says they left when the clock said it was time; the intended inference is that they had adjusted their habits around the wrong clock. They kept their old habit of adjusting for the slow clock and misjudged the time. That habit is the only explanation for their lateness given in the passage.',
+    explanation: 'People had learned to subtract five minutes from a clock that ran fast. After the clock was repaired, they kept that habit, so they thought it was five minutes earlier than it really was and set off late. The passage does not say they missed the meeting time, that the clock stopped, or that the manager changed the time.',
   },
   {
     id: 'orchard-frost',
