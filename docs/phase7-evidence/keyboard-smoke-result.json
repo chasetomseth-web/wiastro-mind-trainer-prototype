@@ -1,0 +1,86 @@
+{
+  "startedAt": "2026-12-25T18:44:34.595Z",
+  "steps": [
+    {
+      "key": "Tab",
+      "focused": {
+        "tag": "a",
+        "text": "WiAstro MindTrainer",
+        "href": "/",
+        "outlineStyle": "solid",
+        "outlineWidth": "3px"
+      }
+    },
+    {
+      "key": "Tab",
+      "focused": {
+        "tag": "a",
+        "text": "Why WiAstro",
+        "href": "#why",
+        "outlineStyle": "solid",
+        "outlineWidth": "3px"
+      }
+    },
+    {
+      "key": "Tab",
+      "focused": {
+        "tag": "a",
+        "text": "Try a drill",
+        "href": "#play",
+        "outlineStyle": "solid",
+        "outlineWidth": "3px"
+      }
+    },
+    {
+      "key": "Tab",
+      "focused": {
+        "tag": "a",
+        "text": "How it works",
+        "href": "#how",
+        "outlineStyle": "solid",
+        "outlineWidth": "3px"
+      }
+    },
+    {
+      "key": "Tab",
+      "focused": {
+        "tag": "a",
+        "text": "Skills",
+        "href": "#skills",
+        "outlineStyle": "solid",
+        "outlineWidth": "3px"
+      }
+    },
+    {
+      "key": "Tab",
+      "focused": {
+        "tag": "a",
+        "text": "FAQ",
+        "href": "#faq",
+        "outlineStyle": "solid",
+        "outlineWidth": "3px"
+      }
+    },
+    {
+      "key": "Tab",
+      "focused": {
+        "tag": "a",
+        "text": "Log in",
+        "href": "/login",
+        "outlineStyle": "solid",
+        "outlineWidth": "3px"
+      }
+    }
+  ],
+  "pageErrors": [],
+  "loginLinkReachedByTab": true,
+  "loginLinkFocusVisible": true,
+  "enterActivatedLoginLink": true,
+  "emailReachedByTab": true,
+  "passwordReachedByTab": true,
+  "loginButtonReachedByTab": true,
+  "errorShownAfterBadLogin": true,
+  "finalUrl": "https://app.wiastro.com/login",
+  "passed": true,
+  "finishedAt": "2026-12-25T18:44:45.310Z"
+}

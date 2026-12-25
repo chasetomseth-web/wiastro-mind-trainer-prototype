@@ -557,14 +557,18 @@ describe('email delivery with and without a Resend key', () => {
     expect(outbox).toHaveLength(2);
   });
 
-  it('reports a Resend failure instead of pretending the reset email was sent', async () => {
+  it('keeps the same generic reply when Resend fails, and records the failure in ops', async () => {
     const e = { ...prodEnv(), RESEND_API_KEY: 're_test_key' };
     await prodCall(e, 'POST', '/api/auth/register', { body: { name: 'Fail', email: 'fail@example.com', password: 'Correct-Horse-1' } });
     vi.stubGlobal('fetch', vi.fn(async () => new Response('{"message":"nope"}', { status: 500 })));
     const log = vi.spyOn(console, 'error').mockImplementation(() => {});
-    const forgot = await prodCall(e, 'POST', '/api/auth/forgot-password', { body: { email: 'fail@example.com' } });
-    expect(forgot.status).toBe(502);
-    expect(forgot.data.error).toMatch(/Could not send/);
+    const known = await prodCall(e, 'POST', '/api/auth/forgot-password', { body: { email: 'fail@example.com' } });
+    const unknown = await prodCall(e, 'POST', '/api/auth/forgot-password', { body: { email: 'nobody@example.com' } });
+    expect(known.status).toBe(200);
+    expect(unknown.status).toBe(200);
+    expect(known.data).toEqual(unknown.data);
+    expect(known.data.message).toMatch(/If an account exists/);
+    expect(known.data.devResetLink).toBeUndefined();
     log.mockRestore();
   });
 });

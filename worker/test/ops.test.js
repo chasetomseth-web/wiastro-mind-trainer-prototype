@@ -297,8 +297,17 @@ describe('email delivery failure visibility', () => {
       body: { email: user.email },
       headers: { 'CF-Connecting-IP': nextIp() },
     });
-    expect(forgot.status).toBe(502);
-    expect(forgot.data.error).toMatch(/Could not send/);
+    expect(forgot.status).toBe(200);
+    expect(forgot.data.message).toMatch(/If an account exists/);
+    expect(forgot.data.devResetLink).toBeUndefined();
+
+    // The unknown-address reply is identical to the failed-delivery reply.
+    const unknown = await call(prod, 'POST', '/api/auth/forgot-password', {
+      body: { email: 'nobody-' + Date.now() + '@example.com' },
+      headers: { 'CF-Connecting-IP': nextIp() },
+    });
+    expect(unknown.status).toBe(200);
+    expect(unknown.data).toEqual(forgot.data);
 
     const row = await env.DB.prepare("SELECT * FROM ops_events WHERE kind = 'email' ORDER BY id DESC LIMIT 1").first();
     expect(row.level).toBe('error');
@@ -434,6 +443,23 @@ describe('reminder preference, scheduled reminders and unsubscribe', () => {
     expect(outbox).toHaveLength(0);
     await worker.scheduled({ cron: '0 19 * * *', scheduledTime: Date.now() }, prodEnv({ RESEND_API_KEY: undefined }), { waitUntil: () => {} });
     expect(outbox).toHaveLength(0);
+  });
+
+  it('daily cron removes expired rate-limit rows and ops events older than 90 days', async () => {
+    const e = devEnv();
+    const past = new Date(Date.now() - 3600000).toISOString();
+    const live = new Date(Date.now() + 3600000).toISOString();
+    await env.DB.batch([
+      env.DB.prepare('INSERT INTO rate_limits (key, count, reset_at) VALUES (?, ?, ?)').bind('expired:1', 5, past),
+      env.DB.prepare('INSERT INTO rate_limits (key, count, reset_at) VALUES (?, ?, ?)').bind('live:1', 1, live),
+      env.DB.prepare("INSERT INTO ops_events (kind, level, route, message, created_at) VALUES ('api', 'error', 'old', 'old error', ?)").bind(isoDaysAgo(91)),
+      env.DB.prepare("INSERT INTO ops_events (kind, level, route, message, created_at) VALUES ('api', 'error', 'recent', 'recent error', ?)").bind(isoDaysAgo(10)),
+    ]);
+    await worker.scheduled({ cron: '0 19 * * *', scheduledTime: Date.now() }, e, { waitUntil: () => {} });
+    const limits = await env.DB.prepare('SELECT key FROM rate_limits ORDER BY key').all();
+    expect(limits.results.map((r) => r.key)).toEqual(['live:1']);
+    const ops = await env.DB.prepare("SELECT route FROM ops_events WHERE kind = 'api' ORDER BY route").all();
+    expect(ops.results.map((r) => r.route)).toEqual(['recent']);
   });
 
   it('builds a plain reminder email with workout and unsubscribe links', () => {

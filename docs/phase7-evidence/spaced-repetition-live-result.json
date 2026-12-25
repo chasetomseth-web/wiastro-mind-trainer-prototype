@@ -1,0 +1,285 @@
+{
+  "email": "acceptance.sr.1798223612499@example.com",
+  "startedAt": "2026-12-25T18:33:32.499Z",
+  "checks": [
+    {
+      "label": "register_and_setup",
+      "value": "reached /app and setup saved"
+    },
+    {
+      "label": "custom_deck_created",
+      "value": "SR Acceptance Deck with 1 card"
+    },
+    {
+      "label": "new_card_rating_buttons",
+      "value": [
+        "Again · 10 min",
+        "Hard · 1 day",
+        "Good · 1 day",
+        "Easy · 3 days"
+      ]
+    },
+    {
+      "label": "custom_card_good_notice",
+      "value": "Rated good · interval 10 min → 1 day · next review in 1 day."
+    },
+    {
+      "label": "custom_card_finished",
+      "value": "Deck finished for now You reviewed 1 card. Each card now waits for its next due date. Come back when more cards are due. Back to memory library"
+    },
+    {
+      "label": "builtin_deck_start",
+      "value": "Card 1 of 8"
+    },
+    {
+      "label": "card1_good",
+      "value": {
+        "question": "What is the forgetting curve?",
+        "notice": "Rated good · interval 10 min → 1 day · next review in 1 day."
+      }
+    },
+    {
+      "label": "card2_again",
+      "value": {
+        "question": "What is retrieval practice?",
+        "notice": "Rated again · interval 10 min → 10 min · next review in 10 minutes.",
+        "queueAfter": "Card 3 of 9 · 8 in deck"
+      }
+    },
+    {
+      "label": "requeued_card_buttons",
+      "value": {
+        "question": "What is retrieval practice?",
+        "buttons": [
+          "Again · 10 min",
+          "Hard · 1 day",
+          "Good · 1 day",
+          "Easy · 3 days"
+        ]
+      }
+    },
+    {
+      "label": "builtin_deck_finished",
+      "value": {
+        "finalQuestion": "What is retrieval practice?",
+        "notice": "Rated good · interval 10 min → 1 day · next review in 1 day.",
+        "text": "Deck finished for now You reviewed 9 cards. Each card now waits for its next due date. Come back when more cards are due. Back to memory library"
+      }
+    },
+    {
+      "label": "memory_library_stats",
+      "value": "DUE NOW 16 cards waiting to be reviewed CARDS IN LIBRARY 25 4 decks REVIEWED THIS WEEK 10 0 cards learned"
+    },
+    {
+      "label": "recent_reviews_after_10_ratings",
+      "value": [
+        "What is retrieval practice? Memory fundamentals · 25/12/26, 18:33 10 min → 1 day good",
+        "What is the testing effect? Memory fundamentals · 25/12/26, 18:33 10 min → 1 day good",
+        "What is consolidation? Memory fundamentals · 25/12/26, 18:33 10 min → 1 day good",
+        "What is chunking? Memory fundamentals · 25/12/26, 18:33 10 min → 3 days easy",
+        "How many items does working memory hold? Memory fundamentals · 25/12/26, 18:33 10 min → 1 day hard",
+        "What is working memory? Memory fundamentals · 25/12/26, 18:33 10 min → 1 day hard"
+      ]
+    },
+    {
+      "label": "custom_deck_library_row",
+      "value": "SR Acceptance Deck 0 due Your deck Your own deck. Cards return on a widening schedule once you rate them. 1 of 1 cards started Open deck"
+    },
+    {
+      "label": "recent_reviews_after_reload",
+      "value": true
+    },
+    {
+      "label": "spaced_repetition_ui_verified",
+      "value": true
+    },
+    {
+      "label": "account_deleted_via_ui",
+      "value": "redirected to /login"
+    },
+    {
+      "label": "login_after_delete_status",
+      "value": 401
+    },
+    {
+      "label": "old_session_after_delete",
+      "value": {
+        "status": 200,
+        "user": null
+      }
+    }
+  ],
+  "errors": [],
+  "cloud": {
+    "exportStatus": 200,
+    "progressVersion": 4,
+    "customDeck": [
+      {
+        "id": "cmy3bwvb1n3x6mv",
+        "name": "SR Acceptance Deck",
+        "cards": 1
+      }
+    ],
+    "customCardSchedule": {
+      "reps": 1,
+      "interval": 1,
+      "prevInterval": 0,
+      "ease": 2.5,
+      "due": "2026-12-26T18:33:37.665Z",
+      "last": "good"
+    },
+    "builtinCards": {
+      "0": {
+        "reps": 1,
+        "interval": 1,
+        "prevInterval": 0,
+        "ease": 2.5,
+        "due": "2026-12-26T18:33:38.703Z",
+        "last": "good"
+      },
+      "1": {
+        "reps": 2,
+        "interval": 1,
+        "prevInterval": 0,
+        "ease": 2.3,
+        "due": "2026-12-26T18:33:40.264Z",
+        "last": "good"
+      },
+      "2": {
+        "reps": 1,
+        "interval": 1,
+        "prevInterval": 0,
+        "ease": 2.35,
+        "due": "2026-12-26T18:33:38.967Z",
+        "last": "hard"
+      },
+      "3": {
+        "reps": 1,
+        "interval": 1,
+        "prevInterval": 0,
+        "ease": 2.35,
+        "due": "2026-12-26T18:33:39.181Z",
+        "last": "hard"
+      },
+      "4": {
+        "reps": 1,
+        "interval": 1,
+        "prevInterval": 0,
+        "ease": 2.35,
+        "due": "2026-12-26T18:33:39.382Z",
+        "last": "hard"
+      },
+      "5": {
+        "reps": 1,
+        "interval": 3,
+        "prevInterval": 0,
+        "ease": 2.65,
+        "due": "2026-12-28T18:33:39.606Z",
+        "last": "easy"
+      },
+      "6": {
+        "reps": 1,
+        "interval": 1,
+        "prevInterval": 0,
+        "ease": 2.5,
+        "due": "2026-12-26T18:33:39.816Z",
+        "last": "good"
+      },
+      "7": {
+        "reps": 1,
+        "interval": 1,
+        "prevInterval": 0,
+        "ease": 2.5,
+        "due": "2026-12-26T18:33:40.042Z",
+        "last": "good"
+      }
+    },
+    "reviewsCount": 10,
+    "reviewsNewestFirst": [
+      {
+        "deckId": "7",
+        "cardIndex": 1,
+        "rating": "good",
+        "before": 0,
+        "after": 1,
+        "date": "2026-12-25T18:33:40.264Z"
+      },
+      {
+        "deckId": "7",
+        "cardIndex": 7,
+        "rating": "good",
+        "before": 0,
+        "after": 1,
+        "date": "2026-12-25T18:33:40.043Z"
+      },
+      {
+        "deckId": "7",
+        "cardIndex": 6,
+        "rating": "good",
+        "before": 0,
+        "after": 1,
+        "date": "2026-12-25T18:33:39.816Z"
+      },
+      {
+        "deckId": "7",
+        "cardIndex": 5,
+        "rating": "easy",
+        "before": 0,
+        "after": 3,
+        "date": "2026-12-25T18:33:39.606Z"
+      },
+      {
+        "deckId": "7",
+        "cardIndex": 4,
+        "rating": "hard",
+        "before": 0,
+        "after": 1,
+        "date": "2026-12-25T18:33:39.383Z"
+      },
+      {
+        "deckId": "7",
+        "cardIndex": 3,
+        "rating": "hard",
+        "before": 0,
+        "after": 1,
+        "date": "2026-12-25T18:33:39.181Z"
+      },
+      {
+        "deckId": "7",
+        "cardIndex": 2,
+        "rating": "hard",
+        "before": 0,
+        "after": 1,
+        "date": "2026-12-25T18:33:38.967Z"
+      },
+      {
+        "deckId": "7",
+        "cardIndex": 1,
+        "rating": "again",
+        "before": 0,
+        "after": 0,
+        "date": "2026-12-25T18:33:38.799Z"
+      },
+      {
+        "deckId": "7",
+        "cardIndex": 0,
+        "rating": "good",
+        "before": 0,
+        "after": 1,
+        "date": "2026-12-25T18:33:38.703Z"
+      },
+      {
+        "deckId": "cmy3bwvb1n3x6mv",
+        "cardIndex": 0,
+        "rating": "good",
+        "before": 0,
+        "after": 1,
+        "date": "2026-12-25T18:33:37.665Z"
+      }
+    ]
+  },
+  "pageErrors": [],
+  "spacedRepetitionOk": true,
+  "deleted": true,
+  "finishedAt": "2026-12-25T18:33:44.903Z"
+}

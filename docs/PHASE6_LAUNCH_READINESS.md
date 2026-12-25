@@ -27,7 +27,7 @@ A throwaway production account (`acceptance.full.1798216047083@example.com`) was
 
 ### Not fully verified live
 
-- **Spaced repetition:** a live card review was attempted, but the automation did not reach the deck review card before the account was cleaned up. Spaced repetition scheduling is covered by unit tests, but a live UI review remains unverified.
+- **Spaced repetition (closed in Phase 7):** the Phase 6 attempt did not reach the review card. On 25 December 2026 Phase 7 verified the full deck review UI on production with a throwaway account (custom deck, Again requeue, Hard/Good/Easy intervals, library due counts, cloud save, reload persistence) and deleted the account. Result: `docs/phase7-evidence/spaced-repetition-live-result.json`; details in `docs/PHASE7_FINAL_LAUNCH_HARDENING.md` section 0. The earlier gap is kept here for audit history.
 - **Daily plan regeneration:** the plan was saved with `date: 2026-12-25` and 6 items. Regeneration on the next calendar day was not triggered live because it depends on the clock and saved time zone. Build logic and unit tests cover the plan builder; a two-day live check remains open.
 - **Account recovery:** `POST /api/auth/forgot-password` returned HTTP 502 for the `example.com` test address. Resend rejects `example.com`, so this does not prove a real-user failure, but it means delivery to a real mailbox was not verified. The reset link could not be followed without mailbox access.
 - The live test found no console errors or failed API requests during the checked journeys other than the forgot-password 502.

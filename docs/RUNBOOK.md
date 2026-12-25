@@ -116,9 +116,7 @@ synthetic check before relying on 24/7 alerting.
   `verify`, `reset` or `reminder`, `level:"info"` (`sent`) or `level:"error"`
   (`resend failed (status NNN)` or `network error`). Recipient addresses and message bodies are
   not logged when Resend fails.
-- Failure behavior: register still returns 201 with `emailSent:false`; resend-verification and
-  forgot-password return 502 when Resend fails in production. `/api/auth/forgot-password` still
-  answers the same for unknown emails.
+- Failure behavior: register still returns 201 with `emailSent:false`; resend-verification returns 502 when Resend fails in production so the signed-in user knows to retry. `/api/auth/forgot-password` always returns the same generic 200 message for known, unknown and failed-delivery addresses (changed in Phase 7); the failure is recorded in `ops_events` (`kind='email'`, `route='reset'`, `level='error'`). This avoids showing whether an account exists during an outage.
 - Check the admin ops view (`email.failures24h`, `lastFailureAt`, `lastFailureRoute`) or filter
   `ops_events` for `kind='email' AND level='error'`.
 - Also check the Resend dashboard for delivery, bounce and complaint status, and confirm the
@@ -395,3 +393,14 @@ Point alerts at the support mailbox. Do not add a paid plan without owner approv
 - Reading comprehension now serves original passages; a report about passage wording is a content issue, not a data issue.
 - Beta support uses `support@wiastro.com` and the Account "Send beta feedback" email link. See `docs/BETA_PLAN.md`.
 - Stripe test-mode steps are listed in `docs/STRIPE_TEST_PLAN.md`; they are still blocked on credentials.
+
+## Phase 7 additions (25 December 2026)
+
+- **Forgot-password failures:** delivery failure no longer returns 502. The response is the same generic 200 as an unknown address; the failure stays visible in `GET /api/admin/ops` and `ops_events`.
+- **Daily cleanup:** the 19:00 UTC cron now deletes expired `rate_limits` rows and `ops_events` older than 90 days before sending reminders. `rate_limits` and `ops_events` stay bounded without a manual SQL step.
+- **Backup drill:** an isolated restore drill passed on 25 December 2026. Production export → temporary D1 config with a different id → 4 migrations, 9 tables and matching row counts; temporary files deleted. Production had 0 user rows at drill time. Record: `docs/phase7-evidence/restore-drill.md`.
+- **Time Travel:** production bookmark `00000020-00000000-0000514c-13eb1229fb5386e7ade02091589e3181` verified. Retention is 7 days on Free / 30 days on Paid; confirm the Workers plan. A scheduled off-site export is still an owner decision.
+- **Rollback:** Worker rollback target `1a6cb61d-f439-4f11-9a19-d5f7a9714162` and Pages rollback target `79a49055-523f-4b28-8349-2dedfc8b186b` were confirmed in the deployment lists. No live rollback was exercised.
+- **Uptime and alerting:** still no external monitor or alert destination. Owner steps are in `docs/PHASE7_OPERATIONS_REVIEW.md` section 1.
+- **Email with a real mailbox:** still to run by the owner; steps are in `docs/PHASE7_OPERATIONS_REVIEW.md` section 2.
+- **Known minor risk:** progress saves wait 400 ms after a change. A tab close or full reload inside that window can drop the newest change; in-app navigation is safe. Monitor for reports and consider a reliable unload flush after launch.

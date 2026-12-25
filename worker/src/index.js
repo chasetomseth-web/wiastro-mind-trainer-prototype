@@ -295,10 +295,12 @@ async function forgotPassword(request, env) {
     const link = `${env.APP_URL}/reset-password?token=${encodeURIComponent(token)}`;
     const sent = await sendEmail(env, { to: user.email, ...resetPasswordMessage(user.name, link) });
     await trackEmail(env, 'reset', sent);
-    if (!sent.delivered && env.ENVIRONMENT !== 'dev') throw new HttpError(502, 'Could not send the email now. Try again later.');
+    // A delivery failure is logged in ops_events (kind 'email', route 'reset').
+    // Reply the same way as for an unknown address so the response never shows
+    // whether an account exists, even during an email outage.
     dev = devLink(env, '/reset-password', token);
   }
-  // Same answer whether the email exists or not.
+  // Same answer whether the email exists, was delivered, or delivery failed.
   return json(request, env, { ok: true, message: 'If an account exists for that email, a reset link has been sent.', devResetLink: dev });
 }
 
@@ -1080,16 +1082,35 @@ export async function handleRequest(request, env) {
   }
 }
 
+// Remove expired rate-limit rows and ops events older than 90 days.
+// Runs on the daily cron, before the training reminders. Keeps the two tables
+// bounded without a manual SQL step. Account rows are not touched here.
+async function cleanupOperationalData(env) {
+  const limits = await env.DB.prepare('DELETE FROM rate_limits WHERE reset_at <= ?').bind(now()).run();
+  const ops = await env.DB.prepare("DELETE FROM ops_events WHERE created_at < datetime('now', '-90 day')").run();
+  return {
+    rateLimits: (limits.meta && limits.meta.changes) || 0,
+    opsEvents: (ops.meta && ops.meta.changes) || 0,
+  };
+}
+
 async function scheduled(event, env, ctx) {
-  const task = sendTrainingReminders(env).catch((err) => {
-    console.error(JSON.stringify({ reminders: 'failed', message: sanitizeText((err && err.message) || 'error', 200) }));
-    return { error: true };
-  });
+  const task = (async () => {
+    try {
+      await cleanupOperationalData(env);
+    } catch (err) {
+      console.error(JSON.stringify({ cleanup: 'failed', message: sanitizeText((err && err.message) || 'error', 200) }));
+    }
+    return sendTrainingReminders(env).catch((err) => {
+      console.error(JSON.stringify({ reminders: 'failed', message: sanitizeText((err && err.message) || 'error', 200) }));
+      return { error: true };
+    });
+  })();
   if (ctx && typeof ctx.waitUntil === 'function') ctx.waitUntil(task);
   return task;
 }
 
-export { sendTrainingReminders };
+export { sendTrainingReminders, cleanupOperationalData };
 
 export default {
   async fetch(request, env) {

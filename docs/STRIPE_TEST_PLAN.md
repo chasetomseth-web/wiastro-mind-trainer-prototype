@@ -1,6 +1,34 @@
 # Stripe test-mode validation plan
 
-Status: **not run** in phases 3–5 because no Stripe test credentials or test prices exist in this environment. Live payments are off. Code paths are covered by mocked API tests. This document lists exactly what to run when test keys are supplied.
+Status: **not run** in phases 3–7 because no Stripe test credentials or test prices exist in this environment. Live payments are off. Code paths are covered by mocked API tests (72 API tests pass). This document lists exactly what to run when test keys are supplied. No readiness percentage is assigned.
+
+## Exact configuration steps (owner action)
+
+Recommended target: the **dev Worker** (`wiastro-api`) and the **preview site** (`https://preview.wiastro-mind-trainer.pages.dev`), so production stays closed. If you test on production instead, use test keys only and remove `PAYMENTS_ENABLED` immediately after.
+
+1. In Stripe, switch the dashboard to **Test mode**. Go to **Product catalog → Add product** and create `WIASTRO Premium` with two recurring prices:
+   - Monthly: **$7.99 USD**, billing period every month. Copy the price id (`price_...`).
+   - Yearly: **$59.00 USD**, billing period every year. Copy the price id (`price_...`).
+2. Create the webhook endpoint: **Developers → Webhooks → Add endpoint**. URL for dev testing:
+   `https://wiastro-api.chasetomseth.workers.dev/api/billing/webhook`
+   (production would be `https://wiastro-api-prod.chasetomseth.workers.dev/api/billing/webhook`).
+   Select events: `checkout.session.completed`, `customer.subscription.created`, `customer.subscription.updated`, `customer.subscription.deleted`, `invoice.paid`, `invoice.payment_failed`. Copy the signing secret (`whsec_...`).
+3. In Stripe **Developers → API keys**, copy the test secret key (`sk_test_...`). Do not use a live key.
+4. Save the values as Cloudflare Worker secrets/variables. Never paste them into chat, a file in the repo or documentation. Run from the repo root and let the shell read each value from your environment or a password manager:
+
+   ```sh
+   printf '%s' "$STRIPE_SECRET_KEY" | npx wrangler secret put STRIPE_SECRET_KEY -c worker/wrangler.toml
+   printf '%s' "$STRIPE_WEBHOOK_SECRET" | npx wrangler secret put STRIPE_WEBHOOK_SECRET -c worker/wrangler.toml
+   printf '%s' "$STRIPE_PRICE_MONTHLY" | npx wrangler secret put STRIPE_PRICE_MONTHLY -c worker/wrangler.toml
+   printf '%s' "$STRIPE_PRICE_YEARLY" | npx wrangler secret put STRIPE_PRICE_YEARLY -c worker/wrangler.toml
+   ```
+
+   For production, add `--env production` to each command. For the price ids, the Cloudflare dashboard → Worker → Settings → Variables and Secrets is also fine.
+5. Open checkouts for the test window only: set the non-secret variable `PAYMENTS_ENABLED=true` on the target Worker (Cloudflare dashboard → Worker → Settings → Variables and Secrets, or `npx wrangler deploy -c worker/wrangler.toml --var PAYMENTS_ENABLED:true` for dev). Leave `ALLOW_LIVE_PAYMENTS` unset.
+6. Check the mode: `curl -sS https://wiastro-api.chasetomseth.workers.dev/api/health` should show `paymentsConfigured:true`, `paymentsEnabled:true`, `paymentsMode:"test"` (production equivalent uses `wiastro-api-prod`).
+7. If testing on preview, rebuild and deploy the preview site with `VITE_API_URL=https://wiastro-api.chasetomseth.workers.dev npm run build && npx wrangler pages deploy dist --project-name wiastro-mind-trainer --branch preview --commit-dirty=true`. Use Stripe test cards: `4242 4242 4242 4242` (success), `4000 0000 0000 3220` (3D Secure), `4000 0000 0000 0341` (declined renewal with a test clock). Use any future expiry date, any CVC and any postal code.
+8. Run the manual test matrix below and keep notes of the Stripe event ids and `billing_events` rows.
+9. Close checkouts when done: set `PAYMENTS_ENABLED=false` or remove it on the target Worker. Remove the test secrets if test mode is no longer needed. Delete test accounts in the app. Never set live keys or `ALLOW_LIVE_PAYMENTS` without separate explicit owner approval.
 
 ## Credentials needed (Worker secrets/vars)
 
@@ -50,8 +78,9 @@ Webhook endpoint: `POST https://wiastro-api-prod.chasetomseth.workers.dev/api/bi
 ## What needs owner action
 
 1. Create Stripe test products/prices that match $7.99/month and $59/year, or confirm the test price ids.
-2. Add the five values above to the Worker (test keys only). Do not send them in chat.
-3. Create the test-mode webhook endpoint and provide its signing secret.
-4. Agree a short window to run the matrix on production or a preview/staging Worker with test keys.
+2. Add the five values above to the chosen Worker (test keys only). Do not send them in chat; save them with the steps in "Exact configuration steps".
+3. Create the test-mode webhook endpoint and save its signing secret as `STRIPE_WEBHOOK_SECRET`.
+4. Agree a short window to run the matrix on the dev/preview environment (recommended) or production with test keys.
+5. After the matrix passes, give explicit approval before any live key or `ALLOW_LIVE_PAYMENTS=true` is set. Until then payments stay disabled.
 
 No live key, no `ALLOW_LIVE_PAYMENTS=true`, and no real charge will be made during this validation.
