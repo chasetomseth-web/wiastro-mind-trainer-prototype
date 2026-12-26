@@ -44,7 +44,7 @@ test.describe('public landing page', () => {
     await expect(page.getByRole('button', { name: 'Log in', exact: true })).toBeVisible();
   });
 
-  test('interactive Pattern Recall preview lets guests play 10 rounds before the sign-up prompt and keeps play open', async ({ page }) => {
+  test('interactive Pattern Recall preview lets guests keep playing, with a sign-up prompt after 10 plays', async ({ page }) => {
     test.setTimeout(150_000);
     const errors = trackPageErrors(page);
     // Deterministic tiles: every generated sequence uses tile 1 (index 0).
@@ -52,48 +52,63 @@ test.describe('public landing page', () => {
     await page.goto('/');
     const status = page.locator('.lp-game-status');
     const dialog = page.getByRole('dialog');
-    const tile = page.locator('.lp-pattern-grid .lp-tile').first();
+    const goodTile = page.locator('.lp-pattern-grid .lp-tile').first();
+    const wrongTile = page.locator('.lp-pattern-grid .lp-tile').nth(2);
+    // The old guest wording is gone.
+    await expect(page.getByText('Play free rounds with no login')).toHaveCount(0);
+    await expect(page.getByText('We suggest signing up after 10 rounds')).toHaveCount(0);
+    await expect(page.locator('.lp-guest-note')).toHaveCount(0);
+
+    // A guest can clear levels and keep going inside one play.
     await page.getByRole('button', { name: /Play Free Round/ }).click();
     await expect(status).toContainText(/Watch the pattern/);
+    await expect(status).toContainText('Your turn', { timeout: 15_000 });
+    await goodTile.click();
+    await goodTile.click();
+    await expect(status).toContainText('Level 1 cleared!', { timeout: 10_000 });
+    await expect(status).toContainText('Your turn', { timeout: 15_000 });
+    await expect(page.locator('.lp-score-tile').filter({ hasText: 'Level' })).toContainText('2');
+    await goodTile.click();
+    await goodTile.click();
+    await goodTile.click();
+    await expect(status).toContainText('Level 2 cleared!', { timeout: 10_000 });
+    await expect(status).toContainText('Your turn', { timeout: 15_000 });
+    // A wrong tap ends play 1 with no prompt, and Play Again is enabled.
+    await wrongTile.click();
+    await expect(page.locator('.lp-tile.is-wrong')).toHaveCount(1);
+    await expect(status).toContainText(/Good try!/);
+    await expect(dialog).toHaveCount(0);
 
-    // Rounds 1-10: round 2 ends on a wrong tap, the rest clear the pattern.
-    for (let round = 1; round <= 10; round++) {
-      if (round > 1) {
-        const playAgain = page.getByRole('button', { name: /Play Again/ });
-        await expect(playAgain).toBeEnabled({ timeout: 5_000 });
-        await expect(dialog).toHaveCount(0);
-        await playAgain.click();
-      }
+    // Plays 2-10 each end with one wrong tap; the prompt waits until play 10 ends.
+    for (let play = 2; play <= 10; play++) {
+      const playAgain = page.getByRole('button', { name: /Play Again/ });
+      await expect(playAgain).toBeEnabled({ timeout: 5_000 });
+      await expect(dialog).toHaveCount(0);
+      await playAgain.click();
       await expect(status).toContainText('Your turn', { timeout: 15_000 });
-      if (round === 2) {
-        await page.locator('.lp-pattern-grid .lp-tile').nth(2).click();
-        await expect(page.locator('.lp-tile.is-wrong')).toHaveCount(1);
-        await expect(status).toContainText(/Good try!/);
-      } else {
-        await tile.click();
-        await tile.click();
-        await expect(status).toContainText(`Round ${round} complete`, { timeout: 10_000 });
-      }
+      await wrongTile.click();
+      await expect(status).toContainText(/Good try!/);
+      if (play < 10) await expect(dialog).toHaveCount(0);
     }
 
     await expect(dialog).toBeVisible({ timeout: 5_000 });
-    await expect(dialog.getByRole('heading', { name: 'Keep playing free.' })).toBeVisible();
-    await expect(dialog.getByText(/played 10 free rounds/)).toBeVisible();
-    await expect(dialog.getByRole('link', { name: 'Create free account' })).toHaveAttribute('href', '/login?mode=register');
-    await expect(dialog.getByRole('link', { name: 'Log in' })).toHaveAttribute('href', '/login');
-    await dialog.getByRole('button', { name: 'Keep playing without an account' }).click();
+    await expect(dialog.getByRole('heading', { name: 'Want to try more games?' })).toBeVisible();
+    await expect(dialog.locator('p').filter({ hasText: "Sign up here — it's free." })).toBeVisible();
+    await expect(dialog.getByRole('link', { name: "Sign up — it's free" })).toHaveAttribute('href', '/login?mode=register');
+    await dialog.getByRole('button', { name: 'Keep playing' }).click();
     await expect(dialog).toHaveCount(0);
 
-    // Guests can keep playing after closing the prompt, with no repeated prompt.
+    // Keep playing lets the guest continue with no repeated prompt.
     const playAgain = page.getByRole('button', { name: /Play Again/ });
     await expect(playAgain).toBeEnabled();
     await playAgain.click();
     await expect(status).toContainText('Your turn', { timeout: 15_000 });
-    await tile.click();
-    await tile.click();
-    await expect(status).toContainText('Round 11 complete', { timeout: 10_000 });
+    await wrongTile.click();
+    await expect(status).toContainText(/Good try!/);
     await expect(playAgain).toBeEnabled({ timeout: 5_000 });
     await expect(dialog).toHaveCount(0);
+    await playAgain.click();
+    await expect(status).toContainText('Your turn', { timeout: 15_000 });
     errors.assertClean();
   });
 
@@ -190,20 +205,19 @@ test.describe('public landing page', () => {
     expect(focus.outline).not.toBe('none');
     expect(focus.width).toBeGreaterThanOrEqual(2);
 
-    // The game works by keyboard for 10 guest rounds, then the sign-up dialog opens and Escape closes it.
-    const firstTile = page.locator('.lp-pattern-grid .lp-tile').first();
+    // The game works by keyboard for 10 guest plays, then the sign-up dialog opens and Escape closes it.
+    const wrongTile = page.locator('.lp-pattern-grid .lp-tile').nth(2);
     const status = page.locator('.lp-game-status');
     const dialog = page.getByRole('dialog');
     for (let round = 1; round <= 10; round++) {
-      const play = page.getByRole('button', { name: round === 1 ? /Play Free Round/ : /Play Again/ });
-      await expect(play).toBeEnabled({ timeout: 5_000 });
-      await play.focus();
+      const playButton = page.getByRole('button', { name: round === 1 ? /Play Free Round/ : /Play Again/ });
+      await expect(playButton).toBeEnabled({ timeout: 5_000 });
+      await playButton.focus();
       await page.keyboard.press('Enter');
       await expect(status).toContainText('Your turn', { timeout: 15_000 });
-      await firstTile.focus();
+      await wrongTile.focus();
       await page.keyboard.press('Enter');
-      await page.keyboard.press('Enter');
-      await expect(status).toContainText(`Round ${round} complete`, { timeout: 10_000 });
+      await expect(status).toContainText(/Good try!/);
       if (round < 10) {
         await expect(page.getByRole('button', { name: /Play Again/ })).toBeEnabled({ timeout: 5_000 });
         await expect(dialog).toHaveCount(0);

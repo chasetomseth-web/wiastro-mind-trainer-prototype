@@ -15,7 +15,7 @@ Status: the supplied landing-page HTML is implemented as the public homepage at 
 2. Hero with the supplied headline, clear CTA pair and a cognitive-system graphic built from the real 5 + 1 plan.
 3. Fact strip: 126 exercises, 16 game types, 5 tiers / 10 levels, 12-skill assessment, $0 core training.
 4. "Sound familiar?" problem section with the three attached objections.
-5. **Live Pattern Recall preview** at `#play`: 3 × 3 tiles, growing sequence, round/tiles/best counters, local best score, replay, and a Create free account CTA. It does not touch the real training record or scoring.
+5. **Live Pattern Recall preview** at `#play`: 3 × 3 tiles, growing sequence across levels, level/score/best counters and local best score. Guests can keep playing with no limit and no note under the game. After 10 completed plays a one-time prompt asks "Want to try more games?" with a free sign-up link and a Keep playing button that continues play. It does not touch the real training record or scoring.
 6. "How it works": interactive 5 + 1 daily plan checklist, interactive 10-level preview, and four training steps.
 7. Skills: all 12 real skills with real exercise counts, plus an example progress card.
 8. Offer: free core training and an honest optional-premium card. It does not hard-code prices that may not match the billing config; it links to the Premium page. No fake reviews, counts or medical claims.

@@ -148,7 +148,7 @@ function useReveal(rootRef) {
   }, [rootRef]);
 }
 
-function PlayGate({ open, onClose, score, best, registerTo }) {
+function PlayGate({ open, onClose, registerTo }) {
   const dialogRef = useRef(null);
   const closeRef = useRef(null);
 
@@ -193,22 +193,14 @@ function PlayGate({ open, onClose, score, best, registerTo }) {
       <div className="lp-modal" role="dialog" aria-modal="true" aria-labelledby="lp-gate-title" ref={dialogRef}>
         <button type="button" className="lp-modal-close" aria-label="Close sign-up prompt" onClick={onClose} ref={closeRef}>×</button>
         <div className="lp-modal-icon" aria-hidden="true">✦</div>
-        <h2 id="lp-gate-title">Keep playing free.</h2>
+        <h2 id="lp-gate-title">Want to try more games?</h2>
         <p>
-          You&apos;ve played 10 free rounds. Create a free account to save your training progress and unlock all 12 skills. You can also close this and keep playing.
+          Sign up here — it&apos;s free. Save your progress and unlock all 12 skills.
         </p>
-        <div className="lp-modal-score">
-          <span>Preview score</span>
-          <strong>{score} points</strong>
-          <span>Preview best on this device</span>
-          <strong>{best} points</strong>
-        </div>
         <div className="lp-modal-actions">
-          <Link to={registerTo} className="cta-primary lp-modal-primary">Create free account</Link>
-          <Link to="/login" className="lp-btn-outline lp-modal-secondary">Log in</Link>
-          <button type="button" className="lp-modal-later" onClick={onClose}>Keep playing without an account</button>
+          <Link to={registerTo} className="cta-primary lp-modal-primary">Sign up — it&apos;s free</Link>
+          <button type="button" className="lp-btn-outline lp-modal-secondary" onClick={onClose}>Keep playing</button>
         </div>
-        <p className="lp-modal-fine">No card required. Preview scores stay on this device.</p>
       </div>
     </div>
   );
@@ -325,18 +317,14 @@ function PatternGame({ user }) {
 
     if (nextPicked === seq.length) {
       setPhase('clear');
-      if (!user) {
-        finishAsGuest(`Round ${guestRounds + 1} complete — ${nextScore} points! Tap Play to play again.`);
-      } else {
-        setStatus(`Level ${level} cleared! Next level…`);
-        timers.current.push(window.setTimeout(() => {
-          const nextLevel = Math.min(10, level + 1);
-          const nextSeq = [...seq, randomTile()];
-          setLevel(nextLevel);
-          setSeq(nextSeq);
-          playSequence(nextSeq, nextLevel);
-        }, 950));
-      }
+      setStatus(`Level ${level} cleared! Next level…`);
+      timers.current.push(window.setTimeout(() => {
+        const nextLevel = Math.min(10, level + 1);
+        const nextSeq = [...seq, randomTile()];
+        setLevel(nextLevel);
+        setSeq(nextSeq);
+        playSequence(nextSeq, nextLevel);
+      }, 950));
       return;
     }
 
@@ -397,12 +385,12 @@ function PatternGame({ user }) {
         <button type="button" className="cta-primary lp-game-start" onClick={startRound} disabled={busy}>
           {buttonLabel}
         </button>
-        <p className="lp-guest-note">
-          {user ? 'Unlimited preview rounds. Open the app to save your real progress.' : 'Play free rounds with no login. We suggest signing up after 10 rounds. Preview scores stay on this device.'}
-        </p>
+        {user && (
+          <p className="lp-guest-note">Unlimited preview rounds. Open the app to save your real progress.</p>
+        )}
       </div>
 
-      <PlayGate open={gateOpen} onClose={closeGate} score={score} best={best} registerTo={user ? '/app' : '/login?mode=register'} />
+      <PlayGate open={gateOpen} onClose={closeGate} registerTo={user ? '/app' : '/login?mode=register'} />
     </div>
   );
 }
