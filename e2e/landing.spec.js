@@ -44,28 +44,56 @@ test.describe('public landing page', () => {
     await expect(page.getByRole('button', { name: 'Log in', exact: true })).toBeVisible();
   });
 
-  test('interactive Pattern Recall preview starts, takes input and gates guest play with real auth links', async ({ page }) => {
-    test.setTimeout(60_000);
+  test('interactive Pattern Recall preview lets guests play 10 rounds before the sign-up prompt and keeps play open', async ({ page }) => {
+    test.setTimeout(150_000);
     const errors = trackPageErrors(page);
     // Deterministic tiles: every generated sequence uses tile 1 (index 0).
     await page.addInitScript(() => { Math.random = () => 0.1; });
     await page.goto('/');
-    await page.getByRole('button', { name: /Play Free Round/ }).click();
-    await expect(page.locator('.lp-game-status')).toContainText(/Watch the pattern/);
-    await expect(page.locator('.lp-game-status')).toContainText('Your turn', { timeout: 15_000 });
-    const tile = page.locator('.lp-pattern-grid .lp-tile').first();
-    await tile.click();
-    await tile.click();
-    await expect(page.locator('.lp-game-status')).toContainText(/Free round complete/, { timeout: 10_000 });
-
+    const status = page.locator('.lp-game-status');
     const dialog = page.getByRole('dialog');
+    const tile = page.locator('.lp-pattern-grid .lp-tile').first();
+    await page.getByRole('button', { name: /Play Free Round/ }).click();
+    await expect(status).toContainText(/Watch the pattern/);
+
+    // Rounds 1-10: round 2 ends on a wrong tap, the rest clear the pattern.
+    for (let round = 1; round <= 10; round++) {
+      if (round > 1) {
+        const playAgain = page.getByRole('button', { name: /Play Again/ });
+        await expect(playAgain).toBeEnabled({ timeout: 5_000 });
+        await expect(dialog).toHaveCount(0);
+        await playAgain.click();
+      }
+      await expect(status).toContainText('Your turn', { timeout: 15_000 });
+      if (round === 2) {
+        await page.locator('.lp-pattern-grid .lp-tile').nth(2).click();
+        await expect(page.locator('.lp-tile.is-wrong')).toHaveCount(1);
+        await expect(status).toContainText(/Good try!/);
+      } else {
+        await tile.click();
+        await tile.click();
+        await expect(status).toContainText(`Round ${round} complete`, { timeout: 10_000 });
+      }
+    }
+
     await expect(dialog).toBeVisible({ timeout: 5_000 });
     await expect(dialog.getByRole('heading', { name: 'Keep playing free.' })).toBeVisible();
+    await expect(dialog.getByText(/played 10 free rounds/)).toBeVisible();
     await expect(dialog.getByRole('link', { name: 'Create free account' })).toHaveAttribute('href', '/login?mode=register');
     await expect(dialog.getByRole('link', { name: 'Log in' })).toHaveAttribute('href', '/login');
-    await dialog.getByRole('button', { name: 'Keep exploring the page' }).click();
+    await dialog.getByRole('button', { name: 'Keep playing without an account' }).click();
     await expect(dialog).toHaveCount(0);
-    await expect(page.getByRole('button', { name: /Sign In Free to Keep Playing/ })).toBeVisible();
+
+    // Guests can keep playing after closing the prompt, with no repeated prompt.
+    const playAgain = page.getByRole('button', { name: /Play Again/ });
+    await expect(playAgain).toBeEnabled();
+    await playAgain.click();
+    await expect(status).toContainText('Your turn', { timeout: 15_000 });
+    await tile.click();
+    await tile.click();
+    await expect(status).toContainText('Round 11 complete', { timeout: 10_000 });
+    await expect(playAgain).toBeEnabled({ timeout: 5_000 });
+    await expect(dialog).toHaveCount(0);
     errors.assertClean();
   });
 
@@ -113,24 +141,27 @@ test.describe('public landing page', () => {
     await expect(toggle).toHaveAttribute('aria-expanded', 'false');
   });
 
-  test('a wrong tap ends the guest round with clear feedback and the sign-up prompt', async ({ page }) => {
-    test.setTimeout(60_000);
+  test('a wrong tap ends the guest round with clear feedback and lets the guest play again', async ({ page }) => {
+    test.setTimeout(90_000);
     await page.addInitScript(() => { Math.random = () => 0.1; });
     await page.goto('/');
     await page.getByRole('button', { name: /Play Free Round/ }).click();
-    await expect(page.locator('.lp-game-status')).toContainText('Your turn', { timeout: 15_000 });
+    const status = page.locator('.lp-game-status');
+    await expect(status).toContainText('Your turn', { timeout: 15_000 });
     await page.locator('.lp-pattern-grid .lp-tile').nth(2).click();
     await expect(page.locator('.lp-tile.is-wrong')).toHaveCount(1);
-    await expect(page.locator('.lp-game-status')).toContainText(/Good try! That was your free round/);
+    await expect(status).toContainText(/Good try!/);
+    await expect(status).toContainText('Tap Play to try again');
     const dialog = page.getByRole('dialog');
-    await expect(dialog).toBeVisible({ timeout: 5_000 });
-    await expect(dialog.getByText('Preview best on this device')).toBeVisible();
-    await page.keyboard.press('Escape');
+    const playAgain = page.getByRole('button', { name: /Play Again/ });
+    await expect(playAgain).toBeEnabled({ timeout: 5_000 });
     await expect(dialog).toHaveCount(0);
+    await playAgain.click();
+    await expect(status).toContainText('Your turn', { timeout: 15_000 });
   });
 
   test('homepage passes accessibility checks and works by keyboard with reduced motion', async ({ page }) => {
-    test.setTimeout(60_000);
+    test.setTimeout(150_000);
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.addInitScript(() => { Math.random = () => 0.1; });
     await page.goto('/');
@@ -159,15 +190,25 @@ test.describe('public landing page', () => {
     expect(focus.outline).not.toBe('none');
     expect(focus.width).toBeGreaterThanOrEqual(2);
 
-    // The game and sign-up dialog work with the keyboard only; Escape closes the dialog.
+    // The game works by keyboard for 10 guest rounds, then the sign-up dialog opens and Escape closes it.
     const firstTile = page.locator('.lp-pattern-grid .lp-tile').first();
-    await page.getByRole('button', { name: /Play Free Round/ }).focus();
-    await page.keyboard.press('Enter');
-    await expect(page.locator('.lp-game-status')).toContainText('Your turn', { timeout: 15_000 });
-    await firstTile.focus();
-    await page.keyboard.press('Enter');
-    await page.keyboard.press('Enter');
+    const status = page.locator('.lp-game-status');
     const dialog = page.getByRole('dialog');
+    for (let round = 1; round <= 10; round++) {
+      const play = page.getByRole('button', { name: round === 1 ? /Play Free Round/ : /Play Again/ });
+      await expect(play).toBeEnabled({ timeout: 5_000 });
+      await play.focus();
+      await page.keyboard.press('Enter');
+      await expect(status).toContainText('Your turn', { timeout: 15_000 });
+      await firstTile.focus();
+      await page.keyboard.press('Enter');
+      await page.keyboard.press('Enter');
+      await expect(status).toContainText(`Round ${round} complete`, { timeout: 10_000 });
+      if (round < 10) {
+        await expect(page.getByRole('button', { name: /Play Again/ })).toBeEnabled({ timeout: 5_000 });
+        await expect(dialog).toHaveCount(0);
+      }
+    }
     await expect(dialog).toBeVisible({ timeout: 8_000 });
     await expect(dialog.getByRole('button', { name: 'Close sign-up prompt' })).toBeFocused();
     await page.keyboard.press('Escape');
@@ -185,6 +226,60 @@ test.describe('public landing page', () => {
         client: document.documentElement.clientWidth,
       }));
       expect(overflow.scroll, `page overflow at ${width}px`).toBeLessThanOrEqual(overflow.client + 1);
+    }
+  });
+
+  test('how-it-works figures pair with their steps and keep their aspect ratio', async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name !== 'desktop-chromium', 'Viewport check runs once on desktop');
+    // Centre of each figure in the 1200px wide figures-row image, as a fraction of image width.
+    const FIGURE_CENTERS = [89 / 1200, 420.5 / 1200, 786 / 1200, 1053 / 1200];
+    for (const width of [320, 390, 768, 1440]) {
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto('/');
+      await page.locator('#how').scrollIntoViewIfNeeded();
+      await page.waitForFunction(() => [...document.querySelectorAll('#how img')]
+        .filter((img) => img.getBoundingClientRect().width > 0)
+        .every((img) => img.complete && img.naturalWidth > 0), null, { timeout: 15_000 });
+      const info = await page.evaluate(() => {
+        const box = (el) => { const b = el.getBoundingClientRect(); return { left: b.left, top: b.top, bottom: b.bottom, w: b.width, h: b.height, cx: b.left + b.width / 2 }; };
+        const comicWrap = document.querySelector('.lp-comic-wrap');
+        const comic = comicWrap.querySelector('img');
+        const steps = [...document.querySelectorAll('.lp-step')];
+        return {
+          comicVisible: getComputedStyle(comicWrap).display !== 'none',
+          comic: { ...box(comic), natW: comic.naturalWidth, natH: comic.naturalHeight },
+          stepCenters: steps.map((s) => box(s).cx),
+          strip: steps.map((s) => {
+            const img = s.querySelector('.lp-step-art');
+            const h3 = s.querySelector('h3');
+            const ib = box(img);
+            const hb = box(h3);
+            return {
+              visible: getComputedStyle(img).display !== 'none' && ib.w > 0,
+              ...ib, natW: img.naturalWidth, natH: img.naturalHeight, h3Cx: hb.cx, h3Top: hb.top,
+            };
+          }),
+        };
+      });
+      if (width > 900) {
+        expect(info.comicVisible, `figures row shown at ${width}px`).toBe(true);
+        expect(info.comic.natW).toBe(1200);
+        expect(Math.abs(info.comic.w / info.comic.h - info.comic.natW / info.comic.natH), `figures row not stretched at ${width}px`).toBeLessThan(0.02);
+        info.strip.forEach((s, i) => expect(s.visible, `step ${i + 1} figure hidden at ${width}px`).toBe(false));
+        info.stepCenters.forEach((cx, i) => {
+          const figCx = info.comic.left + FIGURE_CENTERS[i] * info.comic.w;
+          expect(Math.abs(cx - figCx), `step ${i + 1} under its figure at ${width}px`).toBeLessThan(info.comic.w * 0.06);
+        });
+      } else {
+        expect(info.comicVisible, `figures row hidden at ${width}px`).toBe(false);
+        info.strip.forEach((s, i) => {
+          expect(s.visible, `step ${i + 1} figure shown at ${width}px`).toBe(true);
+          expect(s.natW).toBeGreaterThan(0);
+          expect(Math.abs(s.w / s.h - s.natW / s.natH), `step ${i + 1} figure not stretched at ${width}px`).toBeLessThan(0.02);
+          expect(s.bottom, `step ${i + 1} figure above its heading at ${width}px`).toBeLessThanOrEqual(s.h3Top);
+          expect(Math.abs(s.cx - s.h3Cx), `step ${i + 1} figure centred over its heading at ${width}px`).toBeLessThanOrEqual(2);
+        });
+      }
     }
   });
 

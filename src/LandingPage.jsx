@@ -11,6 +11,16 @@ const ASSETS = {
   horizon: `${import.meta.env.BASE_URL}assets/morning-horizon.webp`,
 };
 
+const FREE_GUEST_ROUNDS = 10;
+
+// One figure per step for the two-column step grid on tablet and mobile widths.
+const STEP_ART = [
+  { src: `${import.meta.env.BASE_URL}assets/how-step-1.webp`, width: 158 },
+  { src: `${import.meta.env.BASE_URL}assets/how-step-2.webp`, width: 210 },
+  { src: `${import.meta.env.BASE_URL}assets/how-step-3.webp`, width: 274 },
+  { src: `${import.meta.env.BASE_URL}assets/how-step-4.webp`, width: 275 },
+];
+
 const STEPS = [
   ['Discover your starting point', 'Get a personalized snapshot of your cognitive strengths and weaknesses.'],
   ['Play your daily workout', 'Train 12 cognitive skills with 126 engaging brain exercises.'],
@@ -185,8 +195,7 @@ function PlayGate({ open, onClose, score, best, registerTo }) {
         <div className="lp-modal-icon" aria-hidden="true">✦</div>
         <h2 id="lp-gate-title">Keep playing free.</h2>
         <p>
-          {score > 0 ? `You scored ${score} points on your free round.` : 'Nice try on your free round.'}
-          {' '}Create a free account to keep playing and save your training progress.
+          You&apos;ve played 10 free rounds. Create a free account to save your training progress and unlock all 12 skills. You can also close this and keep playing.
         </p>
         <div className="lp-modal-score">
           <span>Preview score</span>
@@ -197,7 +206,7 @@ function PlayGate({ open, onClose, score, best, registerTo }) {
         <div className="lp-modal-actions">
           <Link to={registerTo} className="cta-primary lp-modal-primary">Create free account</Link>
           <Link to="/login" className="lp-btn-outline lp-modal-secondary">Log in</Link>
-          <button type="button" className="lp-modal-later" onClick={onClose}>Keep exploring the page</button>
+          <button type="button" className="lp-modal-later" onClick={onClose}>Keep playing without an account</button>
         </div>
         <p className="lp-modal-fine">No card required. Preview scores stay on this device.</p>
       </div>
@@ -214,7 +223,7 @@ function PatternGame({ user }) {
   const [active, setActive] = useState(-1);
   const [tapped, setTapped] = useState(-1);
   const [wrong, setWrong] = useState(-1);
-  const [guestPlayed, setGuestPlayed] = useState(false);
+  const [guestRounds, setGuestRounds] = useState(0);
   const [gateOpen, setGateOpen] = useState(false);
   const [status, setStatus] = useState('Tap Play to start your free round.');
   const [best, setBest] = useState(() => {
@@ -268,10 +277,6 @@ function PatternGame({ user }) {
   const randomTile = () => Math.floor(Math.random() * 9);
 
   const startRound = () => {
-    if (!user && guestPlayed) {
-      setGateOpen(true);
-      return;
-    }
     clearTimers();
     setScore(0);
     setLevel(1);
@@ -284,11 +289,12 @@ function PatternGame({ user }) {
   };
 
   const finishAsGuest = (finalStatus) => {
-    setGuestPlayed(true);
+    const nextRound = guestRounds + 1;
+    setGuestRounds(nextRound);
     setStatus(finalStatus);
     timers.current.push(window.setTimeout(() => {
       setPhase('done');
-      setGateOpen(true);
+      if (nextRound === FREE_GUEST_ROUNDS) setGateOpen(true);
     }, 720));
   };
 
@@ -299,7 +305,7 @@ function PatternGame({ user }) {
       setWrong(idx);
       setPhase('fail');
       if (!user) {
-        finishAsGuest(`Good try! That was your free round. ${score} points.`);
+        finishAsGuest(`Good try! ${score} points this round. Tap Play to try again.`);
       } else {
         setStatus('Not quite. Watch the pattern again.');
         timers.current.push(window.setTimeout(() => {
@@ -320,7 +326,7 @@ function PatternGame({ user }) {
     if (nextPicked === seq.length) {
       setPhase('clear');
       if (!user) {
-        finishAsGuest(`Free round complete — ${nextScore} points! Create a free account to keep playing.`);
+        finishAsGuest(`Round ${guestRounds + 1} complete — ${nextScore} points! Tap Play to play again.`);
       } else {
         setStatus(`Level ${level} cleared! Next level…`);
         timers.current.push(window.setTimeout(() => {
@@ -341,7 +347,7 @@ function PatternGame({ user }) {
   const closeGate = useCallback(() => setGateOpen(false), []);
   const busy = phase === 'show' || phase === 'input' || phase === 'clear' || phase === 'fail';
   let buttonLabel = 'Play Free Round →';
-  if (!user && guestPlayed && (phase === 'idle' || phase === 'done')) buttonLabel = 'Sign In Free to Keep Playing →';
+  if (!user && guestRounds > 0 && (phase === 'idle' || phase === 'done')) buttonLabel = 'Play Again →';
   else if (phase === 'show') buttonLabel = 'Watch closely…';
   else if (phase === 'input') buttonLabel = 'Your turn…';
   else if (phase === 'clear') buttonLabel = 'Round complete…';
@@ -392,7 +398,7 @@ function PatternGame({ user }) {
           {buttonLabel}
         </button>
         <p className="lp-guest-note">
-          {user ? 'Unlimited preview rounds. Open the app to save your real progress.' : 'Your first round is free with no login. Preview scores stay on this device.'}
+          {user ? 'Unlimited preview rounds. Open the app to save your real progress.' : 'Play free rounds with no login. We suggest signing up after 10 rounds. Preview scores stay on this device.'}
         </p>
       </div>
 
@@ -900,7 +906,7 @@ export default function LandingPage() {
                 alt="Stick figure comic showing the four steps of WiAstro MindTrainer: discover your starting point, play your daily workout, challenge your mind, and see your growth"
                 className="lp-comic"
                 width="1200"
-                height="648"
+                height="428"
                 loading="lazy"
                 decoding="async"
               />
@@ -908,6 +914,15 @@ export default function LandingPage() {
             <div className="lp-steps-grid">
               {STEPS.map(([title, body], index) => (
                 <div className="lp-step" key={title}>
+                  <img
+                    src={STEP_ART[index].src}
+                    alt=""
+                    className="lp-step-art"
+                    width={STEP_ART[index].width}
+                    height="408"
+                    loading="lazy"
+                    decoding="async"
+                  />
                   <h3>{index + 1}. {title}</h3>
                   <p>{body}</p>
                 </div>

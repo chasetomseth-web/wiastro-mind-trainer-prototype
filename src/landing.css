@@ -259,6 +259,7 @@
   color: var(--lp-ink);
 }
 .lp-step p { font-size: 14px; font-weight: 600; line-height: 1.55; color: var(--lp-muted); }
+.lp-step .lp-step-art { display: none; }
 
 /* Playable game */
 .lp-play { background: var(--lp-soft); }
@@ -1122,6 +1123,8 @@
   .lp-hero-copy .lp-cta-row { justify-content: center; }
   .lp-photo-hero { max-width: 390px; }
   .lp-steps-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 22px 18px; }
+  .lp-comic-wrap { display: none; }
+  .lp-step .lp-step-art { display: block; width: auto; height: clamp(120px, 30vw, 180px); margin: 0 auto 10px; }
   .lp-chart-row { grid-template-columns: 1fr; }
   .lp-activity-row { grid-template-columns: 1fr 1fr; }
   .lp-activity-row > :first-child { grid-column: 1 / -1; }
