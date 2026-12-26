@@ -1,0 +1,839 @@
+{
+  "summary": {
+    "base": "https://app.wiastro.com",
+    "startedAt": "2026-12-26T14:19:30.269Z",
+    "browsers": {
+      "chromium": {
+        "viewports": 7,
+        "passed": 7,
+        "failed": 0
+      },
+      "firefox": {
+        "viewports": 7,
+        "passed": 7,
+        "failed": 0
+      }
+    },
+    "skippedBrowsers": {},
+    "checks": 14,
+    "passed": 14,
+    "failed": 0,
+    "issues": [],
+    "finishedAt": "2026-12-26T14:20:16.383Z",
+    "note": "Automated headless viewport emulation, not physical-device testing."
+  },
+  "results": [
+    {
+      "browser": "chromium",
+      "viewport": "small phone 320x568",
+      "width": 320,
+      "height": 568,
+      "touch": true,
+      "routes": [
+        {
+          "route": "/",
+          "status": 200,
+          "navigationError": null,
+          "url": "/",
+          "title": "WiAstro MindTrainer | Free Daily Brain Training for Focus & Memory",
+          "h1": "Train your brain.Play every day.",
+          "h1Visible": true,
+          "overflowPx": 0,
+          "heroLoaded": true,
+          "brokenImages": [],
+          "ctaHref": "/login?mode=register",
+          "newErrors": 0
+        },
+        {
+          "route": "/login",
+          "status": 200,
+          "navigationError": null,
+          "url": "/login",
+          "title": "WiAstro MindTrainer | Free Daily Brain Training for Focus & Memory",
+          "h1": "Train sharper.Every day.",
+          "h1Visible": true,
+          "overflowPx": 0,
+          "heroLoaded": null,
+          "brokenImages": [],
+          "ctaHref": null,
+          "newErrors": 0
+        },
+        {
+          "route": "/privacy",
+          "status": 200,
+          "navigationError": null,
+          "url": "/privacy",
+          "title": "WiAstro MindTrainer | Free Daily Brain Training for Focus & Memory",
+          "h1": "Privacy Policy",
+          "h1Visible": true,
+          "overflowPx": 0,
+          "heroLoaded": null,
+          "brokenImages": [],
+          "ctaHref": null,
+          "newErrors": 0
+        }
+      ],
+      "appRedirect": {
+        "path": "/login",
+        "h1": "Train sharper.Every day."
+      },
+      "consoleErrors": [],
+      "pageErrors": [],
+      "failedRequests": []
+    },
+    {
+      "browser": "chromium",
+      "viewport": "iPhone 13 390x844",
+      "width": 390,
+      "height": 844,
+      "touch": true,
+      "routes": [
+        {
+          "route": "/",
+          "status": 200,
+          "navigationError": null,
+          "url": "/",
+          "title": "WiAstro MindTrainer | Free Daily Brain Training for Focus & Memory",
+          "h1": "Train your brain.Play every day.",
+          "h1Visible": true,
+          "overflowPx": 0,
+          "heroLoaded": true,
+          "brokenImages": [],
+          "ctaHref": "/login?mode=register",
+          "newErrors": 0
+        },
+        {
+          "route": "/login",
+          "status": 200,
+          "navigationError": null,
+          "url": "/login",
+          "title": "WiAstro MindTrainer | Free Daily Brain Training for Focus & Memory",
+          "h1": "Train sharper.Every day.",
+          "h1Visible": true,
+          "overflowPx": 0,
+          "heroLoaded": null,
+          "brokenImages": [],
+          "ctaHref": null,
+          "newErrors": 0
+        },
+        {
+          "route": "/privacy",
+          "status": 200,
+          "navigationError": null,
+          "url": "/privacy",
+          "title": "WiAstro MindTrainer | Free Daily Brain Training for Focus & Memory",
+          "h1": "Privacy Policy",
+          "h1Visible": true,
+          "overflowPx": 0,
+          "heroLoaded": null,
+          "brokenImages": [],
+          "ctaHref": null,
+          "newErrors": 0
+        }
+      ],
+      "appRedirect": {
+        "path": "/login",
+        "h1": "Train sharper.Every day."
+      },
+      "consoleErrors": [],
+      "pageErrors": [],
+      "failedRequests": []
+    },
+    {
+      "browser": "chromium",
+      "viewport": "Android 412x915",
+      "width": 412,
+      "height": 915,
+      "touch": true,
+      "routes": [
+        {
+          "route": "/",
+          "status": 200,
+          "navigationError": null,
+          "url": "/",
+          "title": "WiAstro MindTrainer | Free Daily Brain Training for Focus & Memory",
+          "h1": "Train your brain.Play every day.",
+          "h1Visible": true,
+          "overflowPx": 0,
+          "heroLoaded": true,
+          "brokenImages": [],
+          "ctaHref": "/login?mode=register",
+          "newErrors": 0
+        },
+        {
+          "route": "/login",
+          "status": 200,
+          "navigationError": null,
+          "url": "/login",
+          "title": "WiAstro MindTrainer | Free Daily Brain Training for Focus & Memory",
+          "h1": "Train sharper.Every day.",
+          "h1Visible": true,
+          "overflowPx": 0,
+          "heroLoaded": null,
+          "brokenImages": [],
+          "ctaHref": null,
+          "newErrors": 0
+        },
+        {
+          "route": "/privacy",
+          "status": 200,
+          "navigationError": null,
+          "url": "/privacy",
+          "title": "WiAstro MindTrainer | Free Daily Brain Training for Focus & Memory",
+          "h1": "Privacy Policy",
+          "h1Visible": true,
+          "overflowPx": 0,
+          "heroLoaded": null,
+          "brokenImages": [],
+          "ctaHref": null,
+          "newErrors": 0
+        }
+      ],
+      "appRedirect": {
+        "path": "/login",
+        "h1": "Train sharper.Every day."
+      },
+      "consoleErrors": [],
+      "pageErrors": [],
+      "failedRequests": []
+    },
+    {
+      "browser": "chromium",
+      "viewport": "tablet portrait 768x1024",
+      "width": 768,
+      "height": 1024,
+      "touch": true,
+      "routes": [
+        {
+          "route": "/",
+          "status": 200,
+          "navigationError": null,
+          "url": "/",
+          "title": "WiAstro MindTrainer | Free Daily Brain Training for Focus & Memory",
+          "h1": "Train your brain.Play every day.",
+          "h1Visible": true,
+          "overflowPx": 0,
+          "heroLoaded": true,
+          "brokenImages": [],
+          "ctaHref": "/login?mode=register",
+          "newErrors": 0
+        },
+        {
+          "route": "/login",
+          "status": 200,
+          "navigationError": null,
+          "url": "/login",
+          "title": "WiAstro MindTrainer | Free Daily Brain Training for Focus & Memory",
+          "h1": "Train sharper.Every day.",
+          "h1Visible": true,
+          "overflowPx": 0,
+          "heroLoaded": null,
+          "brokenImages": [],
+          "ctaHref": null,
+          "newErrors": 0
+        },
+        {
+          "route": "/privacy",
+          "status": 200,
+          "navigationError": null,
+          "url": "/privacy",
+          "title": "WiAstro MindTrainer | Free Daily Brain Training for Focus & Memory",
+          "h1": "Privacy Policy",
+          "h1Visible": true,
+          "overflowPx": 0,
+          "heroLoaded": null,
+          "brokenImages": [],
+          "ctaHref": null,
+          "newErrors": 0
+        }
+      ],
+      "appRedirect": {
+        "path": "/login",
+        "h1": "Train sharper.Every day."
+      },
+      "consoleErrors": [],
+      "pageErrors": [],
+      "failedRequests": []
+    },
+    {
+      "browser": "chromium",
+      "viewport": "tablet landscape 1024x768",
+      "width": 1024,
+      "height": 768,
+      "touch": true,
+      "routes": [
+        {
+          "route": "/",
+          "status": 200,
+          "navigationError": null,
+          "url": "/",
+          "title": "WiAstro MindTrainer | Free Daily Brain Training for Focus & Memory",
+          "h1": "Train your brain.Play every day.",
+          "h1Visible": true,
+          "overflowPx": 0,
+          "heroLoaded": true,
+          "brokenImages": [],
+          "ctaHref": "/login?mode=register",
+          "newErrors": 0
+        },
+        {
+          "route": "/login",
+          "status": 200,
+          "navigationError": null,
+          "url": "/login",
+          "title": "WiAstro MindTrainer | Free Daily Brain Training for Focus & Memory",
+          "h1": "Train sharper.Every day.",
+          "h1Visible": true,
+          "overflowPx": 0,
+          "heroLoaded": null,
+          "brokenImages": [],
+          "ctaHref": null,
+          "newErrors": 0
+        },
+        {
+          "route": "/privacy",
+          "status": 200,
+          "navigationError": null,
+          "url": "/privacy",
+          "title": "WiAstro MindTrainer | Free Daily Brain Training for Focus & Memory",
+          "h1": "Privacy Policy",
+          "h1Visible": true,
+          "overflowPx": 0,
+          "heroLoaded": null,
+          "brokenImages": [],
+          "ctaHref": null,
+          "newErrors": 0
+        }
+      ],
+      "appRedirect": {
+        "path": "/login",
+        "h1": "Train sharper.Every day."
+      },
+      "consoleErrors": [],
+      "pageErrors": [],
+      "failedRequests": []
+    },
+    {
+      "browser": "chromium",
+      "viewport": "laptop 1366x768",
+      "width": 1366,
+      "height": 768,
+      "touch": false,
+      "routes": [
+        {
+          "route": "/",
+          "status": 200,
+          "navigationError": null,
+          "url": "/",
+          "title": "WiAstro MindTrainer | Free Daily Brain Training for Focus & Memory",
+          "h1": "Train your brain.Play every day.",
+          "h1Visible": true,
+          "overflowPx": 0,
+          "heroLoaded": true,
+          "brokenImages": [],
+          "ctaHref": "/login?mode=register",
+          "newErrors": 0
+        },
+        {
+          "route": "/login",
+          "status": 200,
+          "navigationError": null,
+          "url": "/login",
+          "title": "WiAstro MindTrainer | Free Daily Brain Training for Focus & Memory",
+          "h1": "Train sharper.Every day.",
+          "h1Visible": true,
+          "overflowPx": 0,
+          "heroLoaded": null,
+          "brokenImages": [],
+          "ctaHref": null,
+          "newErrors": 0
+        },
+        {
+          "route": "/privacy",
+          "status": 200,
+          "navigationError": null,
+          "url": "/privacy",
+          "title": "WiAstro MindTrainer | Free Daily Brain Training for Focus & Memory",
+          "h1": "Privacy Policy",
+          "h1Visible": true,
+          "overflowPx": 0,
+          "heroLoaded": null,
+          "brokenImages": [],
+          "ctaHref": null,
+          "newErrors": 0
+        }
+      ],
+      "appRedirect": {
+        "path": "/login",
+        "h1": "Train sharper.Every day."
+      },
+      "consoleErrors": [],
+      "pageErrors": [],
+      "failedRequests": []
+    },
+    {
+      "browser": "chromium",
+      "viewport": "desktop 1440x900",
+      "width": 1440,
+      "height": 900,
+      "touch": false,
+      "routes": [
+        {
+          "route": "/",
+          "status": 200,
+          "navigationError": null,
+          "url": "/",
+          "title": "WiAstro MindTrainer | Free Daily Brain Training for Focus & Memory",
+          "h1": "Train your brain.Play every day.",
+          "h1Visible": true,
+          "overflowPx": 0,
+          "heroLoaded": true,
+          "brokenImages": [],
+          "ctaHref": "/login?mode=register",
+          "newErrors": 0
+        },
+        {
+          "route": "/login",
+          "status": 200,
+          "navigationError": null,
+          "url": "/login",
+          "title": "WiAstro MindTrainer | Free Daily Brain Training for Focus & Memory",
+          "h1": "Train sharper.Every day.",
+          "h1Visible": true,
+          "overflowPx": 0,
+          "heroLoaded": null,
+          "brokenImages": [],
+          "ctaHref": null,
+          "newErrors": 0
+        },
+        {
+          "route": "/privacy",
+          "status": 200,
+          "navigationError": null,
+          "url": "/privacy",
+          "title": "WiAstro MindTrainer | Free Daily Brain Training for Focus & Memory",
+          "h1": "Privacy Policy",
+          "h1Visible": true,
+          "overflowPx": 0,
+          "heroLoaded": null,
+          "brokenImages": [],
+          "ctaHref": null,
+          "newErrors": 0
+        }
+      ],
+      "appRedirect": {
+        "path": "/login",
+        "h1": "Train sharper.Every day."
+      },
+      "consoleErrors": [],
+      "pageErrors": [],
+      "failedRequests": []
+    },
+    {
+      "browser": "firefox",
+      "viewport": "small phone 320x568",
+      "width": 320,
+      "height": 568,
+      "touch": true,
+      "routes": [
+        {
+          "route": "/",
+          "status": 200,
+          "navigationError": null,
+          "url": "/",
+          "title": "WiAstro MindTrainer | Free Daily Brain Training for Focus & Memory",
+          "h1": "Train your brain.Play every day.",
+          "h1Visible": true,
+          "overflowPx": 0,
+          "heroLoaded": true,
+          "brokenImages": [],
+          "ctaHref": "/login?mode=register",
+          "newErrors": 0
+        },
+        {
+          "route": "/login",
+          "status": 200,
+          "navigationError": null,
+          "url": "/login",
+          "title": "WiAstro MindTrainer | Free Daily Brain Training for Focus & Memory",
+          "h1": "Train sharper.Every day.",
+          "h1Visible": true,
+          "overflowPx": 0,
+          "heroLoaded": null,
+          "brokenImages": [],
+          "ctaHref": null,
+          "newErrors": 0
+        },
+        {
+          "route": "/privacy",
+          "status": 200,
+          "navigationError": null,
+          "url": "/privacy",
+          "title": "WiAstro MindTrainer | Free Daily Brain Training for Focus & Memory",
+          "h1": "Privacy Policy",
+          "h1Visible": true,
+          "overflowPx": 0,
+          "heroLoaded": null,
+          "brokenImages": [],
+          "ctaHref": null,
+          "newErrors": 0
+        }
+      ],
+      "appRedirect": {
+        "path": "/login",
+        "h1": "Train sharper.Every day."
+      },
+      "consoleErrors": [],
+      "pageErrors": [],
+      "failedRequests": []
+    },
+    {
+      "browser": "firefox",
+      "viewport": "iPhone 13 390x844",
+      "width": 390,
+      "height": 844,
+      "touch": true,
+      "routes": [
+        {
+          "route": "/",
+          "status": 200,
+          "navigationError": null,
+          "url": "/",
+          "title": "WiAstro MindTrainer | Free Daily Brain Training for Focus & Memory",
+          "h1": "Train your brain.Play every day.",
+          "h1Visible": true,
+          "overflowPx": 0,
+          "heroLoaded": true,
+          "brokenImages": [],
+          "ctaHref": "/login?mode=register",
+          "newErrors": 0
+        },
+        {
+          "route": "/login",
+          "status": 200,
+          "navigationError": null,
+          "url": "/login",
+          "title": "WiAstro MindTrainer | Free Daily Brain Training for Focus & Memory",
+          "h1": "Train sharper.Every day.",
+          "h1Visible": true,
+          "overflowPx": 0,
+          "heroLoaded": null,
+          "brokenImages": [],
+          "ctaHref": null,
+          "newErrors": 0
+        },
+        {
+          "route": "/privacy",
+          "status": 200,
+          "navigationError": null,
+          "url": "/privacy",
+          "title": "WiAstro MindTrainer | Free Daily Brain Training for Focus & Memory",
+          "h1": "Privacy Policy",
+          "h1Visible": true,
+          "overflowPx": 0,
+          "heroLoaded": null,
+          "brokenImages": [],
+          "ctaHref": null,
+          "newErrors": 0
+        }
+      ],
+      "appRedirect": {
+        "path": "/login",
+        "h1": "Train sharper.Every day."
+      },
+      "consoleErrors": [],
+      "pageErrors": [],
+      "failedRequests": []
+    },
+    {
+      "browser": "firefox",
+      "viewport": "Android 412x915",
+      "width": 412,
+      "height": 915,
+      "touch": true,
+      "routes": [
+        {
+          "route": "/",
+          "status": 200,
+          "navigationError": null,
+          "url": "/",
+          "title": "WiAstro MindTrainer | Free Daily Brain Training for Focus & Memory",
+          "h1": "Train your brain.Play every day.",
+          "h1Visible": true,
+          "overflowPx": 0,
+          "heroLoaded": true,
+          "brokenImages": [],
+          "ctaHref": "/login?mode=register",
+          "newErrors": 0
+        },
+        {
+          "route": "/login",
+          "status": 200,
+          "navigationError": null,
+          "url": "/login",
+          "title": "WiAstro MindTrainer | Free Daily Brain Training for Focus & Memory",
+          "h1": "Train sharper.Every day.",
+          "h1Visible": true,
+          "overflowPx": 0,
+          "heroLoaded": null,
+          "brokenImages": [],
+          "ctaHref": null,
+          "newErrors": 0
+        },
+        {
+          "route": "/privacy",
+          "status": 200,
+          "navigationError": null,
+          "url": "/privacy",
+          "title": "WiAstro MindTrainer | Free Daily Brain Training for Focus & Memory",
+          "h1": "Privacy Policy",
+          "h1Visible": true,
+          "overflowPx": 0,
+          "heroLoaded": null,
+          "brokenImages": [],
+          "ctaHref": null,
+          "newErrors": 0
+        }
+      ],
+      "appRedirect": {
+        "path": "/login",
+        "h1": "Train sharper.Every day."
+      },
+      "consoleErrors": [],
+      "pageErrors": [],
+      "failedRequests": []
+    },
+    {
+      "browser": "firefox",
+      "viewport": "tablet portrait 768x1024",
+      "width": 768,
+      "height": 1024,
+      "touch": true,
+      "routes": [
+        {
+          "route": "/",
+          "status": 200,
+          "navigationError": null,
+          "url": "/",
+          "title": "WiAstro MindTrainer | Free Daily Brain Training for Focus & Memory",
+          "h1": "Train your brain.Play every day.",
+          "h1Visible": true,
+          "overflowPx": 0,
+          "heroLoaded": true,
+          "brokenImages": [],
+          "ctaHref": "/login?mode=register",
+          "newErrors": 0
+        },
+        {
+          "route": "/login",
+          "status": 200,
+          "navigationError": null,
+          "url": "/login",
+          "title": "WiAstro MindTrainer | Free Daily Brain Training for Focus & Memory",
+          "h1": "Train sharper.Every day.",
+          "h1Visible": true,
+          "overflowPx": 0,
+          "heroLoaded": null,
+          "brokenImages": [],
+          "ctaHref": null,
+          "newErrors": 0
+        },
+        {
+          "route": "/privacy",
+          "status": 200,
+          "navigationError": null,
+          "url": "/privacy",
+          "title": "WiAstro MindTrainer | Free Daily Brain Training for Focus & Memory",
+          "h1": "Privacy Policy",
+          "h1Visible": true,
+          "overflowPx": 0,
+          "heroLoaded": null,
+          "brokenImages": [],
+          "ctaHref": null,
+          "newErrors": 0
+        }
+      ],
+      "appRedirect": {
+        "path": "/login",
+        "h1": "Train sharper.Every day."
+      },
+      "consoleErrors": [],
+      "pageErrors": [],
+      "failedRequests": []
+    },
+    {
+      "browser": "firefox",
+      "viewport": "tablet landscape 1024x768",
+      "width": 1024,
+      "height": 768,
+      "touch": true,
+      "routes": [
+        {
+          "route": "/",
+          "status": 200,
+          "navigationError": null,
+          "url": "/",
+          "title": "WiAstro MindTrainer | Free Daily Brain Training for Focus & Memory",
+          "h1": "Train your brain.Play every day.",
+          "h1Visible": true,
+          "overflowPx": 0,
+          "heroLoaded": true,
+          "brokenImages": [],
+          "ctaHref": "/login?mode=register",
+          "newErrors": 0
+        },
+        {
+          "route": "/login",
+          "status": 200,
+          "navigationError": null,
+          "url": "/login",
+          "title": "WiAstro MindTrainer | Free Daily Brain Training for Focus & Memory",
+          "h1": "Train sharper.Every day.",
+          "h1Visible": true,
+          "overflowPx": 0,
+          "heroLoaded": null,
+          "brokenImages": [],
+          "ctaHref": null,
+          "newErrors": 0
+        },
+        {
+          "route": "/privacy",
+          "status": 200,
+          "navigationError": null,
+          "url": "/privacy",
+          "title": "WiAstro MindTrainer | Free Daily Brain Training for Focus & Memory",
+          "h1": "Privacy Policy",
+          "h1Visible": true,
+          "overflowPx": 0,
+          "heroLoaded": null,
+          "brokenImages": [],
+          "ctaHref": null,
+          "newErrors": 0
+        }
+      ],
+      "appRedirect": {
+        "path": "/login",
+        "h1": "Train sharper.Every day."
+      },
+      "consoleErrors": [],
+      "pageErrors": [],
+      "failedRequests": []
+    },
+    {
+      "browser": "firefox",
+      "viewport": "laptop 1366x768",
+      "width": 1366,
+      "height": 768,
+      "touch": false,
+      "routes": [
+        {
+          "route": "/",
+          "status": 200,
+          "navigationError": null,
+          "url": "/",
+          "title": "WiAstro MindTrainer | Free Daily Brain Training for Focus & Memory",
+          "h1": "Train your brain.Play every day.",
+          "h1Visible": true,
+          "overflowPx": 0,
+          "heroLoaded": true,
+          "brokenImages": [],
+          "ctaHref": "/login?mode=register",
+          "newErrors": 0
+        },
+        {
+          "route": "/login",
+          "status": 200,
+          "navigationError": null,
+          "url": "/login",
+          "title": "WiAstro MindTrainer | Free Daily Brain Training for Focus & Memory",
+          "h1": "Train sharper.Every day.",
+          "h1Visible": true,
+          "overflowPx": 0,
+          "heroLoaded": null,
+          "brokenImages": [],
+          "ctaHref": null,
+          "newErrors": 0
+        },
+        {
+          "route": "/privacy",
+          "status": 200,
+          "navigationError": null,
+          "url": "/privacy",
+          "title": "WiAstro MindTrainer | Free Daily Brain Training for Focus & Memory",
+          "h1": "Privacy Policy",
+          "h1Visible": true,
+          "overflowPx": 0,
+          "heroLoaded": null,
+          "brokenImages": [],
+          "ctaHref": null,
+          "newErrors": 0
+        }
+      ],
+      "appRedirect": {
+        "path": "/login",
+        "h1": "Train sharper.Every day."
+      },
+      "consoleErrors": [],
+      "pageErrors": [],
+      "failedRequests": []
+    },
+    {
+      "browser": "firefox",
+      "viewport": "desktop 1440x900",
+      "width": 1440,
+      "height": 900,
+      "touch": false,
+      "routes": [
+        {
+          "route": "/",
+          "status": 200,
+          "navigationError": null,
+          "url": "/",
+          "title": "WiAstro MindTrainer | Free Daily Brain Training for Focus & Memory",
+          "h1": "Train your brain.Play every day.",
+          "h1Visible": true,
+          "overflowPx": 0,
+          "heroLoaded": true,
+          "brokenImages": [],
+          "ctaHref": "/login?mode=register",
+          "newErrors": 0
+        },
+        {
+          "route": "/login",
+          "status": 200,
+          "navigationError": null,
+          "url": "/login",
+          "title": "WiAstro MindTrainer | Free Daily Brain Training for Focus & Memory",
+          "h1": "Train sharper.Every day.",
+          "h1Visible": true,
+          "overflowPx": 0,
+          "heroLoaded": null,
+          "brokenImages": [],
+          "ctaHref": null,
+          "newErrors": 0
+        },
+        {
+          "route": "/privacy",
+          "status": 200,
+          "navigationError": null,
+          "url": "/privacy",
+          "title": "WiAstro MindTrainer | Free Daily Brain Training for Focus & Memory",
+          "h1": "Privacy Policy",
+          "h1Visible": true,
+          "overflowPx": 0,
+          "heroLoaded": null,
+          "brokenImages": [],
+          "ctaHref": null,
+          "newErrors": 0
+        }
+      ],
+      "appRedirect": {
+        "path": "/login",
+        "h1": "Train sharper.Every day."
+      },
+      "consoleErrors": [],
+      "pageErrors": [],
+      "failedRequests": []
+    }
+  ]
+}

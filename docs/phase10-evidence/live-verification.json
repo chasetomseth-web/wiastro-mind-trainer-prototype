@@ -1,0 +1,25 @@
+{
+  "date": "2026-12-26",
+  "sourceCommit": "e95104f1c94b670347985400315445568049b2f2",
+  "ci": { "runId": 51958368465, "status": "completed", "conclusion": "success" },
+  "worker": {
+    "versionId": "7bc09efc-8527-4467-95fa-f0950433285f",
+    "rollbackVersionId": "81f4725a-27fb-4e74-812e-2c59c9f54350",
+    "health": { "ok": true, "env": "production", "emailConfigured": true, "paymentsConfigured": false, "paymentsEnabled": false, "paymentsMode": "off" }
+  },
+  "pages": {
+    "deploymentId": "e4480d98-c4de-4f19-a809-b7cd133cb920",
+    "branch": "main",
+    "rollbackDeploymentId": "b8e5c83b-97b5-4905-a2f8-b554304f3754",
+    "assets": ["assets/index-BLDGx8JQ.js", "assets/index-34cPb6gA.css", "assets/AppRoutes-CYV54Twx.js"],
+    "legalBundleContains": ["December 26, 2026", "Leaderboards are opt-in", "registered WiAstro members"]
+  },
+  "liveChecks": {
+    "crossDevice": { "chromium": "7/7", "firefox": "7/7", "total": "14/14", "cleanRepeat": true, "note": "One first-pass Firefox font-download console error on /privacy at 320px; the font file returned HTTP 200 (81,544 bytes) and the repeat pass was clean." },
+    "homepageVerification": { "desktopChecks": 43, "mobileChecks": 43, "consoleErrors": 0, "pageErrors": 0 },
+    "productionAcceptance": { "checksPassed": 62 },
+    "liveCustomerJourney": { "status": "passed", "steps": "homepage CTA -> registration -> 4-step setup -> Visual Search drill saved (score 252) -> export consents 2026-12-26 with reactions/following arrays -> progress page -> account delete 200 -> /app redirect to /login", "consoleErrors": 0, "pageErrors": 0 },
+    "productionCountsAfterChecks": { "users": 0, "user_data": 0, "sessions": 0, "email_tokens": 0, "profiles": 0, "posts": 0, "comments": 0, "reactions": 0, "follows": 0, "blocks": 0, "reports": 0, "ranked_sessions": 0, "stripe_events": 0, "billing_events": 0 }
+  },
+  "notVerified": ["Stripe test mode (credentials missing)", "real-mailbox acceptance (no owner inbox)", "WebKit/Safari (EGL unavailable in sandbox)", "Edge (no binary)", "physical devices", "manual screen readers", "external uptime/alerting", "off-site backups", "legal/professional review"]
+}

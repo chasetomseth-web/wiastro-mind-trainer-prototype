@@ -1,0 +1,245 @@
+# WiAstro Mind Trainer — Phase 10 launch readiness report
+
+Date: 26 December 2026
+Phase: 10 — Final production readiness
+Source commit: `e95104f1c94b670347985400315445568049b2f2` (code) plus this docs/evidence follow-up
+Production frontend: `https://app.wiastro.com`
+Production API: `https://wiastro-api-prod.chasetomseth.workers.dev`
+
+## Recommendation: NO-GO for a public launch today
+
+The application code, automated tests, content audit and production controls are in good shape for a controlled beta. Several launch gates are still open and need the owner, a credential, a mailbox, a physical device or a professional reviewer. Live payments stay **off**.
+
+| Gate | Status |
+|---|---|
+| Application audit and code fixes | Done in Phase 10 |
+| Unit, API, content, browser and device-emulation tests | Passed (see section 5) |
+| Production deployment of safe changes | Deployed: Worker `7bc09efc-8527-4467-95fa-f0950433285f`; Pages `e4480d98-c4de-4f19-a809-b7cd133cb920`; live health shows payments off |
+| Stripe test-mode matrix | **Blocked:** no Stripe test secrets/prices/webhook secret |
+| Real-mailbox email acceptance | **Blocked:** needs an owner-controlled inbox |
+| Legal review and owner approval of policy wording | **Open** |
+| Professional educational/psychology review | **Open** |
+| External uptime monitor, alert destination and off-site backups | **Open** |
+| Age assurance decision | **Open** (self-attestation only today) |
+| Named admin/moderator and appeals process | **Open** |
+| Manual screen-reader, Safari/Edge and physical-device tests | **Open** (automated Chromium/Firefox only; WebKit could not launch in the sandbox) |
+| Explicit owner approval for public launch | **Required** |
+| Explicit owner approval for live payments / `ALLOW_LIVE_PAYMENTS` | **Not granted; do not enable** |
+
+Do not announce a public launch, send marketing email, activate paid subscriptions or set live Stripe keys until the critical gates above are closed.
+
+## 1. Completed functionality and audit results
+
+The whole app was reviewed against the Phase 10 checklist. The 126 exercises, 16 game engines, 12 skills, 10 levels, six-item daily plan, 10/45-minute workout caps, two starter programs (12 total), spaced-repetition decks, 12-skill assessments, progress sync, community, leaderboards, moderation, rule-based Coach and Premium gates are present and tested. Public pages and legal routes load without page errors.
+
+| Area | Result | Evidence |
+|---|---|---|
+| Registration, login, password reset, change password | Working; rate limited; reset signs out all sessions | `worker/test/api.test.js`; `e2e/accounts.spec.js` |
+| Email verification and resend | Working with Resend in production (already configured); dev links work locally | `worker/test/api.test.js`; local E2E; real-mailbox check still open |
+| Account deletion and data export | Deletion removes account, progress, sessions, profile, posts, comments, reactions, follows, blocks, reports, rankings and badges; export includes consent records, profile, own posts/comments/reports/reactions/following, blocks and ranked summary, with no password hash or other members' emails | `worker/test/api.test.js`, `worker/test/phase9.test.js` |
+| Age confirmation and policy acceptance | Registration requires 18+ confirmation and Terms/Privacy acceptance; stored as self-attestation with version and timestamp; existing accounts without current acceptance are gated at `/age-confirmation`; community APIs block them | `worker/test/phase9.test.js`; `e2e/phase9.spec.js` |
+| 126 exercises / 16 engines / 502 content items | Content audit 0 errors, 0 warnings; all 16 engines play to completion | `scripts/phase9-content-audit.mjs`; `e2e/games.spec.js` |
+| Adaptive difficulty and personalization | Working; personalization, workouts, programs and anti-repetition unit tests pass | `src/personalization.test.js`, `src/workouts.test.js`, `src/programs.test.js`, `src/antiRepetition.test.js` |
+| Daily workouts and training programs | Working; plan workout start/auto-advance/exit/resume/partial summary and program initial assessment pass | `e2e/training.spec.js` |
+| Assessments and progress tracking | 12-skill short check twice, reload, history comparison, analytics and focus areas pass; session save/reload pass | `e2e/assessment.spec.js`, `e2e/progress.spec.js` |
+| Community, leaderboards and moderation | Posts, share cards, followers visibility, reactions, comments, follows, blocks, reporting, auto-hide, admin removal/restrict/suspend, action history, leaderboard opt-in/anonymous filtering and rank pass | `worker/test/phase9.test.js`, `e2e/phase9.spec.js`, Firefox run |
+| Premium entitlements and Training Coach | Free/Premium gates and server-side program/insights enforcement pass; Coach is rule-based and gated; payments stay closed and show "Payments not open yet" | `worker/test/stripe.test.js`, `src/entitlements.test.js`, `e2e/phase3.spec.js` |
+| Legal pages and consent flows | Nine legal pages render with operator/contact facts and no unsupported medical claims; all routes return 200 live | `src/legal.test.js`; live checks |
+| Homepage claims and guest game | Homepage claims match the app; guest preview scores stay on device; no fake activity or scores | `e2e/landing.spec.js`; prior homepage review |
+
+### Fixes made in Phase 10
+
+1. **Refund webhook handling.** Added `charge.refunded`: partial refunds are logged only; a full refund sets the account to Free, cancels any live subscription immediately and records `refund.completed`. If Stripe cannot cancel, the webhook returns 500 so Stripe retries while the account stays Free.
+2. **Account export completeness.** The export now includes the member's own reactions and follow list (it already included posts, comments, reports, blocks and ranked sessions).
+3. **Legal wording corrected to match behavior.** Terms 1.9 and Privacy 2.5 now describe leaderboards as opt-in for all members (Premium keeps viewing access when opted out) instead of saying free members remain automatically eligible. Privacy 2.5 now says posts/leaderboards are visible to registered members. Account Deletion Policy 7.5 now states that deleting an account cancels an active subscription bought directly through WiAstro. Effective date and stored acceptance versions moved from `2026-12-25` to `2026-12-26`; production had 0 accounts, so no user was forced to re-accept. Lawyer review is still required.
+4. **Optional production error digest.** The daily 19:00 UTC cron can email `OPS_ALERT_EMAIL` once for new `level='error'` ops events since the last digest (counts and sanitized routes only, no user data). It is off unless `OPS_ALERT_EMAIL` and `RESEND_API_KEY` are set on production. Covered by `worker/test/ops.test.js`.
+5. **Reusable cross-device script.** `scripts/phase10-cross-device.mjs` checks homepage, login, privacy and the signed-out `/app` redirect at seven phone/tablet/laptop/desktop widths in Chromium and Firefox, with no data changes.
+
+## 2. Payment integration status
+
+Payments remain **closed**: `/api/health` reports `paymentsConfigured:false`, `paymentsEnabled:false`, `paymentsMode:"off"`. No Stripe secret exists in this environment (`STRIPE_*` all unset).
+
+Verified by mocked API tests (`worker/test/stripe.test.js`, 82 API tests total):
+- Monthly ($7.99) and annual ($59) Checkout Sessions and price IDs.
+- Checkout customer creation/reuse; second checkout blocked for active subscribers; safe 502 on Stripe failure.
+- Billing portal creation and access control.
+- Webhook signature verification (tamper, wrong secret, old timestamp, key rotation).
+- Activation after `checkout.session.completed`; duplicate event protection; out-of-order/stale event rejection.
+- Failed renewal (`invoice.payment_failed`) keeps Premium in past-due grace; `invoice.paid` recovers; final deletion/cancellation returns to Free.
+- Cancellation at period end keeps access until the period ends.
+- Full and partial refunds (Phase 10); refund cancellation failure keeps the event retryable.
+- Account deletion cancels an active subscription first; Stripe failure blocks deletion and leaves a sanitized audit row; already-canceled/missing subscription deletes safely.
+- Server-side Premium program gate (402) and advanced insights gate (403).
+- Live-key guard (`live-blocked`) unless `ALLOW_LIVE_PAYMENTS=true`; webhook signature rejection.
+
+Not verified against real Stripe (test mode): hosted Checkout UI, hosted portal, real webhook delivery/signature, Stripe test clocks for renewal/grace/expiration, tax/receipt behavior, real refund flow, and the 30-day money-back support process. `docs/STRIPE_TEST_PLAN.md` now has 20 rows, including refunds and the money-back process.
+
+## 3. Production reliability
+
+Implemented and verified in code/tests:
+- Rate limits on register (20/h per address), login (30/15 min), verify, resend, forgot/reset, checkout, client errors, reports and per-account post/comment/reaction/follow limits. Daily cron deletes expired rows.
+- Auth protections: PBKDF2-SHA256 passwords, hashed session and email tokens, HttpOnly/Secure/SameSite cookies, 30-day session expiry, session revocation on password reset/suspension/delete, generic forgot-password reply, no email enumeration on login, admin-role checks, suspended-account blocking.
+- Data integrity: compare-and-set progress versions with 409 merge conflict handling, payload size cap, server-side premium program gate, ranked-session validation and deduplication, account export/deletion cascades.
+- Error reporting and logging: sanitized `ops_events` (no emails/tokens/IPs/user ids), Worker JSON logs, `GET /api/admin/ops` for admins, browser `POST /api/client-errors`, email failure tracking, billing audit rows. Optional daily error digest added in Phase 10.
+- Cloudflare recovery and rollback: documented Worker versions/rollback, Pages deployments/rollback, D1 Time Travel and SQL export/restore procedure in `DEPLOY.md` and `docs/RUNBOOK.md`. A Phase 7 restore drill is recorded in `docs/phase7-evidence/restore-drill.md`.
+- Real mailbox (Resend) already verified on production for verification and reset email in an earlier phase; a fresh Phase 10 real-mailbox matrix is still recommended for reminders, moderation notices, resend and deleted-account login.
+
+Still missing and owned by the owner:
+- External uptime monitor for `/api/health` and `https://app.wiastro.com` with down/recovery alerts.
+- Alert destination and Cloudflare error notifications (no paid plan without approval). The new optional digest is not configured because `OPS_ALERT_EMAIL` is unset.
+- Scheduled encrypted off-site D1 exports and retention confirmation (D1 Time Travel alone is not an off-site backup).
+- Workers plan / Time Travel retention confirmation (7 days Free vs 30 days Paid).
+
+## 4. Cross-browser, device and accessibility results
+
+Automated emulation only — **not** physical-device testing:
+
+| Check | Result |
+|---|---|
+| Chromium desktop 1440×900 and mobile Pixel 7 (390×844) | Default Playwright suite: 84 passed, 12 skipped by design, 0 failed |
+| Firefox desktop 1440×900 (subset: landing, accounts, layout, accessibility, phase3, phase9) | 29 passed, 2 skipped, 1 transient font-download console error in the leaderboard test; the same test passed on isolated rerun (30 passed, 2 skipped) |
+| Firefox live viewport matrix | 7/7 viewports passed on the repeat pass; the first pass hit one transient Fraunces italic font-download console error on `/privacy` at 320 px. The font file returned HTTP 200 (81,544 bytes) and the repeat pass was clean |
+| WebKit (Safari engine) | **Not run:** browser installed but could not create an EGL display in this sandbox; Safari remains untested |
+| Edge | **Not run:** no Edge binary in this sandbox (Chromium coverage is not an Edge sign-off) |
+| Viewport emulation (small phone 320×568, iPhone 13 390×844, Android 412×915, tablet portrait 768×1024, tablet landscape 1024×768, laptop 1366×768, desktop 1440×900) | Local Chromium 7/7 passed (0 issues). Live production: **Chromium 7/7 and Firefox 7/7 passed, 14/14 checks, 0 issues** after the clean repeat run; result saved in `docs/phase10-evidence/cross-device.json` |
+| Keyboard navigation, axe WCAG A/AA scans, skip link, focus ring, reduced motion, 320 px overflow | Passed in `e2e/accessibility.spec.js` on desktop and mobile Chromium |
+| Touch controls | Touch-enabled mobile Chromium project covers guest preview taps, wrong-tap prevention and game flows |
+| Manual screen-reader testing (VoiceOver/NVDA) | **Not done** — needs a human tester |
+
+## 5. Final test results
+
+| Check | Command | Result |
+|---|---|---|
+| API/Worker tests | `npm run test:api` | **82 passed** (4 files), 0 failed |
+| Frontend/unit tests | `npm run test:web` | **193 passed** (18 files), 0 failed |
+| Content audit | `node scripts/phase9-content-audit.mjs` | **0 errors, 0 warnings**; 126 exercises, 16 engines, 12 skills; 9,160 generated questions checked, 0 failures |
+| Production build | `VITE_API_URL=https://wiastro-api-prod.chasetomseth.workers.dev npm run build` | Passed |
+| Playwright Chromium default suite | `node e2e/run.mjs ... --workers=4` (run in spec groups) | **84 passed, 12 skipped by design, 0 failed** |
+| — accounts, progress, layout, landing, accessibility, phase3 | group | 50 passed, 2 skipped |
+| — 16 game engines | `e2e/games.spec.js` | 16 passed |
+| — workouts/programs | `e2e/training.spec.js` | 6 passed |
+| — community/leaderboards/moderation/age | `e2e/phase9.spec.js` | 9 passed, 5 skipped |
+| — anti-repetition | `e2e/antiRepeat.spec.js` | 1 passed, 1 skipped |
+| — 12-skill assessment | `e2e/assessment.spec.js` | 2 passed, 2 skipped (7.3 min) |
+| — full program completion (opt-in) | `e2e/program-full.spec.js` | 2 skipped (`FULL_PROGRAM` not set) |
+| Firefox subset | `node e2e/run-firefox.mjs ...` | 30 passed, 2 skipped (after rerun of one transient font console error) |
+| WebKit | — | Not run (EGL/display unavailable in sandbox) |
+| Live cross-device matrix, production (`BASE_URL=https://app.wiastro.com`) | `BROWSERS=chromium,firefox node scripts/phase10-cross-device.mjs` | **14/14 passed** (Chromium 7/7, Firefox 7/7); 0 console/page errors on the clean run; saved to `docs/phase10-evidence/cross-device.json` |
+| Live production homepage verification | `e2e-artifacts/live-homepage-verify.mjs` | **43 desktop checks + 43 mobile checks passed**, 0 console/page errors (hero game round, CTA links, register/login forms, signed-out redirect, legal routes) |
+| Live production acceptance | `scripts/phase9-production-acceptance.mjs` | **62 checks passed**; 3 isolated test accounts created and deleted; login 401 and sessions invalid after deletion |
+| Live production customer journey (throwaway account) | `/tmp/live-journey.mjs` (ad hoc Playwright run against production) | **Passed:** homepage CTA → registration (age/policy checkboxes) → 4-step setup → Visual Search drill (score 252) → session saved to cloud → export consents `termsVersion`/`privacyVersion` `2026-12-26` with reactions/following arrays → progress page → account delete 200 → `/app` redirect to `/login`; 0 console/page errors |
+
+Test-run notes:
+- The first 12-skill assessment run reached the final Analytics screen (24 sessions) but Playwright failed on context close with `ENOENT` for its own trace file. A clean rerun with `--trace=off` passed in 7.3 min. This was a test-runner trace artifact, not an app assertion failure.
+- One Firefox leaderboard test failed once on a Fraunces font download console error while another suite was running; it passed alone in 11.9 s.
+- Every default skip is deliberate and documented in `e2e/README.md`: desktop-only sweeps (16 engines, anti-repetition, full 12-skill check, viewport sweep), mobile-only phone-layout test, desktop-only Phase 9 flows (mobile layout covered separately), and the opt-in `FULL_PROGRAM=1` test.
+
+### Skipped tests — why
+
+| Test | Skip reason |
+|---|---|
+| `antiRepeat.spec.js` mobile | Runs once on desktop; mobile covers other flows |
+| `games.spec.js` mobile | 16-engine sweep runs on desktop to keep CI time reasonable |
+| `program-full.spec.js` both projects | Opt-in `FULL_PROGRAM=1`; takes about 7.5 minutes |
+| `phase9.spec.js` 5 tests mobile | Desktop community/leaderboard/moderation flows; mobile layout test covers mobile |
+| `landing.spec.js` 2 tests mobile | 320–1920 px viewport sweep and header CTA run once on desktop |
+| `assessment.spec.js` full check mobile / phone-layout desktop | Full 12-skill check runs on desktop; phone-layout check runs on mobile |
+
+## 6. Customer journey verification
+
+- Live production journey verified with a throwaway account: homepage "Try WiAstro for Free" → `/login?mode=register` → registration with 18+ and Terms/Privacy checkboxes → 4-step setup → Visual Search drill completed (score 252) and saved to the cloud → account export showed accepted versions `2026-12-26` plus the new reactions and following arrays → progress page rendered → account deleted through the real API (200) → `/app` redirected to `/login`. Zero console/page errors. The throwaway account was verified gone.
+- Live production acceptance also verified age/policy gates, community, leaderboards, report/moderation, anonymous privacy, existing-account age gate, export and deletion (62 checks). Local Chromium E2E covers the same journey across all 16 engines, workouts/programs, the 12-skill assessment, progress sync, community and moderation; Firefox covers a subset.
+- Subscription management in **test mode** is the one part of the journey that could not run because Stripe test credentials are missing. It must be run with the owner's test keys before live payments are considered.
+- Production D1 counts before and after all Phase 10 checks were 0 for all customer tables checked (`users`, `user_data`, `sessions`, `email_tokens`, `profiles`, `posts`, `comments`, `reactions`, `follows`, `blocks`, `reports`, ranked/leaderboard tables, `stripe_events`, `billing_events`). No production customer data was changed and no test account remains.
+
+## 7. Outstanding defects and improvements
+
+### Launch-blocking (must close before public launch)
+
+1. Stripe test-mode matrix not run (hosted Checkout, portal, real webhooks, renewals/grace/expiration, refunds, 30-day money-back process). Code is mocked-test complete only.
+2. Real-mailbox acceptance with the owner's inbox for verification, resend, reset, reminders, unsubscribe, moderation notice and deleted-account login.
+3. Legal review of all nine policies, including the Phase 10 wording changes and effective date `2026-12-26`.
+4. Independent educational/psychology review of the 126 exercises and 502 content items.
+5. External uptime monitor, error alert destination and scheduled encrypted off-site backups with a restore test.
+6. Age assurance decision: accept self-attestation in writing or approve a provider with privacy review.
+7. Named admin/moderator account, appeal/monitor process for `support@wiastro.com`, and response targets.
+8. Safari/WebKit, Edge, physical iOS/Android device and manual screen-reader testing.
+9. Explicit owner GO for public launch; separate explicit approval before any live Stripe key or `ALLOW_LIVE_PAYMENTS=true`.
+
+### Can wait until after launch (not launch-blocking for a controlled free beta)
+
+1. Configure `OPS_ALERT_EMAIL` to turn on the new daily error digest; add external error tracking if desired.
+2. Run the opt-in `FULL_PROGRAM=1` end-to-end test in CI or locally.
+3. Smaller hardening: `POST /api/community/reports` accepts a target id without checking that the reporter can view it (no data is returned; admin review still gates action).
+4. Remove/replace the test-runner trace artifact edge case (use `--trace=off` if it recurs).
+5. Mobile Lighthouse variance on the shared runner (Phase 9 homepage live numbers were performance 86–92 mobile, 99 desktop; accessibility/best-practices/SEO 100; no CLS; ~298 KiB). No new performance regression was introduced in Phase 10.
+
+## 8. Consolidated list: what the owner must supply or configure
+
+### Credentials and provider setup (never paste secrets into chat or files)
+
+1. **Stripe test mode** — recommended on the dev Worker (`wiastro-api`) and preview site, or a short production test window with test keys only:
+   - `STRIPE_SECRET_KEY` = `sk_test_...`
+   - `STRIPE_WEBHOOK_SECRET` = `whsec_...` for a test webhook endpoint subscribed to: `checkout.session.completed`, `customer.subscription.created`, `customer.subscription.updated`, `customer.subscription.deleted`, `invoice.paid`, `invoice.payment_failed`, `charge.refunded`
+   - `STRIPE_PRICE_MONTHLY` = test price id for US$7.99/month
+   - `STRIPE_PRICE_YEARLY` = test price id for US$59.00/year
+   - `PAYMENTS_ENABLED=true` only during the test window, then set `false`/remove it
+   - Customer portal enabled (cancel, update card, invoices; return URL handled by API)
+   - Do **not** set `ALLOW_LIVE_PAYMENTS` or a live key without separate written approval.
+2. **Owner mailbox for email acceptance:** an inbox you control and permission to use it for the Phase 8/9/10 email matrix (no new secret needed; production Resend is already configured). Reply to the assistant when ready so the tests can run.
+3. **`OPS_ALERT_EMAIL`** (optional Worker variable, owner mailbox) to turn on the daily error digest. Non-secret; set in Cloudflare dashboard → Worker → Variables and Secrets.
+4. **Uptime/alert account:** a free HTTP monitor or Cloudflare notification rules for `https://wiastro-api-prod.chasetomseth.workers.dev/api/health` (expect 200 + `"ok":true`) and `https://app.wiastro.com` (expect 200), alerts to an owner-checked mailbox. Do not add a paid plan without approval.
+5. **Cloudflare error notifications:** enable the available Workers error notification for `wiastro-api-prod`, same mailbox.
+6. **Off-site backup destination:** choose encrypted storage and retention (policy says backups up to 90 days), schedule D1 exports, test one restore into a non-production database, and confirm retention for ops/billing/moderation tables.
+
+### Decisions and people
+
+7. **Legal review:** qualified US/Canada lawyer reviews the nine policies, the Phase 10 wording changes (leaderboard opt-in, registered-member visibility, automatic subscription cancellation on account deletion, self-attested age, retention of moderation records) and `docs/PHASE9_POLICY_COMPLIANCE.md`.
+8. **Professional review:** psychology/education reviewer checks the 126 exercises and 502 content items and confirms no overclaims.
+9. **Age assurance:** decide whether self-attested 18+ confirmation is sufficient for launch; if not, approve a provider and privacy review before integration.
+10. **Moderation staffing:** name an admin account (first register normally, then promote with the SQL in `DEPLOY.md`), confirm the support mailbox is monitored, set report/appeal response targets, and agree escalation for repeat abuse/minors.
+11. **Physical/Safari/Edge/screen-reader testers:** access to at least one physical iPhone, one Android device, a Mac for Safari, an Edge desktop and a VoiceOver/NVDA tester.
+12. **Explicit approvals:** public launch approval, and separate approval for live Stripe keys / `ALLOW_LIVE_PAYMENTS=true`.
+
+## 9. Production deployment instructions
+
+Routine (from repository root; all checks must pass before deploy):
+
+```sh
+npm run test:all && npm run build
+git push origin HEAD:main                     # CI must pass
+npm run db:migrate:prod                       # safe when no migrations are pending
+npm run api:deploy:prod                       # Worker
+VITE_API_URL=https://wiastro-api-prod.chasetomseth.workers.dev npm run build
+npx wrangler pages deploy dist --project-name wiastro-mind-trainer --branch main --commit-dirty=true
+curl -s https://wiastro-api-prod.chasetomseth.workers.dev/api/health
+```
+
+Phase 10 deployment record:
+
+- **CI:** run `51958368465` for `e95104f` — completed **success** (unit and API tests, frontend build, full Playwright E2E, GitHub Pages build).
+- **Production Worker:** deployed version `7bc09efc-8527-4467-95fa-f0950433285f` (uploaded 26 Dec 2026 14:15 UTC) from `e95104f`. Rollback target `81f4725a-27fb-4e74-812e-2c59c9f54350` (Phase 9) confirmed in the deployment list.
+- **Production Pages:** deployment `e4480d98-c4de-4f19-a809-b7cd133cb920`, project `wiastro-mind-trainer`, branch `main`, source `e95104f`. Live assets: entry `assets/index-BLDGx8JQ.js`, `assets/index-34cPb6gA.css`, `assets/AppRoutes-CYV54Twx.js` (all 200). Previous deployment `b8e5c83b-97b5-4905-a2f8-b554304f3754` is the rollback target.
+- **D1:** `No migrations to apply`; no customer data changed. Production counts after all checks: 0 users, 0 sessions, 0 profiles, 0 posts/comments/reactions/follows/blocks/reports, 0 ranked/leaderboard rows, 0 stripe/billing events. Temporary Phase 10 accounts were deleted and verified gone.
+- **Live checks:** `/api/health` returned `{"ok":true,"env":"production","emailConfigured":true,"paymentsConfigured":false,"paymentsEnabled":false,"paymentsMode":"off"}`. Live homepage verification passed 43 desktop + 43 mobile checks with 0 console/page errors. Live cross-device matrix passed 14/14 checks (Chromium 7/7, Firefox 7/7). Live production acceptance passed 62 checks. Live customer journey passed (homepage CTA, registration, setup, Visual Search drill saved, export with `2026-12-26` consent versions and reactions/following arrays, progress page, account deletion and redirect). Live legal bundle `assets/AppRoutes-CYV54Twx.js` contains `December 26, 2026`, `Leaderboards are opt-in` and `registered WiAstro members`. One first-pass Firefox font download console error on `/privacy` at 320 px was transient: the font file returned HTTP 200 (81,544 bytes, `font/woff2`) and the repeat pass was clean.
+
+## 10. Rollback procedures
+
+| What | How |
+|---|---|
+| Frontend (Pages) | Cloudflare dashboard → Workers & Pages → `wiastro-mind-trainer` → Deployments → **Rollback** to the last good deployment (`b8e5c83b-97b5-4905-a2f8-b554304f3754`, homepage redesign; earlier `69a1a170-283d-4660-a078-4c29fd3ebd94` Phase 9). Both are production deployments in the project list. |
+| Worker (API) | `npx wrangler deployments list -c worker/wrangler.toml --env production`, then `npx wrangler rollback <VERSION_ID> -c worker/wrangler.toml --env production`. Rollback target: `81f4725a-27fb-4e74-812e-2c59c9f54350` (Phase 9) or `807b017a-6031-4659-87de-1e18912c0291` (Phase 7/8). |
+| Database (D1) | Time Travel: `npx wrangler d1 time-travel info wiastro-production -c worker/wrangler.toml --env production --remote` then restore with `--bookmark` / `--timestamp`. Restore loses later writes; use only for a real data fault. Off-site SQL restore steps are in `docs/RUNBOOK.md` section 7. |
+| Frontend + API together | Roll back Pages first (users get the old app at once), then the Worker. Do not roll the frontend back to the browser-only build. |
+
+Migrations are forward-only and additive; keep new columns if rolling back a Worker.
+
+## 11. Evidence and references
+
+- `docs/phase10-evidence/cross-device.json` — live cross-browser viewport results.
+- `docs/PHASE9_EXTERNAL_ACCEPTANCE_CHECKLIST.md` — remaining external acceptance items.
+- `docs/PHASE9_POLICY_COMPLIANCE.md` — policy-to-product matrix (with Phase 10 update note).
+- `docs/STRIPE_SETUP.md`, `docs/STRIPE_TEST_PLAN.md` — Stripe setup and 20-row test matrix.
+- `docs/RUNBOOK.md`, `DEPLOY.md` — operations, backups, rollback and deployment records.
+- `e2e/README.md` — browser suite coverage and skipped-test reasons.
+- `scripts/phase10-cross-device.mjs` — reusable live/local cross-device check.
