@@ -8,12 +8,12 @@
 #   RESEND_API_KEY  - optional. Without it, email links are written to the worker log.
 #
 # Billing secrets and vars (see docs/STRIPE_SETUP.md; never commit values):
-#   STRIPE_SECRET_KEY     - Stripe API key. Use a test key (sk_test_...) first.
+#   STRIPE_SECRET_KEY     - Stripe API key. Use a test key (rk_test_... or sk_test_...) first.
 #   STRIPE_WEBHOOK_SECRET - signing secret for /api/billing/webhook (whsec_...).
 #   STRIPE_PRICE_MONTHLY  - recurring price id for $7.99 per month.
 #   STRIPE_PRICE_YEARLY   - recurring price id for $59 per year.
 #   PAYMENTS_ENABLED      - set to "true" to open new checkouts. Leave unset to keep them closed.
-#   ALLOW_LIVE_PAYMENTS   - set to "true" only after approval. A live key (sk_live_...) stays
+#   ALLOW_LIVE_PAYMENTS   - set to "true" only after approval. A live key (rk_live_... or sk_live_...) stays
 #                           blocked (mode "live-blocked") without this flag.
 #
 # Operational vars and secrets (see docs/RUNBOOK.md):

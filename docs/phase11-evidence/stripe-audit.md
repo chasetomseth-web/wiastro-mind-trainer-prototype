@@ -8,7 +8,7 @@ Scope: read-only review of the existing payment implementation. No code changes.
 | Area | Location | Status |
 |---|---|---|
 | Stripe REST helpers (no SDK) | `worker/src/stripe.js` | Done: customers, Checkout Sessions, portal sessions, subscription retrieve, immediate cancel, webhook signature verify |
-| Mode control | `stripeMode`, `stripeConfigured`, `paymentsEnabled` in `worker/src/stripe.js` | Done: key alone is not enough; `sk_test_` gives `test`; `sk_live_` without `ALLOW_LIVE_PAYMENTS=true` gives `live-blocked`; new checkouts also need `PAYMENTS_ENABLED=true` |
+| Mode control | `stripeMode`, `stripeConfigured`, `paymentsEnabled` in `worker/src/stripe.js` | Done: key alone is not enough; `sk_test_` or restricted `rk_test_` gives `test`; `sk_live_` or `rk_live_` without `ALLOW_LIVE_PAYMENTS=true` gives `live-blocked`; new checkouts also need `PAYMENTS_ENABLED=true` |
 | Checkout | `POST /api/billing/checkout` in `worker/src/index.js` | Done: monthly $7.99 / yearly $59, customer create/reuse, blocks second checkout for active subscribers, returns hosted Checkout URL |
 | Billing portal | `POST /api/billing/portal` | Done: needs only configured Stripe (works with new checkouts closed), returns portal URL with return to `/account` |
 | Webhook | `POST /api/billing/webhook` | Done: signature verify, idempotency (`stripe_events`), stale/out-of-order rejection, 7 events |
@@ -42,10 +42,47 @@ No code change is needed to start. `wrangler.toml` production vars are already c
 - Workspace secrets: all `STRIPE_*`, `PAYMENTS_ENABLED`, `ALLOW_LIVE_PAYMENTS` unset.
 - Production D1: 0 users.
 
-## Setup order (one step at a time)
+## API-assisted setup (26 December 2026)
 
-1. Create the test product and the two prices. (current step)
-2. Create the test webhook endpoint and copy its signing secret.
-3. Activate the customer portal.
-4. Save the five values in Freebuff → Settings → Project settings → Secrets (never in chat).
-5. Assistant applies them, confirms `paymentsMode:"test"`, runs the 20-row matrix, then removes `PAYMENTS_ENABLED` and the test secrets.
+Changed `stripeMode` to accept Stripe restricted keys: `rk_test_...` gives `test`,
+and `rk_live_...` stays `live-blocked` unless `ALLOW_LIVE_PAYMENTS=true`. Mocked
+tests pass (24/24) and production Worker is deployed at version
+`5ee6f411-aaae-464d-a4cf-4b34db9412a4` with payments still off (`mode:"off"`).
+
+With one restricted test-mode API key saved as `STRIPE_SECRET_KEY` in Freebuff →
+Settings → Project settings → Secrets, the assistant can use the Stripe API to create
+the product, both prices, the webhook endpoint (the signing secret comes back in the
+create response and is written straight into a Worker secret, never printed), and
+the customer portal configuration. The assistant then sets the Worker secrets, runs
+the lifecycle matrix, and removes the test secrets after cleanup.
+
+Restricted key permissions (all others None):
+
+| Resource | Access | Used for |
+|---|---|---|
+| Customers | Write | Create and read customers |
+| Products | Write | Create the product |
+| Prices | Write | Create $7.99/month and $59/year prices |
+| Checkout Sessions | Write | Create Checkout Sessions |
+| Subscriptions | Write | Read and cancel subscriptions |
+| Customer portal | Write | Portal sessions and portal configuration |
+| Webhook Endpoints | Write | Create the endpoint and read its signing secret |
+| Test Clocks | Write | Simulate renewals, failed payments, expiration |
+| Charges | Write | Create refunds |
+| Invoices | Read | Verify renewal and failed-payment invoices |
+| Events | Read | Check webhook delivery and event payloads |
+
+Dashboard-only steps: creating the restricted API key itself, and any Stripe account
+verification prompt. No live-mode step is done.
+
+## Setup order (API-assisted, one step at a time)
+
+1. Owner creates a restricted test-mode API key and saves it as `STRIPE_SECRET_KEY`
+   in Freebuff → Settings → Project settings → Secrets. (current step)
+2. Assistant creates the product, monthly price and yearly price through the API.
+3. Assistant creates the webhook endpoint through the API and stores the signing
+   secret directly as the Worker secret `STRIPE_WEBHOOK_SECRET`.
+4. Assistant configures the customer portal through the API.
+5. Assistant applies the test values to the production Worker, confirms
+   `paymentsMode:"test"`, runs the 20-row matrix, then removes `PAYMENTS_ENABLED` and
+   the test secrets.

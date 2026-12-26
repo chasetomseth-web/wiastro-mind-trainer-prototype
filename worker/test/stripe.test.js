@@ -176,6 +176,16 @@ describe('billing config, status and closed payments', () => {
     const cfg2 = await call(allowed, 'GET', '/api/billing/config');
     expect(cfg2.data).toMatchObject({ configured: true, paymentsEnabled: true, mode: 'live' });
   });
+
+  it('accepts restricted test keys and blocks restricted live keys unless allowed', async () => {
+    const testKey = testEnv({ STRIPE_SECRET_KEY: 'rk_test_123' });
+    const cfg = await call(testKey, 'GET', '/api/billing/config');
+    expect(cfg.data).toMatchObject({ configured: true, paymentsEnabled: true, mode: 'test' });
+
+    const liveKey = testEnv({ STRIPE_SECRET_KEY: 'rk_live_123', ALLOW_LIVE_PAYMENTS: undefined });
+    const cfg2 = await call(liveKey, 'GET', '/api/billing/config');
+    expect(cfg2.data).toMatchObject({ configured: false, paymentsEnabled: false, mode: 'live-blocked' });
+  });
 });
 
 describe('Stripe signature verification', () => {

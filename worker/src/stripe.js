@@ -2,10 +2,10 @@
 // needs no npm dependency.
 //
 // Modes:
-//   off           - no secret key, or a key that is not sk_test_ / sk_live_
-//   test          - sk_test_ key with all required config. Safe to test.
-//   live-blocked  - sk_live_ key without ALLOW_LIVE_PAYMENTS === 'true'. Checkout is closed.
-//   live          - sk_live_ key with ALLOW_LIVE_PAYMENTS === 'true'. Only after explicit approval.
+//   off           - no key, or a key that is not a Stripe secret / restricted key
+//   test          - sk_test_ or rk_test_ key with all required config. Safe to test.
+//   live-blocked  - sk_live_ or rk_live_ key without ALLOW_LIVE_PAYMENTS === 'true'. Checkout is closed.
+//   live          - sk_live_ or rk_live_ key with ALLOW_LIVE_PAYMENTS === 'true'. Only after explicit approval.
 //
 // New checkouts also need PAYMENTS_ENABLED === 'true'. The billing portal works
 // whenever Stripe is configured, so an existing subscriber can always cancel.
@@ -20,8 +20,8 @@ export const DISPLAY_PRICES = {
 export function stripeMode(env) {
   const key = String(env.STRIPE_SECRET_KEY || '');
   if (!key) return 'off';
-  if (key.startsWith('sk_test_')) return 'test';
-  if (key.startsWith('sk_live_')) return env.ALLOW_LIVE_PAYMENTS === 'true' ? 'live' : 'live-blocked';
+  if (key.startsWith('sk_test_') || key.startsWith('rk_test_')) return 'test';
+  if (key.startsWith('sk_live_') || key.startsWith('rk_live_')) return env.ALLOW_LIVE_PAYMENTS === 'true' ? 'live' : 'live-blocked';
   return 'off';
 }
 
