@@ -947,11 +947,12 @@ async function createReport(request, env, ctx) {
   let targetUserId = null;
   if (targetType === 'post') {
     const row = await getPostRow(env, targetId);
-    if (!row) throw new ctx.HttpError(404, 'That post was not found.');
+    if (!row || !(await canViewPost(env, row, user.id))) throw new ctx.HttpError(404, 'That post was not found.');
     targetUserId = row.user_id;
   } else if (targetType === 'comment') {
     const row = await env.DB.prepare('SELECT * FROM comments WHERE id = ?').bind(targetId).first();
-    if (!row) throw new ctx.HttpError(404, 'That comment was not found.');
+    const post = row && row.status === 'visible' ? await getPostRow(env, row.post_id) : null;
+    if (!row || !post || !(await canViewPost(env, post, user.id))) throw new ctx.HttpError(404, 'That comment was not found.');
     targetUserId = row.user_id;
   } else {
     const row = await env.DB.prepare('SELECT id FROM users WHERE id = ?').bind(targetId).first();

@@ -585,6 +585,31 @@ describe('Phase 9 reporting, moderation and account restrictions', () => {
     expect(queue2.data.reports.some((r) => r.targetType === 'leaderboard' && r.targetUser.id === a.user.id)).toBe(true);
     expect(queue2.data.reports.some((r) => r.targetType === 'user' && r.targetUser.id === a.user.id)).toBe(true);
   });
+
+  it('only accepts reports for posts and comments the reporter can see', async () => {
+    const a = await newUser('rep.a@example.com');
+    const b = await newUser('rep.b@example.com');
+    await publicProfileOn(a.cookie, 'ReportAlice');
+    await setProfile(b.cookie, { displayName: 'ReportBobby' });
+    const fol = await call('POST', '/api/community/posts', { cookie: a.cookie, body: { kind: 'text', body: 'Followers only post.', visibility: 'followers' } });
+    expect(fol.status).toBe(201);
+    const postId = fol.data.post.id;
+    const comment = await call('POST', `/api/community/posts/${postId}/comments`, { cookie: a.cookie, body: { body: 'Followers only comment.' } });
+    expect(comment.status).toBe(201);
+    // B does not follow A, so B cannot see the followers-only post or its comment.
+    expect((await call('POST', '/api/community/reports', { cookie: b.cookie, body: { targetType: 'post', targetId: postId, reason: 'spam' } })).status).toBe(404);
+    expect((await call('POST', '/api/community/reports', { cookie: b.cookie, body: { targetType: 'comment', targetId: comment.data.comment.id, reason: 'harassment' } })).status).toBe(404);
+    // A can see the content but cannot report own content.
+    expect((await call('POST', '/api/community/reports', { cookie: a.cookie, body: { targetType: 'post', targetId: postId, reason: 'spam' } })).status).toBe(400);
+    // After B follows A (public profile, accepted at once), B can report both.
+    expect((await call('POST', `/api/community/follow/${a.user.id}`, { cookie: b.cookie })).status).toBe(200);
+    expect((await call('POST', '/api/community/reports', { cookie: b.cookie, body: { targetType: 'post', targetId: postId, reason: 'spam' } })).status).toBe(201);
+    expect((await call('POST', '/api/community/reports', { cookie: b.cookie, body: { targetType: 'comment', targetId: comment.data.comment.id, reason: 'harassment' } })).status).toBe(201);
+    // A removed post and its comments cannot be reported.
+    await env.DB.prepare("UPDATE posts SET status = 'removed' WHERE id = ?").bind(postId).run();
+    expect((await call('POST', '/api/community/reports', { cookie: b.cookie, body: { targetType: 'post', targetId: postId, reason: 'other' } })).status).toBe(404);
+    expect((await call('POST', '/api/community/reports', { cookie: b.cookie, body: { targetType: 'comment', targetId: comment.data.comment.id, reason: 'other' } })).status).toBe(404);
+  });
 });
 
 describe('Phase 9 account deletion cleanup', () => {
