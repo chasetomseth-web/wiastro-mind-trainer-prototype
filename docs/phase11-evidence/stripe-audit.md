@@ -1,0 +1,51 @@
+# Phase 11 — Stripe payment code audit (before test-mode setup)
+
+Date: 26 December 2026
+Scope: read-only review of the existing payment implementation. No code changes.
+
+## What exists in code (done and covered by mocked tests)
+
+| Area | Location | Status |
+|---|---|---|
+| Stripe REST helpers (no SDK) | `worker/src/stripe.js` | Done: customers, Checkout Sessions, portal sessions, subscription retrieve, immediate cancel, webhook signature verify |
+| Mode control | `stripeMode`, `stripeConfigured`, `paymentsEnabled` in `worker/src/stripe.js` | Done: key alone is not enough; `sk_test_` gives `test`; `sk_live_` without `ALLOW_LIVE_PAYMENTS=true` gives `live-blocked`; new checkouts also need `PAYMENTS_ENABLED=true` |
+| Checkout | `POST /api/billing/checkout` in `worker/src/index.js` | Done: monthly $7.99 / yearly $59, customer create/reuse, blocks second checkout for active subscribers, returns hosted Checkout URL |
+| Billing portal | `POST /api/billing/portal` | Done: needs only configured Stripe (works with new checkouts closed), returns portal URL with return to `/account` |
+| Webhook | `POST /api/billing/webhook` | Done: signature verify, idempotency (`stripe_events`), stale/out-of-order rejection, 7 events |
+| Events handled | `applyStripeEvent` | `checkout.session.completed`, `customer.subscription.created/updated/deleted`, `invoice.paid`, `invoice.payment_failed`, `charge.refunded` |
+| Plan mapping | `syncSubscription`, `planForStatus` | `active`/`trialing` = Premium; `past_due` keeps current plan (grace); `canceled`/`unpaid`/`incomplete_expired`/`paused`/`incomplete` = Free; cancel at period end keeps Premium until Stripe ends it |
+| Refunds | `handleChargeRefunded` | Partial = log only and keep access; full = set Free, cancel subscription, retryable if cancel fails |
+| Account deletion | `deleteAccount` | Cancels active subscription first; Stripe failure blocks deletion with 502 and audit row |
+| Entitlements | `assertProgramEntitlement`, `premiumInsights` | Server-side gates: 402 for premium programs, 403 for advanced analytics |
+| Frontend | `src/extraPages.jsx` (`/premium`, `/premium/thank-you`), `src/pages.jsx` (`/account`) | Done: plan cards, checkout redirect, thank-you polling, "Manage billing", past-due warning; shows "Payments not open yet" when closed |
+| Health config | `GET /api/health`, `GET /api/billing/config` | Done: `paymentsConfigured`, `paymentsEnabled`, `paymentsMode` |
+
+Automated coverage today: mocked Stripe API tests in `worker/test/stripe.test.js` (part of the API test suite). Nothing has called real Stripe yet.
+
+## What is missing (external configuration only)
+
+| # | Item | Who | Notes |
+|---|---|---|---|
+| 1 | Stripe account in **Test mode** | Owner | Free; no real charges possible |
+| 2 | Product `WIASTRO Premium` with two recurring prices: $7.99 USD / month, $59.00 USD / year | Owner | Price ids (`price_...`) go to `STRIPE_PRICE_MONTHLY` and `STRIPE_PRICE_YEARLY` |
+| 3 | Test-mode webhook endpoint `https://wiastro-api-prod.chasetomseth.workers.dev/api/billing/webhook` with 7 events | Owner | Signing secret (`whsec_...`) goes to `STRIPE_WEBHOOK_SECRET` |
+| 4 | Customer portal activated (cancel, update card, view invoices) | Owner | Needed for rows 5, 6, 10 |
+| 5 | Test secret key (`sk_test_...`) | Owner | Goes to `STRIPE_SECRET_KEY`; a live key is refused (`live-blocked`) |
+| 6 | `PAYMENTS_ENABLED=true` for the test window | Assistant applies after values are saved | Removed after the matrix |
+| 7 | Stripe test cards and test clocks | Assistant | Used in the 20-row matrix |
+
+No code change is needed to start. `wrangler.toml` production vars are already correct (`APP_URL=https://app.wiastro.com`), and production D1 already has the billing tables.
+
+## Current production state (checked 26 December 2026)
+
+- `/api/health`: `paymentsConfigured:false`, `paymentsEnabled:false`, `paymentsMode:"off"`.
+- Workspace secrets: all `STRIPE_*`, `PAYMENTS_ENABLED`, `ALLOW_LIVE_PAYMENTS` unset.
+- Production D1: 0 users.
+
+## Setup order (one step at a time)
+
+1. Create the test product and the two prices. (current step)
+2. Create the test webhook endpoint and copy its signing secret.
+3. Activate the customer portal.
+4. Save the five values in Freebuff → Settings → Project settings → Secrets (never in chat).
+5. Assistant applies them, confirms `paymentsMode:"test"`, runs the 20-row matrix, then removes `PAYMENTS_ENABLED` and the test secrets.
