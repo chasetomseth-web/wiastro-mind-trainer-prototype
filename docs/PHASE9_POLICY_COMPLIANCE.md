@@ -1,6 +1,6 @@
 # Phase 9 policy-to-product compliance checklist
 
-Date: 26 December 2026. Status: Phase 9 code is being built in parallel. This document describes the Phase 9 implementation and the checks it needs. It does not claim test results, production verification, or legal review. No lawyer has reviewed the policies.
+Date: 26 December 2026. Status: Phase 9 is implemented and deployed. Automated tests, the content audit, the Firefox subset and production acceptance passed; exact results and evidence are in `docs/PHASE9_FINAL_LAUNCH_REPORT.md`. This checklist maps each policy promise to the product and separates external verification and owner decisions. No lawyer has reviewed the policies.
 
 Source policies: `src/LegalPages.jsx` (nine published pages, effective 25 December 2026) and `LEGAL_REVIEW.md`.
 
@@ -257,7 +257,7 @@ If the owner or a lawyer decides that stronger age assurance is required, choose
 
 ## Known gaps and limits after Phase 9 code
 
-- No automated test result or production verification is claimed in this document. See the Phase 9 final report and test logs for actual results.
+- Automated test, content audit and production acceptance results are recorded in `docs/PHASE9_FINAL_LAUNCH_REPORT.md` and `DEPLOY.md`. External and independent checks below remain open.
 - No qualified lawyer has reviewed the policies, policies against state/provincial law, or this checklist.
 - No independent age or identity check exists.
 - Real Stripe test-mode checkout, portal and webhook flows are not validated. Live payments stay off.

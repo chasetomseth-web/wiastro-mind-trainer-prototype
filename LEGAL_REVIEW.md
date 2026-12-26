@@ -79,10 +79,27 @@ leave the policies as future-facing.
 
 - [ ] Business identity and registration details are confirmed and added if needed.
 - [ ] Lawyer has reviewed all nine pages and approved the final wording.
-- [ ] Product wording is aligned with unbuilt features (leaderboards, community, age check).
+- [ ] Product wording matches the implemented leaderboards, community and age confirmation. Remaining wording changes from the Phase 9 update below need owner and lawyer approval.
 - [ ] Stripe live prices and tax settings match the published prices.
 - [ ] Stripe webhook, billing portal and cancellation flow are tested in test mode.
 - [ ] Account deletion and subscription cancellation wording matches the app.
 - [ ] Refund and money-back guarantee process is documented for support.
 - [ ] Privacy Policy retention periods match Cloudflare, Resend and Stripe settings.
 - [ ] `LEGAL_REVIEW.md` is removed or updated after review.
+
+## Phase 9 update (26 December 2026)
+
+Phase 9 builds the features that the Phase 8 review listed as missing: opt-in server-validated leaderboards (global, weekly, monthly, all-time, skill and exercise boards), a signed-in community (posts, branded share cards, reactions, comments, replies, following, blocking, reporting), a moderation dashboard with action history, and 18+ self-attested age confirmation with Terms/Privacy acceptance versions and timestamps. Existing accounts without current acceptance are routed to `/age-confirmation`. No identity documents are collected and the UI does not claim independent age or identity verification.
+
+Policy wording and owner decisions still needed before paid sign-ups or public launch:
+
+1. **Leaderboard participation (Terms/Premium/Privacy leaderboard sections).** The published wording describes free members remaining eligible by default and Premium members being able to opt out. The product is privacy-first: leaderboard participation is opt-in for everyone and off by default. Owner and lawyer should update the policy wording to match the opt-in default, or explicitly approve a different default.
+2. **Community audience (Privacy Policy "visitors" wording).** Community, public profiles, following, reactions and comments require a signed-in account; public posts and profiles can be viewed by signed-in members. Update "visitors" wording where it implies anonymous public browsing, or add anonymous read-only access deliberately.
+3. **What leaderboard data is public.** The product shows an opt-in display name or "Anonymous Trainer", preset avatar, points, sessions, best score, percentile, rank and movement. It never shows email, account name, assessment answers or private training history. Confirm the policy's list of leaderboard data matches.
+4. **Account deletion (Account Deletion Policy 7.6).** Deletion removes active community content, profile, leaderboard entries, placements and badges; moderation action history is retained with opaque identifiers and no live account link. Align the deletion wording with active removal versus audit retention.
+5. **Moderation records and reports retention.** Owner and lawyer must set a retention period for `moderation_actions`, `reports` and `ops_events` and state how appeal notes are handled.
+6. **Age and identity wording.** The product uses self-reported 18+ confirmation (`age_method = self_attestation`) with no identity verification. Policies must not imply independent verification. If the owner decides stronger age assurance is required, choose a provider (for example Stripe Identity, Persona or Yoti), get owner/lawyer approval and update the Privacy Policy before integration.
+7. **30-day money-back guarantee and support process (Subscription 4.5).** Refunds remain a manual support process; there is still no in-app refund request flow. Confirm the process or approve adding one.
+8. **One account per person and ban evasion (Terms 1.3/1.5).** Automated checks reduce score manipulation and rate abuse; human moderation handles reports and suspensions. Code cannot prove one account per person. Confirm the policy wording and operational process.
+
+No live payments were enabled. No lawyer review or professional content review is claimed.

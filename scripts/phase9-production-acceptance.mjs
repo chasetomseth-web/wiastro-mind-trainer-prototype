@@ -53,7 +53,7 @@ try {
   const noAccept = await call('POST', '/api/auth/register', { body: { name: 'No Accept', email: emailFor('noaccept'), password: PASSWORD } });
   check(noAccept.status === 400, 'registration without age/policy acceptance is rejected (400)');
   const under = await call('POST', '/api/auth/register', { body: { name: 'Under Age', email: emailFor('under'), password: PASSWORD, ageConfirmed: false, acceptTerms: true, acceptPrivacy: true } });
-  check(under.status === 400, 'registration without 18+ confirmation is rejected (400)');
+  check(under.status === 403, 'under-18 registration is rejected (403)');
   check(/18|age/i.test(JSON.stringify(under.data)), 'underage error message explains 18+ requirement');
   const meA = await call('GET', '/api/auth/me', { token: A.token });
   check(meA.data.user.ageConfirmed === true && meA.data.user.ageMethod === 'self_attestation' && !!meA.data.user.ageConfirmedAt && !!meA.data.user.termsVersion && !!meA.data.user.privacyVersion, 'age/policy acceptance recorded with self-attestation method and timestamps/versions');
@@ -72,7 +72,7 @@ try {
   check(opts.status === 200 && opts.data.sessions?.length >= 1 && opts.data.rank?.rank >= 1, 'share options and personal rank available from validated sessions');
   const shareKey = opts.data.sessions[0].shareKey;
   const postA = await call('POST', '/api/community/posts', { token: A.token, body: { kind: 'session', shareKey, body: 'Production acceptance training result.', visibility: 'public' } });
-  check(postA.status === 201 && postA.data.post?.payload?.kind === 'session', 'A shares a training result as a branded server-built card');
+  check(postA.status === 201 && postA.data.post?.kind === 'session' && typeof postA.data.post?.payload?.score === 'number' && !!postA.data.post?.payload?.gameName, 'A shares a training result as a branded server-built card');
   const ownPost = postA.data.post;
   const postB = await call('POST', '/api/community/posts', { token: B.token, body: { kind: 'text', body: 'Production acceptance community post.', visibility: 'public' } });
   check(postB.status === 201, 'B creates a text post');
@@ -92,8 +92,12 @@ try {
   const feedBStr = JSON.stringify(feedB.data);
   check(feedB.status === 200 && !feedBStr.includes(A.email) && !feedBStr.includes(B.email), 'B feed never exposes email addresses');
   check(!feedBStr.includes('FOLLOWERS-ONLY-ACCEPTANCE-NOTE'), 'B cannot see A followers-only post before following');
-  const feedA = await call('GET', '/api/community/feed?tab=all', { token: A.token });
-  check(JSON.stringify(feedA.data).includes('FOLLOWERS-ONLY-ACCEPTANCE-NOTE'), 'A sees own followers-only post');
+  const feedA = await call('GET', '/api/community/feed?tab=following', { token: A.token });
+  check(JSON.stringify(feedA.data).includes('FOLLOWERS-ONLY-ACCEPTANCE-NOTE'), 'A sees own followers-only post in following feed');
+  const followBack = await call('POST', `/api/community/follow/${A.id}`, { token: B.token });
+  check(followBack.status === 200, 'B follows A (accepted because A profile is public)');
+  const feedBAfter = await call('GET', '/api/community/feed?tab=following', { token: B.token });
+  check(JSON.stringify(feedBAfter.data).includes('FOLLOWERS-ONLY-ACCEPTANCE-NOTE'), 'accepted follower B sees A followers-only post in following feed');
   const block = await call('POST', `/api/community/block/${B.id}`, { token: A.token });
   check(block.status === 200, 'A blocks B');
   const feedABlocked = await call('GET', '/api/community/feed?tab=all', { token: A.token });
