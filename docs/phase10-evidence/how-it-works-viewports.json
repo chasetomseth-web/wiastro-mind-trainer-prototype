@@ -1,0 +1,364 @@
+{
+  "base": "https://app.wiastro.com",
+  "startedAt": "2026-12-26T16:56:05.551Z",
+  "widths": {
+    "320": {
+      "checks": [
+        {
+          "msg": "homepage returns 200",
+          "ok": true
+        },
+        {
+          "msg": "no horizontal overflow",
+          "ok": true
+        },
+        {
+          "msg": "wide figures row hidden",
+          "ok": true
+        },
+        {
+          "msg": "step 1 figure loaded (/assets/how-step-1.webp)",
+          "ok": true
+        },
+        {
+          "msg": "step 1 uses its own figure file",
+          "ok": true
+        },
+        {
+          "msg": "step 1 figure not stretched or cropped (46.5x120.0)",
+          "ok": true
+        },
+        {
+          "msg": "step 1 figure above its heading \"1. Discover your starting point\"",
+          "ok": true
+        },
+        {
+          "msg": "step 1 figure centred over its heading (offset 0.0px)",
+          "ok": true
+        },
+        {
+          "msg": "step 2 figure loaded (/assets/how-step-2.webp)",
+          "ok": true
+        },
+        {
+          "msg": "step 2 uses its own figure file",
+          "ok": true
+        },
+        {
+          "msg": "step 2 figure not stretched or cropped (61.8x120.0)",
+          "ok": true
+        },
+        {
+          "msg": "step 2 figure above its heading \"2. Play your daily workout\"",
+          "ok": true
+        },
+        {
+          "msg": "step 2 figure centred over its heading (offset 0.0px)",
+          "ok": true
+        },
+        {
+          "msg": "step 3 figure loaded (/assets/how-step-3.webp)",
+          "ok": true
+        },
+        {
+          "msg": "step 3 uses its own figure file",
+          "ok": true
+        },
+        {
+          "msg": "step 3 figure not stretched or cropped (80.6x120.0)",
+          "ok": true
+        },
+        {
+          "msg": "step 3 figure above its heading \"3. Challenge your mind\"",
+          "ok": true
+        },
+        {
+          "msg": "step 3 figure centred over its heading (offset -0.0px)",
+          "ok": true
+        },
+        {
+          "msg": "step 4 figure loaded (/assets/how-step-4.webp)",
+          "ok": true
+        },
+        {
+          "msg": "step 4 uses its own figure file",
+          "ok": true
+        },
+        {
+          "msg": "step 4 figure not stretched or cropped (80.9x120.0)",
+          "ok": true
+        },
+        {
+          "msg": "step 4 figure above its heading \"4. See your growth\"",
+          "ok": true
+        },
+        {
+          "msg": "step 4 figure centred over its heading (offset 0.0px)",
+          "ok": true
+        },
+        {
+          "msg": "no console or page errors",
+          "ok": true
+        }
+      ],
+      "failures": [],
+      "errors": []
+    },
+    "390": {
+      "checks": [
+        {
+          "msg": "homepage returns 200",
+          "ok": true
+        },
+        {
+          "msg": "no horizontal overflow",
+          "ok": true
+        },
+        {
+          "msg": "wide figures row hidden",
+          "ok": true
+        },
+        {
+          "msg": "step 1 figure loaded (/assets/how-step-1.webp)",
+          "ok": true
+        },
+        {
+          "msg": "step 1 uses its own figure file",
+          "ok": true
+        },
+        {
+          "msg": "step 1 figure not stretched or cropped (46.5x120.0)",
+          "ok": true
+        },
+        {
+          "msg": "step 1 figure above its heading \"1. Discover your starting point\"",
+          "ok": true
+        },
+        {
+          "msg": "step 1 figure centred over its heading (offset 0.0px)",
+          "ok": true
+        },
+        {
+          "msg": "step 2 figure loaded (/assets/how-step-2.webp)",
+          "ok": true
+        },
+        {
+          "msg": "step 2 uses its own figure file",
+          "ok": true
+        },
+        {
+          "msg": "step 2 figure not stretched or cropped (61.8x120.0)",
+          "ok": true
+        },
+        {
+          "msg": "step 2 figure above its heading \"2. Play your daily workout\"",
+          "ok": true
+        },
+        {
+          "msg": "step 2 figure centred over its heading (offset 0.0px)",
+          "ok": true
+        },
+        {
+          "msg": "step 3 figure loaded (/assets/how-step-3.webp)",
+          "ok": true
+        },
+        {
+          "msg": "step 3 uses its own figure file",
+          "ok": true
+        },
+        {
+          "msg": "step 3 figure not stretched or cropped (80.6x120.0)",
+          "ok": true
+        },
+        {
+          "msg": "step 3 figure above its heading \"3. Challenge your mind\"",
+          "ok": true
+        },
+        {
+          "msg": "step 3 figure centred over its heading (offset -0.0px)",
+          "ok": true
+        },
+        {
+          "msg": "step 4 figure loaded (/assets/how-step-4.webp)",
+          "ok": true
+        },
+        {
+          "msg": "step 4 uses its own figure file",
+          "ok": true
+        },
+        {
+          "msg": "step 4 figure not stretched or cropped (80.9x120.0)",
+          "ok": true
+        },
+        {
+          "msg": "step 4 figure above its heading \"4. See your growth\"",
+          "ok": true
+        },
+        {
+          "msg": "step 4 figure centred over its heading (offset 0.0px)",
+          "ok": true
+        },
+        {
+          "msg": "no console or page errors",
+          "ok": true
+        }
+      ],
+      "failures": [],
+      "errors": []
+    },
+    "768": {
+      "checks": [
+        {
+          "msg": "homepage returns 200",
+          "ok": true
+        },
+        {
+          "msg": "no horizontal overflow",
+          "ok": true
+        },
+        {
+          "msg": "wide figures row hidden",
+          "ok": true
+        },
+        {
+          "msg": "step 1 figure loaded (/assets/how-step-1.webp)",
+          "ok": true
+        },
+        {
+          "msg": "step 1 uses its own figure file",
+          "ok": true
+        },
+        {
+          "msg": "step 1 figure not stretched or cropped (69.7x180.0)",
+          "ok": true
+        },
+        {
+          "msg": "step 1 figure above its heading \"1. Discover your starting point\"",
+          "ok": true
+        },
+        {
+          "msg": "step 1 figure centred over its heading (offset -0.0px)",
+          "ok": true
+        },
+        {
+          "msg": "step 2 figure loaded (/assets/how-step-2.webp)",
+          "ok": true
+        },
+        {
+          "msg": "step 2 uses its own figure file",
+          "ok": true
+        },
+        {
+          "msg": "step 2 figure not stretched or cropped (92.6x180.0)",
+          "ok": true
+        },
+        {
+          "msg": "step 2 figure above its heading \"2. Play your daily workout\"",
+          "ok": true
+        },
+        {
+          "msg": "step 2 figure centred over its heading (offset -0.0px)",
+          "ok": true
+        },
+        {
+          "msg": "step 3 figure loaded (/assets/how-step-3.webp)",
+          "ok": true
+        },
+        {
+          "msg": "step 3 uses its own figure file",
+          "ok": true
+        },
+        {
+          "msg": "step 3 figure not stretched or cropped (120.9x180.0)",
+          "ok": true
+        },
+        {
+          "msg": "step 3 figure above its heading \"3. Challenge your mind\"",
+          "ok": true
+        },
+        {
+          "msg": "step 3 figure centred over its heading (offset 0.0px)",
+          "ok": true
+        },
+        {
+          "msg": "step 4 figure loaded (/assets/how-step-4.webp)",
+          "ok": true
+        },
+        {
+          "msg": "step 4 uses its own figure file",
+          "ok": true
+        },
+        {
+          "msg": "step 4 figure not stretched or cropped (121.3x180.0)",
+          "ok": true
+        },
+        {
+          "msg": "step 4 figure above its heading \"4. See your growth\"",
+          "ok": true
+        },
+        {
+          "msg": "step 4 figure centred over its heading (offset 0.0px)",
+          "ok": true
+        },
+        {
+          "msg": "no console or page errors",
+          "ok": true
+        }
+      ],
+      "failures": [],
+      "errors": []
+    },
+    "1440": {
+      "checks": [
+        {
+          "msg": "homepage returns 200",
+          "ok": true
+        },
+        {
+          "msg": "no horizontal overflow",
+          "ok": true
+        },
+        {
+          "msg": "figures row shown",
+          "ok": true
+        },
+        {
+          "msg": "new 1200x428 figures row image loaded",
+          "ok": true
+        },
+        {
+          "msg": "figures row not stretched or cropped",
+          "ok": true
+        },
+        {
+          "msg": "per-step figures hidden",
+          "ok": true
+        },
+        {
+          "msg": "step 1 under figure 1 (offset 17px)",
+          "ok": true
+        },
+        {
+          "msg": "step 2 under figure 2 (offset 13px)",
+          "ok": true
+        },
+        {
+          "msg": "step 3 under figure 3 (offset -18px)",
+          "ok": true
+        },
+        {
+          "msg": "step 4 under figure 4 (offset 28px)",
+          "ok": true
+        },
+        {
+          "msg": "no console or page errors",
+          "ok": true
+        }
+      ],
+      "failures": [],
+      "errors": []
+    }
+  },
+  "ok": true,
+  "finishedAt": "2026-12-26T16:56:12.857Z"
+}
