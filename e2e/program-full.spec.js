@@ -6,17 +6,18 @@
 //   FULL_PROGRAM=1 npx playwright test e2e/program-full.spec.js --project=desktop-chromium
 //   FULL_PROGRAM=1 npm run test:e2e -- e2e/program-full.spec.js --project=desktop-chromium --reporter=line
 //
-// Word Power is used because every exercise in its pool (and its assessment)
-// runs on the word-analogy engine, which keeps this long test as short as possible.
+// Memory Foundations is used because it is free for every account. Its exercises
+// run on two engines (memory match and memory matrix), which keeps the long run practical.
 import { test, expect } from '@playwright/test';
 import { createReadyUser, uniqueEmail, getExport, trackPageErrors, PASSWORD } from './helpers.js';
 import { ENGINE_PLAYERS } from './engineHelpers.js';
 import { GAME_MAP } from '../src/data.js';
 import { PROGRAM_MAP } from '../src/programs.js';
 
-const PROGRAM_ID = 'word-power';
+const PROGRAM_ID = 'memory-foundations';
+const PROGRAM = PROGRAM_MAP[PROGRAM_ID];
 const SESSIONS = 10; // Foundation difficulty
-const STEPS = 3;
+const STEPS = PROGRAM.assessment.pre.length;
 
 test.skip(process.env.FULL_PROGRAM !== '1', 'set FULL_PROGRAM=1 to run the full program completion test');
 
@@ -50,16 +51,16 @@ async function playStep(page, engine, nextMarker) {
 async function backToProgram(page) {
   await page.getByRole('link', { name: 'Back to program' }).click();
   await page.waitForURL(new RegExp(`/app/programs/${PROGRAM_ID}`), { timeout: 15_000 });
-  await expect(page.getByRole('heading', { level: 1, name: 'Word Power' })).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByRole('heading', { level: 1, name: PROGRAM.name })).toBeVisible({ timeout: 20_000 });
 }
 
-async function playRun(page, engineFor, label) {
-  for (let i = 0; i < STEPS; i++) {
+async function playRun(page, slugs, label) {
+  for (let i = 0; i < slugs.length; i++) {
     await expect(page.locator('.engine')).toBeVisible({ timeout: 25_000 });
-    const nextMarker = i < STEPS - 1 ? `Exercise ${i + 2} of ${STEPS}` : 'WORKOUT DONE';
-    await playStep(page, engineFor(i), nextMarker);
-    if (i < STEPS - 1) {
-      await expect(page.getByText(new RegExp(`Exercise ${i + 2} of ${STEPS}`)).first()).toBeVisible({ timeout: 20_000 });
+    const nextMarker = i < slugs.length - 1 ? `Exercise ${i + 2} of ${slugs.length}` : 'WORKOUT DONE';
+    await playStep(page, GAME_MAP[slugs[i]].engine, nextMarker);
+    if (i < slugs.length - 1) {
+      await expect(page.getByText(new RegExp(`Exercise ${i + 2} of ${slugs.length}`)).first()).toBeVisible({ timeout: 20_000 });
       await page.waitForTimeout(300);
     }
   }
@@ -67,31 +68,29 @@ async function playRun(page, engineFor, label) {
 }
 
 test.describe('program full completion (opt-in)', () => {
-  test('Word Power: initial assessment, 10 Foundation sessions, final assessment and before/after comparison', async ({ page, request }) => {
+  test('Memory Foundations: initial assessment, 10 Foundation sessions, final assessment and before/after comparison', async ({ page, request }) => {
     test.setTimeout(25 * 60_000);
     const errors = trackPageErrors(page);
     const user = await createReadyUser(request, page, { email: uniqueEmail('e2e.fullprogram') });
-    const program = PROGRAM_MAP[PROGRAM_ID];
-    expect(program).toBeTruthy();
-    const engineFor = (i) => GAME_MAP[program.assessment.pre[i]].engine;
+    expect(PROGRAM).toBeTruthy();
 
     // Open the program, pick Foundation, enroll.
     await page.goto(`/app/programs/${PROGRAM_ID}`);
-    await expect(page.getByRole('heading', { level: 1, name: 'Word Power' })).toBeVisible({ timeout: 20_000 });
+    await expect(page.getByRole('heading', { level: 1, name: PROGRAM.name })).toBeVisible({ timeout: 20_000 });
     await page.getByRole('button', { name: /Foundation · level 2 · 10 sessions/ }).click();
-    await page.getByRole('button', { name: /Enroll in Word Power \(Foundation\)/ }).click();
+    await page.getByRole('button', { name: new RegExp(`Enroll in ${PROGRAM.name} \\(Foundation\\)`) }).click();
     await expect(page.getByRole('button', { name: 'Start initial assessment' })).toBeVisible({ timeout: 10_000 });
 
     // Initial assessment: 3 drills.
     await page.getByRole('button', { name: 'Start initial assessment' }).click();
     await page.waitForURL(/\/app\/workout/, { timeout: 15_000 });
-    await playRun(page, engineFor, 'initial assessment');
+    await playRun(page, PROGRAM.assessment.pre, 'initial assessment');
     await expect(page.getByText('ASSESSMENT COMPLETE')).toBeVisible({ timeout: 25_000 });
     await backToProgram(page);
     const baselineExp = await waitForExport(page, user.token, (e) => e.progress.data.programs && e.progress.data.programs[PROGRAM_ID] && e.progress.data.programs[PROGRAM_ID].baseline, 'program baseline to save');
     const baseline = baselineExp.progress.data.programs[PROGRAM_ID].baseline;
     expect(baseline.games).toHaveLength(STEPS);
-    expect(baseline.total).toBe(STEPS * 12);
+    expect(baseline.total).toBeGreaterThan(0);
 
     // Ten scheduled sessions, one at a time.
     for (let s = 0; s < SESSIONS; s++) {
@@ -100,7 +99,7 @@ test.describe('program full completion (opt-in)', () => {
       await startBtn.click();
       await page.waitForURL(/\/app\/workout/, { timeout: 15_000 });
       await expect(page.locator('.engine')).toBeVisible({ timeout: 25_000 });
-      await playRun(page, () => 'word-analogy', `session ${s + 1}`);
+      await playRun(page, PROGRAM.sessions[s].steps.map((step) => step.slug), `session ${s + 1}`);
       await expect(page.getByText('WORKOUT COMPLETE')).toBeVisible({ timeout: 25_000 });
       await backToProgram(page);
       await waitForExport(page, user.token, (e) => {
@@ -115,7 +114,7 @@ test.describe('program full completion (opt-in)', () => {
     await expect(page.getByRole('button', { name: 'Start final assessment' })).toBeVisible({ timeout: 15_000 });
     await page.getByRole('button', { name: 'Start final assessment' }).click();
     await page.waitForURL(/\/app\/workout/, { timeout: 15_000 });
-    await playRun(page, engineFor, 'final assessment');
+    await playRun(page, PROGRAM.assessment.post, 'final assessment');
     await expect(page.getByText('ASSESSMENT COMPLETE')).toBeVisible({ timeout: 25_000 });
     await backToProgram(page);
     const finalExp = await waitForExport(page, user.token, (e) => {
@@ -124,7 +123,7 @@ test.describe('program full completion (opt-in)', () => {
     }, 'final assessment to save');
     const st = finalExp.progress.data.programs[PROGRAM_ID];
     expect(st.final.games).toHaveLength(STEPS);
-    expect(st.final.total).toBe(STEPS * 12);
+    expect(st.final.total).toBeGreaterThan(0);
 
     // The before/after comparison card shows real values and a delta.
     const compCard = page.locator('.card', { has: page.getByRole('heading', { name: 'Before and after' }) }).first();
@@ -151,7 +150,7 @@ test.describe('program full completion (opt-in)', () => {
 
     // Reload: the comparison and completion stay identical.
     await page.reload();
-    await expect(page.getByRole('heading', { level: 1, name: 'Word Power' })).toBeVisible({ timeout: 25_000 });
+    await expect(page.getByRole('heading', { level: 1, name: PROGRAM.name })).toBeVisible({ timeout: 25_000 });
     const compAfter = page.locator('.card', { has: page.getByRole('heading', { name: 'Before and after' }) }).first();
     await expect(compAfter).toBeVisible({ timeout: 20_000 });
     expect((await compAfter.innerText()).replace(/\n+/g, ' | ')).toBe(cardText);

@@ -243,3 +243,16 @@ Migrations are forward-only and additive; keep new columns if rolling back a Wor
 - `docs/RUNBOOK.md`, `DEPLOY.md` — operations, backups, rollback and deployment records.
 - `e2e/README.md` — browser suite coverage and skipped-test reasons.
 - `scripts/phase10-cross-device.mjs` — reusable live/local cross-device check.
+
+## Addendum — 26 December 2026 (homepage figures row, report visibility hardening, full program test)
+
+This addendum records later work on the same day. The NO-GO recommendation above still stands: every owner-blocked gate in section 7 is still open, live payments stay **off**, and no public launch was performed.
+
+| Work | Result | Evidence |
+|---|---|---|
+| Homepage figures row and 10 free guest rounds | Commit `92e5906`; CI run `51976986209` success; Pages deployment `de07cb2d-8960-4dc8-a7bd-a01255ab6256`; Worker/D1 unchanged. New 1200×428 four-figure row on desktop; each figure above its own step on tablet/mobile (below 900 px). Guests play 10 free rounds before a one-time dismissible sign-up prompt. | `DEPLOY.md` homepage record; `docs/phase10-evidence/how-it-works-viewports.json`; `docs/phase10-evidence/homepage-verify-after-figures.json`; `screenshots/homepage/production-homepage-how-*.png` |
+| Live homepage verification after deploy | Homepage checks 60 desktop + 69 mobile passed, 0 console/page errors. How-it-works viewport checks on production: 320 px 24/24, 390 px 24/24, 768 px 24/24, 1440 px 11/11 — figures loaded, no stretch or crop, each figure centred over its step heading on small screens, no horizontal overflow. | `docs/phase10-evidence/` |
+| Can-wait item 3: report target visibility | Commit `332d74f`; CI run `51979004841` success (API 83 passed); Worker `4c471c1f-51b4-4a29-b4a9-a7b6fda39410`. `POST /api/community/reports` rejects targets the reporter cannot view (404). Live throwaway check: 404 before follow, 201 after follow, 400 for own content; accounts deleted; production counts back to 0. | `DEPLOY.md` record; `worker/test/phase9.test.js` |
+| Can-wait item 2: opt-in `FULL_PROGRAM=1` test | Fixed to use the free Memory Foundations program instead of the Premium-gated Word Power program (test-only change). Local run: 1 passed (15.3 min). | `e2e/program-full.spec.js`; `DEPLOY.md` record |
+
+Still open (owner action): Stripe test-mode matrix, real-mailbox acceptance, legal and professional review, external uptime/alerting and off-site backups, age assurance decision, named moderator/appeals process, Safari/Edge/physical-device/screen-reader testing, and explicit owner approval for launch and for live payments.
