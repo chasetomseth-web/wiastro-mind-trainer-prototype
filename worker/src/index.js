@@ -7,6 +7,7 @@ import { sendEmail, verifyEmailMessage, resetPasswordMessage, reminderMessage } 
 import {
   DISPLAY_PRICES, stripeMode, stripeConfigured, paymentsEnabled, verifyStripeSignature,
   createCustomer, createCheckoutSession, createPortalSession, retrieveSubscription, cancelSubscription,
+  expireOpenCheckoutSessions,
 } from './stripe.js';
 import { recordOp, trackEmail, sanitizeText, sanitizeRoute } from './ops.js';
 import { buildInsights } from './insights.js';
@@ -392,6 +393,7 @@ async function deleteAccount(request, env) {
   // try again, so no one is charged after deletion.
   const subId = user.stripe_subscription_id;
   const subStatus = String(user.subscription_status || '');
+  const customerId = user.stripe_customer_id;
   const needsCancel = !!subId && !['canceled', 'incomplete_expired'].includes(subStatus);
   if (needsCancel) {
     if (!env.STRIPE_SECRET_KEY) {
@@ -399,6 +401,10 @@ async function deleteAccount(request, env) {
       throw new HttpError(502, 'We could not cancel your subscription, so the account was not deleted. Contact support@wiastro.com for help.');
     }
     try {
+      // Stripe refuses to cancel a subscription while its Checkout Session is
+      // still open (for example after a declined payment). Close those sessions
+      // first so the incomplete subscription can be ended and the account deleted.
+      if (customerId) await expireOpenCheckoutSessions(env, customerId);
       await cancelSubscription(env, subId);
       await billingEvent(env, 'account.delete.subscription-canceled', user.id, subStatus || 'unknown');
     } catch (err) {
@@ -406,6 +412,16 @@ async function deleteAccount(request, env) {
       await recordOp(env, { kind: 'billing', level: 'error', route: 'account/delete', message: `subscription cancel failed (status ${err.status || 'unknown'}, type ${err.stripeType || 'error'})` });
       await billingEvent(env, 'account.delete.cancel-failed', user.id, String(err.status || 'error'));
       throw new HttpError(502, 'We could not cancel your subscription, so the account was not deleted. Try again in a moment, or email support@wiastro.com.');
+    }
+  } else if (customerId && env.STRIPE_SECRET_KEY && stripeConfigured(env)) {
+    // No active subscription, but close any abandoned Checkout Session so its
+    // payment link cannot be used after the account is gone. This cleanup is
+    // best effort: no recurring billing exists, so a Stripe error must not block deletion.
+    try {
+      await expireOpenCheckoutSessions(env, customerId);
+    } catch (err) {
+      console.error(JSON.stringify({ billing: 'delete-session-cleanup-failed', user_id: user.id, status: err.status || 0, type: err.stripeType || 'error' }));
+      await recordOp(env, { kind: 'billing', level: 'warn', route: 'account/delete', message: `checkout session cleanup failed (status ${err.status || 'unknown'}, type ${err.stripeType || 'error'})` });
     }
   }
   // Community, leaderboard, sessions and progress rows are removed with the account.
@@ -544,6 +560,13 @@ async function syncSubscription(env, sub, hints = {}) {
     return null;
   }
   const status = String(hints.status || sub.status || 'incomplete');
+  // A late event for an older subscription must not overwrite a newer
+  // subscription on the same account (for example after a checkout retry or
+  // reactivation). Events for the current subscription still apply.
+  if (user.stripe_subscription_id && sub.id && user.stripe_subscription_id !== sub.id && ENDED_SUB_STATUSES.includes(status)) {
+    await billingEvent(env, 'subscription.stale-old', user.id, status);
+    return user.id;
+  }
   const plan = planForStatus(status, user.plan);
   const interval = subscriptionInterval(sub, env);
   const periodEnd = unixToIso(sub.current_period_end || (sub.items && sub.items.data && sub.items.data[0] && sub.items.data[0].current_period_end));
@@ -566,7 +589,15 @@ async function createBillingCheckout(request, env) {
   const body = await readJson(request);
   const interval = body.interval === 'monthly' || body.interval === 'yearly' ? body.interval : null;
   if (!interval) throw new HttpError(400, 'Choose monthly or yearly billing.');
-  if (user.stripe_subscription_id && (ACTIVE_SUB_STATUSES.includes(user.subscription_status) || GRACE_SUB_STATUSES.includes(user.subscription_status))) {
+  const subStatus = String(user.subscription_status || '');
+  // Block only a subscription that is paid or in real past-due grace. A free
+  // account can have an incomplete/past_due subscription left by a declined or
+  // abandoned Checkout; that state must not stop a safe retry.
+  const hasPaidSubscription = !!user.stripe_subscription_id && (
+    ACTIVE_SUB_STATUSES.includes(subStatus) ||
+    (GRACE_SUB_STATUSES.includes(subStatus) && user.plan === 'premium')
+  );
+  if (hasPaidSubscription) {
     throw new HttpError(409, 'You already have an active Premium subscription. Manage it in the billing portal.');
   }
   try {
@@ -576,6 +607,18 @@ async function createBillingCheckout(request, env) {
       if (!customer || !customer.id) throw new Error('Stripe did not return a customer id.');
       customerId = customer.id;
       await env.DB.prepare('UPDATE users SET stripe_customer_id = ?, updated_at = ? WHERE id = ?').bind(customerId, now(), user.id).run();
+    } else {
+      // Keep at most one open Checkout Session per customer. Expire older ones
+      // so a stale tab or a fast double click cannot pay twice.
+      await expireOpenCheckoutSessions(env, customerId);
+    }
+    // Cancel an incomplete subscription left by a failed or abandoned Checkout
+    // after its sessions are closed, so the retry starts clean and cannot renew.
+    if (!hasPaidSubscription && user.stripe_subscription_id && user.plan !== 'premium' && !['canceled', 'incomplete_expired'].includes(subStatus)) {
+      await cancelSubscription(env, user.stripe_subscription_id);
+      await env.DB.prepare("UPDATE users SET stripe_subscription_id = NULL, subscription_status = NULL, subscription_interval = NULL, current_period_end = NULL, cancel_at_period_end = 0, updated_at = ? WHERE id = ? AND stripe_subscription_id = ?")
+        .bind(now(), user.id, user.stripe_subscription_id).run();
+      await billingEvent(env, 'checkout.stale-subscription-cleared', user.id, subStatus || 'unknown');
     }
     const priceId = interval === 'monthly' ? env.STRIPE_PRICE_MONTHLY : env.STRIPE_PRICE_YEARLY;
     const session = await createCheckoutSession(env, {
@@ -644,13 +687,19 @@ async function handleInvoiceFailed(env, invoice) {
     await billingEvent(env, 'invoice.payment_failed', null, 'unknown-user');
     return;
   }
-  // Keep Premium during the dunning grace period. Stripe later sends
-  // customer.subscription.updated/deleted if the payment never succeeds.
+  if (user.stripe_subscription_id && subscriptionId && user.stripe_subscription_id !== subscriptionId) {
+    await billingEvent(env, 'invoice.payment_failed', null, 'stale-old-subscription');
+    return;
+  }
+  // Keep Premium during the dunning grace period. A failed first payment on a
+  // free account is an incomplete checkout, not past-due grace: mark it
+  // incomplete so a safe retry is still allowed after the sessions are closed.
+  const failedStatus = user.plan === 'premium' ? 'past_due' : 'incomplete';
   await env.DB.prepare(
     'UPDATE users SET subscription_status = ?, stripe_subscription_id = COALESCE(stripe_subscription_id, ?), updated_at = ? WHERE id = ?'
-  ).bind('past_due', subscriptionId, now(), user.id).run();
-  await recordOp(env, { kind: 'billing', level: 'warn', route: 'billing/webhook', message: 'invoice.payment_failed (past_due grace period)' });
-  await billingEvent(env, 'invoice.payment_failed', user.id, 'past_due');
+  ).bind(failedStatus, subscriptionId, now(), user.id).run();
+  await recordOp(env, { kind: 'billing', level: 'warn', route: 'billing/webhook', message: failedStatus === 'past_due' ? 'invoice.payment_failed (past_due grace period)' : 'invoice.payment_failed (incomplete checkout)' });
+  await billingEvent(env, 'invoice.payment_failed', user.id, failedStatus);
 }
 
 async function handleInvoicePaid(env, invoice) {

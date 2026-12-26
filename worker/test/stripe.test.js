@@ -68,7 +68,7 @@ function jsonRes(obj, status = 200) {
   return new Response(JSON.stringify(obj), { status, headers: { 'Content-Type': 'application/json' } });
 }
 
-function mockStripe({ failCheckout = false, subStatus = 'active', failCancel = false, cancelMissing = false } = {}) {
+function mockStripe({ failCheckout = false, subStatus = 'active', failCancel = false, cancelMissing = false, openSessions = [], failSessionList = false, failExpire = false } = {}) {
   const calls = [];
   const fn = vi.fn(async (url, opts = {}) => {
     const u = String(url);
@@ -76,6 +76,16 @@ function mockStripe({ failCheckout = false, subStatus = 'active', failCancel = f
     calls.push({ url: u, method: opts.method || 'GET', body, headers: opts.headers || {} });
     if (!u.startsWith('https://api.stripe.com/v1')) return jsonRes({ error: { message: 'wrong url' } }, 404);
     if (u.endsWith('/customers') && opts.method === 'POST') return jsonRes({ id: 'cus_test_1', object: 'customer' });
+    if (u.includes('/checkout/sessions?') && (opts.method || 'GET') === 'GET') {
+      if (failSessionList) return jsonRes({ error: { message: 'Stripe is down', type: 'api_error' } }, 500);
+      const data = openSessions.map((s) => (typeof s === 'string' ? { id: s, object: 'checkout.session', status: 'open' } : s));
+      return jsonRes({ object: 'list', data, has_more: false });
+    }
+    if (/\/checkout\/sessions\/[^/]+\/expire$/.test(u) && opts.method === 'POST') {
+      if (failExpire) return jsonRes({ error: { message: 'Stripe is down', type: 'api_error' } }, 500);
+      const id = decodeURIComponent(u.split('/checkout/sessions/')[1].split('/expire')[0]);
+      return jsonRes({ id, object: 'checkout.session', status: 'expired' });
+    }
     if (u.endsWith('/checkout/sessions') && opts.method === 'POST') {
       if (failCheckout) return jsonRes({ error: { message: 'Stripe is down', type: 'api_error' } }, 500);
       return jsonRes({ id: 'cs_test_1', object: 'checkout.session', url: 'https://checkout.stripe.com/c/pay/cs_test_1' });
@@ -278,6 +288,89 @@ describe('checkout and billing portal', () => {
     expect(again.data.error).toMatch(/already have an active Premium subscription/);
   });
 
+  it('keeps blocking a past-due Premium subscriber in grace from a second checkout', async () => {
+    const e = testEnv();
+    const { calls } = mockStripe();
+    const { cookie, user } = await newUser(e, 'grace@example.com');
+    await env.DB.prepare("UPDATE users SET plan = 'premium', stripe_customer_id = 'cus_test_1', stripe_subscription_id = 'sub_grace', subscription_status = 'past_due' WHERE id = ?").bind(user.id).run();
+    const res = await call(e, 'POST', '/api/billing/checkout', { body: { interval: 'monthly' }, headers: { Cookie: cookie } });
+    expect(res.status).toBe(409);
+    expect(calls.some((c) => c.url.includes('/checkout/sessions'))).toBe(false);
+    expect(calls.some((c) => c.method === 'DELETE')).toBe(false);
+  });
+
+  it('lets a free user retry after a declined checkout by closing the old session and incomplete subscription', async () => {
+    const e = testEnv();
+    const { calls } = mockStripe({ openSessions: ['cs_old_open'] });
+    const { cookie, user } = await newUser(e, 'retry@example.com');
+    await env.DB.prepare("UPDATE users SET stripe_customer_id = 'cus_test_1' WHERE id = ?").bind(user.id).run();
+
+    // A declined first payment: free plan, incomplete subscription, open Checkout Session still on Stripe.
+    const failed = await postWebhook(e, { id: 'evt_retry_fail', type: 'invoice.payment_failed', data: { object: { customer: 'cus_test_1', subscription: 'sub_incomplete' } } });
+    expect(failed.status).toBe(200);
+    let row = await env.DB.prepare('SELECT plan, stripe_subscription_id, subscription_status FROM users WHERE id = ?').bind(user.id).first();
+    expect(row).toMatchObject({ plan: 'free', stripe_subscription_id: 'sub_incomplete', subscription_status: 'incomplete' });
+
+    const res = await call(e, 'POST', '/api/billing/checkout', { body: { interval: 'monthly' }, headers: { Cookie: cookie } });
+    expect(res.status).toBe(200);
+    expect(res.data.url).toBe('https://checkout.stripe.com/c/pay/cs_test_1');
+    const listIdx = calls.findIndex((c) => c.method === 'GET' && c.url.includes('/checkout/sessions?'));
+    const expireIdx = calls.findIndex((c) => c.method === 'POST' && c.url.endsWith('/checkout/sessions/cs_old_open/expire'));
+    const deleteIdx = calls.findIndex((c) => c.method === 'DELETE' && c.url.endsWith('/subscriptions/sub_incomplete'));
+    const createIdx = calls.findIndex((c) => c.method === 'POST' && c.url.endsWith('/checkout/sessions'));
+    expect(listIdx).toBeGreaterThanOrEqual(0);
+    expect(calls[listIdx].url).toContain('customer=cus_test_1');
+    expect(calls[listIdx].url).toContain('status=open');
+    expect(expireIdx).toBeGreaterThan(listIdx);
+    expect(deleteIdx).toBeGreaterThan(expireIdx);
+    expect(createIdx).toBeGreaterThan(deleteIdx);
+    // Only one new Checkout Session is created.
+    expect(calls.filter((c) => c.method === 'POST' && c.url.endsWith('/checkout/sessions')).length).toBe(1);
+
+    row = await env.DB.prepare('SELECT plan, stripe_customer_id, stripe_subscription_id, subscription_status FROM users WHERE id = ?').bind(user.id).first();
+    expect(row).toMatchObject({ plan: 'free', stripe_customer_id: 'cus_test_1', stripe_subscription_id: null, subscription_status: null });
+    const events = (await env.DB.prepare('SELECT event_type, status FROM billing_events ORDER BY id').all()).results;
+    expect(events.some((x) => x.event_type === 'checkout.stale-subscription-cleared' && x.status === 'incomplete')).toBe(true);
+    expect(events.some((x) => x.event_type === 'invoice.payment_failed' && x.status === 'incomplete')).toBe(true);
+  });
+
+  it('expires an abandoned open Checkout Session before creating a retry checkout', async () => {
+    const e = testEnv();
+    const { calls } = mockStripe({ openSessions: ['cs_abandoned'] });
+    const { cookie, user } = await newUser(e, 'abandoned@example.com');
+    await env.DB.prepare("UPDATE users SET plan = 'free', stripe_customer_id = 'cus_abandoned' WHERE id = ?").bind(user.id).run();
+
+    const res = await call(e, 'POST', '/api/billing/checkout', { body: { interval: 'yearly' }, headers: { Cookie: cookie } });
+    expect(res.status).toBe(200);
+    const listIdx = calls.findIndex((c) => c.method === 'GET' && c.url.includes('/checkout/sessions?'));
+    const expireIdx = calls.findIndex((c) => c.method === 'POST' && c.url.endsWith('/checkout/sessions/cs_abandoned/expire'));
+    const createIdx = calls.findIndex((c) => c.method === 'POST' && c.url.endsWith('/checkout/sessions'));
+    expect(listIdx).toBeGreaterThanOrEqual(0);
+    expect(calls[listIdx].url).toContain('customer=cus_abandoned');
+    expect(expireIdx).toBeGreaterThan(listIdx);
+    expect(createIdx).toBeGreaterThan(expireIdx);
+    expect(calls.some((c) => c.method === 'DELETE')).toBe(false);
+    expect(calls.filter((c) => c.method === 'POST' && c.url.endsWith('/checkout/sessions')).length).toBe(1);
+  });
+
+  it('returns 502 and creates no new Checkout Session when old session cleanup fails', async () => {
+    const e = testEnv();
+    const { calls } = mockStripe({ openSessions: ['cs_stuck'], failExpire: true });
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const { cookie, user } = await newUser(e, 'stuck@example.com');
+    await env.DB.prepare("UPDATE users SET plan = 'free', stripe_customer_id = 'cus_test_1', stripe_subscription_id = 'sub_incomplete', subscription_status = 'incomplete' WHERE id = ?").bind(user.id).run();
+
+    const res = await call(e, 'POST', '/api/billing/checkout', { body: { interval: 'monthly' }, headers: { Cookie: cookie } });
+    log.mockRestore();
+    expect(res.status).toBe(502);
+    expect(res.data.error).toMatch(/Could not open the payment page/);
+    expect(res.data.url).toBeUndefined();
+    expect(calls.filter((c) => c.method === 'POST' && c.url.endsWith('/checkout/sessions')).length).toBe(0);
+    expect(calls.some((c) => c.method === 'DELETE')).toBe(false);
+    const row = await env.DB.prepare('SELECT stripe_subscription_id, subscription_status FROM users WHERE id = ?').bind(user.id).first();
+    expect(row).toMatchObject({ stripe_subscription_id: 'sub_incomplete', subscription_status: 'incomplete' });
+  });
+
   it('opens the Stripe billing portal for a customer and rejects users without one', async () => {
     const e = testEnv();
     const { calls } = mockStripe();
@@ -433,6 +526,31 @@ describe('Stripe webhook lifecycle', () => {
     const dup = await postWebhook(e, { id: 'evt_refund_full', type: 'charge.refunded', data: { object: { id: 'ch_1', customer: 'cus_test_1', amount: 799, amount_refunded: 799, refunded: true } } });
     expect(dup.data).toMatchObject({ received: true, duplicate: true });
     expect(calls.length).toBe(before);
+  });
+
+  it('ignores a late deletion or failed invoice for an old subscription after a newer one is active', async () => {
+    const e = testEnv();
+    mockStripe();
+    const { user } = await newUser(e, 'staleold@example.com');
+    await env.DB.prepare("UPDATE users SET plan = 'premium', stripe_customer_id = 'cus_test_1', stripe_subscription_id = 'sub_new', subscription_status = 'active', subscription_interval = 'monthly' WHERE id = ?").bind(user.id).run();
+
+    const deleted = await postWebhook(e, {
+      id: 'evt_old_sub_deleted',
+      type: 'customer.subscription.deleted',
+      created: 500,
+      data: { object: { id: 'sub_old', customer: 'cus_test_1', status: 'canceled', current_period_end: 1800000000, cancel_at_period_end: false, metadata: { user_id: user.id }, items: { data: [{ price: { id: 'price_month', recurring: { interval: 'month' } } }] } } },
+    });
+    expect(deleted.status).toBe(200);
+    let row = await env.DB.prepare('SELECT plan, stripe_subscription_id, subscription_status FROM users WHERE id = ?').bind(user.id).first();
+    expect(row).toMatchObject({ plan: 'premium', stripe_subscription_id: 'sub_new', subscription_status: 'active' });
+
+    const failed = await postWebhook(e, { id: 'evt_old_invoice_failed', type: 'invoice.payment_failed', data: { object: { customer: 'cus_test_1', subscription: 'sub_old' } } });
+    expect(failed.status).toBe(200);
+    row = await env.DB.prepare('SELECT plan, stripe_subscription_id, subscription_status FROM users WHERE id = ?').bind(user.id).first();
+    expect(row).toMatchObject({ plan: 'premium', stripe_subscription_id: 'sub_new', subscription_status: 'active' });
+    const events = (await env.DB.prepare('SELECT event_type, status FROM billing_events ORDER BY id').all()).results;
+    expect(events.some((x) => x.event_type === 'subscription.stale-old' && x.status === 'canceled')).toBe(true);
+    expect(events.some((x) => x.event_type === 'invoice.payment_failed' && x.status === 'stale-old-subscription')).toBe(true);
   });
 
   it('treats cancel_at_period_end updates as Premium until Stripe cancels, and ignores unknown users safely', async () => {
@@ -602,6 +720,53 @@ describe('account deletion and active subscriptions', () => {
     expect(JSON.stringify(events.results)).not.toContain('kept@example.com');
     // The user can still sign in and try again.
     expect((await call(e, 'GET', '/api/auth/me', { headers: { Cookie: cookie } })).data.user.id).toBe(user.id);
+  });
+
+  it('deletes an account with an incomplete checkout after expiring open sessions and canceling the subscription', async () => {
+    const e = testEnv();
+    const { calls } = mockStripe({ openSessions: ['cs_open_delete'] });
+    const { cookie, user } = await newUser(e, 'incomplete-delete@example.com');
+    await env.DB.prepare("UPDATE users SET plan = 'free', stripe_customer_id = 'cus_test_1', stripe_subscription_id = 'sub_incomplete', subscription_status = 'incomplete' WHERE id = ?").bind(user.id).run();
+
+    const res = await deleteMe(e, cookie);
+    expect(res.status).toBe(200);
+    expect(res.data.ok).toBe(true);
+    const listIdx = calls.findIndex((c) => c.method === 'GET' && c.url.includes('/checkout/sessions?'));
+    const expireIdx = calls.findIndex((c) => c.method === 'POST' && c.url.endsWith('/checkout/sessions/cs_open_delete/expire'));
+    const deleteIdx = calls.findIndex((c) => c.method === 'DELETE' && c.url.endsWith('/subscriptions/sub_incomplete'));
+    expect(listIdx).toBeGreaterThanOrEqual(0);
+    expect(expireIdx).toBeGreaterThan(listIdx);
+    expect(deleteIdx).toBeGreaterThan(expireIdx);
+    expect((await env.DB.prepare('SELECT COUNT(*) AS n FROM users').first()).n).toBe(0);
+    const events = (await env.DB.prepare('SELECT event_type, status FROM billing_events ORDER BY id').all()).results;
+    expect(events.some((x) => x.event_type === 'account.delete.subscription-canceled' && x.status === 'incomplete')).toBe(true);
+  });
+
+  it('expires an abandoned checkout session when deleting an account with no subscription', async () => {
+    const e = testEnv();
+    const { calls } = mockStripe({ openSessions: ['cs_abandoned_del'] });
+    const { cookie, user } = await newUser(e, 'abandoned-delete@example.com');
+    await env.DB.prepare("UPDATE users SET plan = 'free', stripe_customer_id = 'cus_test_1' WHERE id = ?").bind(user.id).run();
+
+    const res = await deleteMe(e, cookie);
+    expect(res.status).toBe(200);
+    expect(calls.some((c) => c.method === 'POST' && c.url.endsWith('/checkout/sessions/cs_abandoned_del/expire'))).toBe(true);
+    expect(calls.some((c) => c.method === 'DELETE')).toBe(false);
+    expect((await env.DB.prepare('SELECT COUNT(*) AS n FROM users').first()).n).toBe(0);
+  });
+
+  it('still deletes an account with no subscription when abandoned-session cleanup fails', async () => {
+    const e = testEnv();
+    const { calls } = mockStripe({ openSessions: ['cs_bad_del'], failExpire: true });
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const { cookie, user } = await newUser(e, 'cleanupfail-delete@example.com');
+    await env.DB.prepare("UPDATE users SET plan = 'free', stripe_customer_id = 'cus_test_1' WHERE id = ?").bind(user.id).run();
+
+    const res = await deleteMe(e, cookie);
+    log.mockRestore();
+    expect(res.status).toBe(200);
+    expect(calls.some((c) => c.method === 'DELETE')).toBe(false);
+    expect((await env.DB.prepare('SELECT COUNT(*) AS n FROM users').first()).n).toBe(0);
   });
 
   it('does not call Stripe when the subscription is already canceled', async () => {

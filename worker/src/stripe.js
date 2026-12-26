@@ -102,6 +102,40 @@ export function retrieveSubscription(env, subscriptionId) {
   return stripeRequest(env, 'GET', `/subscriptions/${encodeURIComponent(subscriptionId)}`);
 }
 
+// List open Checkout Sessions for a customer so a retry or account deletion can
+// close them before a stale page is paid.
+export async function listOpenCheckoutSessions(env, customerId) {
+  const sessions = [];
+  let startingAfter = null;
+  for (let page = 0; page < 10; page++) {
+    const params = new URLSearchParams({ customer: customerId, status: 'open', limit: '100' });
+    if (startingAfter) params.set('starting_after', startingAfter);
+    const data = await stripeRequest(env, 'GET', `/checkout/sessions?${params.toString()}`);
+    const rows = Array.isArray(data && data.data) ? data.data : [];
+    sessions.push(...rows);
+    if (!data || !data.has_more || rows.length === 0) break;
+    startingAfter = rows[rows.length - 1].id;
+  }
+  return sessions;
+}
+
+export function expireCheckoutSession(env, sessionId) {
+  return stripeRequest(env, 'POST', `/checkout/sessions/${encodeURIComponent(sessionId)}/expire`);
+}
+
+// Expire every open Checkout Session for a customer. Returns the number expired.
+export async function expireOpenCheckoutSessions(env, customerId) {
+  if (!customerId) return 0;
+  const sessions = await listOpenCheckoutSessions(env, customerId);
+  let expired = 0;
+  for (const session of sessions) {
+    if (!session || !session.id) continue;
+    await expireCheckoutSession(env, session.id);
+    expired++;
+  }
+  return expired;
+}
+
 // Cancel a subscription immediately (no further invoices or renewals).
 // A 404 / resource_missing means Stripe already has no live subscription, so
 // the caller can treat it as already canceled.
