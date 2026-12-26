@@ -1,65 +1,91 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from './api.js';
-import { LANDING_SKILLS } from './landingData.js';
 import './landing.css';
 
 const LOGO = `${import.meta.env.BASE_URL}logo.webp`;
+const ASSETS = {
+  hero: `${import.meta.env.BASE_URL}assets/hero-woman.webp`,
+  comic: `${import.meta.env.BASE_URL}assets/how-it-works-comic.webp`,
+  lifestyle: `${import.meta.env.BASE_URL}assets/lifestyle-phone.webp`,
+  horizon: `${import.meta.env.BASE_URL}assets/morning-horizon.webp`,
+};
 
-const NAV_LINKS = [
-  ['Why WiAstro', '#why'],
-  ['Try a drill', '#play'],
-  ['How it works', '#how'],
-  ['Skills', '#skills'],
-  ['FAQ', '#faq'],
-];
-
-const DAILY_PLAN = [
-  { name: 'Pattern Recall', skill: 'Memory', done: true },
-  { name: 'Focus Finder', skill: 'Attention', done: true },
-  { name: 'Speed Match', skill: 'Thinking Speed', done: true },
-  { name: 'Logic Grid', skill: 'Logical Reasoning', done: false },
-  { name: 'Vocabulary Builder', skill: 'Verbal Intelligence', done: false },
-  { name: 'Daily Lesson', skill: 'One short concept lesson', done: false },
+const STEPS = [
+  ['Discover your starting point', 'Get a personalized snapshot of your cognitive strengths and weaknesses.'],
+  ['Play your daily workout', 'Train 12 cognitive skills with 126 engaging brain exercises.'],
+  ['Challenge your mind', 'Adaptive training adjusts to your performance as you progress.'],
+  ['See your growth', 'Track your performance, celebrate milestones, and build a stronger daily habit.'],
 ];
 
 const LEVEL_PREVIEW = [
-  { level: 1, grid: '3 × 3', tiles: 3, speed: '1.05s' },
-  { level: 2, grid: '3 × 3', tiles: 4, speed: '0.95s' },
-  { level: 3, grid: '3 × 3', tiles: 5, speed: '0.86s' },
-  { level: 4, grid: '3 × 3', tiles: 5, speed: '0.80s' },
-  { level: 5, grid: '4 × 4', tiles: 5, speed: '0.75s' },
-  { level: 6, grid: '4 × 4', tiles: 6, speed: '0.71s' },
-  { level: 7, grid: '4 × 4', tiles: 6, speed: '0.67s' },
-  { level: 8, grid: '4 × 4', tiles: 7, speed: '0.63s' },
-  { level: 9, grid: '5 × 5', tiles: 7, speed: '0.59s' },
-  { level: 10, grid: '5 × 5', tiles: 8, speed: '0.55s' },
+  { level: 1, size: 3, grid: '3 × 3', tiles: 3, speed: '1.05s' },
+  { level: 2, size: 3, grid: '3 × 3', tiles: 4, speed: '0.95s' },
+  { level: 3, size: 3, grid: '3 × 3', tiles: 5, speed: '0.86s' },
+  { level: 4, size: 3, grid: '3 × 3', tiles: 5, speed: '0.80s' },
+  { level: 5, size: 4, grid: '4 × 4', tiles: 5, speed: '0.75s' },
+  { level: 6, size: 4, grid: '4 × 4', tiles: 6, speed: '0.71s' },
+  { level: 7, size: 4, grid: '4 × 4', tiles: 6, speed: '0.67s' },
+  { level: 8, size: 4, grid: '4 × 4', tiles: 7, speed: '0.63s' },
+  { level: 9, size: 5, grid: '5 × 5', tiles: 7, speed: '0.59s' },
+  { level: 10, size: 5, grid: '5 × 5', tiles: 8, speed: '0.55s' },
+];
+const TILE_ORDER = [4, 0, 8, 2, 6, 1, 3, 5, 7, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24];
+
+const WORKOUT_ITEMS = [
+  { name: 'Pattern Recall', meta: 'Memory · Drill 1 of 5', done: true },
+  { name: 'Focus drill', meta: 'Focus · Drill 2 of 5', done: true },
+  { name: 'Speed drill', meta: 'Processing Speed · Drill 3 of 5', done: true },
+  { name: 'Reasoning drill', meta: 'Reasoning · Drill 4 of 5', done: false },
+  { name: 'Sequence drill', meta: 'Memory · Drill 5 of 5', done: false },
+  { name: 'Daily lesson', meta: 'One short lesson', done: false },
+];
+
+const WEEKLY = [
+  { day: 'Mon', value: 78, height: 56, tone: 1 },
+  { day: 'Tue', value: 81, height: 64, tone: 2 },
+  { day: 'Wed', value: 79, height: 59, tone: 1 },
+  { day: 'Thu', value: 84, height: 72, tone: 3 },
+  { day: 'Fri', value: 83, height: 69, tone: 3 },
+  { day: 'Sat', value: 88, height: 86, tone: 5, highlight: true },
+  { day: 'Sun', value: 86, height: 79, tone: 4 },
+];
+
+const SKILL_PROFILE = [
+  { name: 'Memory', value: 88, tone: 'memory' },
+  { name: 'Focus', value: 84, tone: 'focus' },
+  { name: 'Speed', value: 79, tone: 'speed' },
+  { name: 'Reasoning', value: 82, tone: 'reasoning' },
+];
+
+const HEATMAP = Array.from({ length: 98 }, (_, i) => {
+  const v = (i * 7 + Math.floor(i / 14) * 5 + 3) % 11;
+  return v < 2 ? 0 : v < 5 ? 1 : v < 8 ? 2 : 3;
+});
+
+const HISTORY = [
+  { name: 'Daily workout', meta: 'Today · 14 min', score: '86%' },
+  { name: 'Pattern Recall', meta: 'Yesterday · 4 min', score: '92%' },
+  { name: 'Reasoning drill', meta: 'Yesterday · 5 min', score: '71%' },
+  { name: 'Daily workout', meta: '2 days ago · 15 min', score: '83%' },
 ];
 
 const FAQS = [
   {
-    q: 'Is it really free? What is the catch?',
-    a: 'The core training is free: the 126 exercises, adaptive levels, daily workouts, assessments and progress history. No credit card is needed. Optional premium features are separate, and payments stay off until they are ready.',
+    q: 'Is WiAstro MindTrainer really free?',
+    a: 'Yes. Core daily brain training is $0 forever with no credit card required. Optional Premium features are planned, but paid plans are not open yet. The planned price is $7.99/mo or $59/yr.',
   },
   {
-    q: 'How much time do I need each day?',
-    a: 'A typical daily plan takes about 10 to 15 minutes. It mixes short drills with one quick lesson, so it fits into a normal morning or coffee break.',
+    q: 'How long does it take each day?',
+    a: 'A daily workout takes about 10 minutes or less. Free workouts can be set from 3 to 10 minutes, and Premium workouts can go up to 45 minutes.',
   },
   {
-    q: 'Is this a medical product or a cure?',
-    a: 'No. WiAstro MindTrainer offers exercises for practice and enjoyment. It is not a medical product and makes no claims about diagnosing, treating, or preventing any condition.',
+    q: 'What makes it different from other free brain games?',
+    a: 'Core daily training stays free, so the essentials are not locked behind a surprise paywall. Exercises adapt to your level across 10 difficulty levels, and one short session fits easily into a morning routine.',
   },
   {
-    q: 'Will the exercises get too easy or too hard?',
-    a: 'The app starts at a balanced level and adapts as you play. Two correct answers in a row move you up one level. A wrong answer keeps your current level. There are 10 levels in each exercise.',
-  },
-  {
-    q: 'Why are there no star ratings or user counts on this page?',
-    a: 'We do not invent reviews or inflated numbers. Try the Pattern Recall preview above to judge the training yourself before you create an account.',
-  },
-  {
-    q: 'What happens to my training history?',
-    a: 'Your account keeps your scores, sessions, skill profile and anti-repetition history so you can see progress and pick up on another device. You can export or delete your data from Account.',
+    q: 'Is this a medical product?',
+    a: 'No. WiAstro MindTrainer offers exercises for practice and enjoyment. It is not a medical product and makes no claims about diagnosing, treating or preventing any condition.',
   },
 ];
 
@@ -69,78 +95,6 @@ function Brand() {
       <img src={LOGO} alt="" className="lp-brand-logo" />
       <span className="lp-brand-name">WiAstro <span>MindTrainer</span></span>
     </Link>
-  );
-}
-
-function Arrow() {
-  return <span aria-hidden="true" className="lp-arrow">→</span>;
-}
-
-function CheckIcon() {
-  return (
-    <svg viewBox="0 0 20 20" aria-hidden="true" className="lp-check">
-      <circle cx="10" cy="10" r="10" fill="currentColor" opacity="0.14" />
-      <path d="M5.8 10.2l2.7 2.7 5.8-6" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-    </svg>
-  );
-}
-
-function CognitiveMark() {
-  return (
-    <svg viewBox="0 0 420 360" className="lp-mark" role="img" aria-label="Four connected training pillars: memory, attention, speed and reasoning">
-      <defs>
-        <linearGradient id="lp-g1" x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0" stopColor="#22d3ee" />
-          <stop offset="1" stopColor="#6d28d9" />
-        </linearGradient>
-        <linearGradient id="lp-g2" x1="1" y1="0" x2="0" y2="1">
-          <stop offset="0" stopColor="#8b5cf6" />
-          <stop offset="1" stopColor="#f59e0b" />
-        </linearGradient>
-        <radialGradient id="lp-glow" cx="50%" cy="50%" r="50%">
-          <stop offset="0" stopColor="#8b5cf6" stopOpacity="0.22" />
-          <stop offset="1" stopColor="#8b5cf6" stopOpacity="0" />
-        </radialGradient>
-      </defs>
-      <circle cx="210" cy="180" r="165" fill="url(#lp-glow)" />
-      <g fill="none" strokeWidth="2">
-        <circle cx="210" cy="180" r="126" stroke="#ddd6fe" strokeDasharray="5 9" />
-        <circle cx="210" cy="180" r="92" stroke="#cffafe" />
-        <ellipse cx="170" cy="180" rx="122" ry="56" stroke="url(#lp-g1)" opacity="0.75" transform="rotate(-28 170 180)" />
-        <ellipse cx="250" cy="180" rx="122" ry="56" stroke="url(#lp-g2)" opacity="0.8" transform="rotate(28 250 180)" />
-      </g>
-      <g fontFamily="Inter, sans-serif" textAnchor="middle">
-        <circle cx="210" cy="180" r="62" fill="#0f172a" />
-        <text x="210" y="173" fill="#ffffff" fontSize="13" fontWeight="700" letterSpacing="1.4">DAILY</text>
-        <text x="210" y="196" fill="#a5f3fc" fontSize="23" fontWeight="800">5 + 1</text>
-        <g>
-          <rect x="48" y="84" width="112" height="42" rx="21" fill="#ffffff" stroke="#e7e2f2" />
-          <circle cx="72" cy="105" r="8" fill="#06b6d4" />
-          <text x="88" y="110" fill="#0f172a" fontSize="12" fontWeight="700">Memory</text>
-        </g>
-        <g>
-          <rect x="266" y="56" width="112" height="42" rx="21" fill="#ffffff" stroke="#e7e2f2" />
-          <circle cx="290" cy="77" r="8" fill="#8b5cf6" />
-          <text x="306" y="82" fill="#0f172a" fontSize="12" fontWeight="700">Focus</text>
-        </g>
-        <g>
-          <rect x="276" y="256" width="118" height="42" rx="21" fill="#ffffff" stroke="#e7e2f2" />
-          <circle cx="300" cy="277" r="8" fill="#f59e0b" />
-          <text x="316" y="282" fill="#0f172a" fontSize="12" fontWeight="700">Speed</text>
-        </g>
-        <g>
-          <rect x="34" y="244" width="130" height="42" rx="21" fill="#ffffff" stroke="#e7e2f2" />
-          <circle cx="58" cy="265" r="8" fill="#10b981" />
-          <text x="74" y="270" fill="#0f172a" fontSize="12" fontWeight="700">Reasoning</text>
-        </g>
-        <g fill="#0f172a">
-          <circle cx="210" cy="38" r="6" />
-          <circle cx="367" cy="180" r="6" />
-          <circle cx="210" cy="326" r="6" />
-          <circle cx="53" cy="180" r="6" />
-        </g>
-      </g>
-    </svg>
   );
 }
 
@@ -158,248 +112,711 @@ function useLandingUser() {
   return user;
 }
 
-function PatternGame({ user }) {
-  const [phase, setPhase] = useState('idle');
-  const [seq, setSeq] = useState([]);
-  const [round, setRound] = useState(0);
-  const [picked, setPicked] = useState([]);
-  const [active, setActive] = useState(-1);
-  const [wrongTile, setWrongTile] = useState(-1);
-  const [status, setStatus] = useState('Press Start and watch the tiles.');
-  const [best, setBest] = useState(() => {
-    try { return Number(window.localStorage.getItem('wiastro_landing_best')) || 0; } catch (e) { return 0; }
-  });
-  const timers = useRef([]);
-  const clearTimers = () => {
-    timers.current.forEach((t) => clearTimeout(t));
-    timers.current = [];
-  };
-  useEffect(() => clearTimers, []);
-
-  const updateBest = (score) => {
-    if (score > best) {
-      setBest(score);
-      try { window.localStorage.setItem('wiastro_landing_best', String(score)); } catch (e) { /* private mode */ }
+function useReveal(rootRef) {
+  useEffect(() => {
+    const root = rootRef.current;
+    if (!root) return undefined;
+    const els = Array.from(root.querySelectorAll('.reveal'));
+    if (!('IntersectionObserver' in window)) {
+      els.forEach((el) => el.classList.add('is-visible'));
+      return undefined;
     }
-  };
+    const io = new IntersectionObserver((entries) => {
+      entries.forEach((entry) => {
+        if (entry.isIntersecting) {
+          entry.target.classList.add('is-visible');
+          io.unobserve(entry.target);
+        }
+      });
+    }, { threshold: 0.08, rootMargin: '0px 0px -30px 0px' });
+    els.forEach((el) => {
+      const rect = el.getBoundingClientRect();
+      if (rect.top < window.innerHeight && rect.bottom > 0) el.classList.add('is-visible');
+      else io.observe(el);
+    });
+    return () => io.disconnect();
+  }, [rootRef]);
+}
 
-  const playSequence = (next, nextRoundNo) => {
-    setPhase('show');
-    setPicked([]);
-    setWrongTile(-1);
-    setActive(-1);
-    setStatus(`Round ${nextRoundNo}. Watch the tiles…`);
-    let i = 0;
-    const step = () => {
-      if (i >= next.length) {
-        setActive(-1);
-        timers.current.push(setTimeout(() => {
-          setPhase('input');
-          setStatus('Your turn. Tap the tiles in the same order.');
-        }, 260));
+function PlayGate({ open, onClose, score, best, registerTo }) {
+  const dialogRef = useRef(null);
+  const closeRef = useRef(null);
+
+  useEffect(() => {
+    if (!open) return undefined;
+    const previous = document.activeElement;
+    const focusTimer = window.setTimeout(() => closeRef.current?.focus(), 30);
+    const onKeyDown = (event) => {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        onClose();
         return;
       }
-      const tile = next[i];
-      setActive(tile);
-      timers.current.push(setTimeout(() => {
-        setActive(-1);
-        i += 1;
-        timers.current.push(setTimeout(step, 130));
-      }, 470));
+      if (event.key !== 'Tab' || !dialogRef.current) return;
+      const nodes = Array.from(dialogRef.current.querySelectorAll('a[href], button:not([disabled])'));
+      if (!nodes.length) return;
+      const first = nodes[0];
+      const last = nodes[nodes.length - 1];
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
     };
-    timers.current.push(setTimeout(step, 360));
+    document.addEventListener('keydown', onKeyDown);
+    return () => {
+      window.clearTimeout(focusTimer);
+      document.removeEventListener('keydown', onKeyDown);
+      if (previous && typeof previous.focus === 'function') previous.focus();
+    };
+  }, [open, onClose]);
+
+  if (!open) return null;
+
+  return (
+    <div
+      className="lp-modal-backdrop"
+      onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}
+    >
+      <div className="lp-modal" role="dialog" aria-modal="true" aria-labelledby="lp-gate-title" ref={dialogRef}>
+        <button type="button" className="lp-modal-close" aria-label="Close sign-up prompt" onClick={onClose} ref={closeRef}>×</button>
+        <div className="lp-modal-icon" aria-hidden="true">✦</div>
+        <h2 id="lp-gate-title">Keep playing free.</h2>
+        <p>
+          {score > 0 ? `You scored ${score} points on your free round.` : 'Nice try on your free round.'}
+          {' '}Create a free account to keep playing and save your training progress.
+        </p>
+        <div className="lp-modal-score">
+          <span>Preview score</span>
+          <strong>{score} points</strong>
+          <span>Preview best on this device</span>
+          <strong>{best} points</strong>
+        </div>
+        <div className="lp-modal-actions">
+          <Link to={registerTo} className="cta-primary lp-modal-primary">Create free account</Link>
+          <Link to="/login" className="lp-btn-outline lp-modal-secondary">Log in</Link>
+          <button type="button" className="lp-modal-later" onClick={onClose}>Keep exploring the page</button>
+        </div>
+        <p className="lp-modal-fine">No card required. Preview scores stay on this device.</p>
+      </div>
+    </div>
+  );
+}
+
+function PatternGame({ user }) {
+  const [phase, setPhase] = useState('idle');
+  const [level, setLevel] = useState(1);
+  const [score, setScore] = useState(0);
+  const [seq, setSeq] = useState([]);
+  const [picked, setPicked] = useState(0);
+  const [active, setActive] = useState(-1);
+  const [tapped, setTapped] = useState(-1);
+  const [wrong, setWrong] = useState(-1);
+  const [guestPlayed, setGuestPlayed] = useState(false);
+  const [gateOpen, setGateOpen] = useState(false);
+  const [status, setStatus] = useState('Tap Play to start your free round.');
+  const [best, setBest] = useState(() => {
+    try { return Number(window.localStorage.getItem('wiastro_best_v1')) || 0; } catch (error) { return 0; }
+  });
+  const timers = useRef([]);
+  const clearTimers = useCallback(() => {
+    timers.current.forEach((timer) => window.clearTimeout(timer));
+    timers.current = [];
+  }, []);
+  useEffect(() => clearTimers, [clearTimers]);
+
+  const saveBest = (value) => {
+    setBest((previous) => {
+      if (value <= previous) return previous;
+      try { window.localStorage.setItem('wiastro_best_v1', String(value)); } catch (error) { /* private mode */ }
+      return value;
+    });
   };
 
-  const start = () => {
+  const playSequence = (nextSeq, nextLevel) => {
     clearTimers();
-    const next = Array.from({ length: 3 }, () => Math.floor(Math.random() * 9));
+    setPhase('show');
+    setPicked(0);
+    setActive(-1);
+    setTapped(-1);
+    setWrong(-1);
+    setStatus(`Level ${nextLevel}. Watch the pattern…`);
+    const showMs = Math.max(380, 600 - nextLevel * 22);
+    timers.current.push(window.setTimeout(() => {
+      let index = 0;
+      const step = () => {
+        if (index >= nextSeq.length) {
+          setActive(-1);
+          setPhase('input');
+          setStatus('Your turn. Tap the squares in the same order.');
+          return;
+        }
+        const tile = nextSeq[index];
+        setActive(tile);
+        timers.current.push(window.setTimeout(() => {
+          setActive(-1);
+          index += 1;
+          timers.current.push(window.setTimeout(step, 140));
+        }, showMs));
+      };
+      step();
+    }, 480));
+  };
+
+  const randomTile = () => Math.floor(Math.random() * 9);
+
+  const startRound = () => {
+    if (!user && guestPlayed) {
+      setGateOpen(true);
+      return;
+    }
+    clearTimers();
+    setScore(0);
+    setLevel(1);
+    setWrong(-1);
+    setPicked(0);
+    setGateOpen(false);
+    const next = [randomTile(), randomTile()];
     setSeq(next);
-    setRound(1);
     playSequence(next, 1);
+  };
+
+  const finishAsGuest = (finalStatus) => {
+    setGuestPlayed(true);
+    setStatus(finalStatus);
+    timers.current.push(window.setTimeout(() => {
+      setPhase('done');
+      setGateOpen(true);
+    }, 720));
   };
 
   const tap = (idx) => {
     if (phase !== 'input') return;
-    const expected = seq[picked.length];
+    const expected = seq[picked];
     if (idx !== expected) {
-      setWrongTile(idx);
-      setPhase('done');
-      setStatus(`Not quite. That round had ${seq.length} tiles. Try again or keep training in the app.`);
+      setWrong(idx);
+      setPhase('fail');
+      if (!user) {
+        finishAsGuest(`Good try! That was your free round. ${score} points.`);
+      } else {
+        setStatus('Not quite. Watch the pattern again.');
+        timers.current.push(window.setTimeout(() => {
+          setWrong(-1);
+          playSequence(seq, level);
+        }, 1100));
+      }
       return;
     }
-    const nextPicked = [...picked, idx];
-    setPicked(nextPicked);
-    if (nextPicked.length === seq.length) {
-      updateBest(seq.length);
-      setPhase('between');
-      setStatus(`Round ${round} clear — ${seq.length} tiles. Adding one more…`);
-      timers.current.push(setTimeout(() => {
-        const next = [...seq, Math.floor(Math.random() * 9)];
-        setSeq(next);
-        setRound((r) => r + 1);
-        playSequence(next, round + 1);
-      }, 850));
+
+    const nextScore = score + 10 * level;
+    const nextPicked = picked + 1;
+    setScore(nextScore);
+    saveBest(nextScore);
+    setTapped(idx);
+    timers.current.push(window.setTimeout(() => setTapped(-1), 180));
+
+    if (nextPicked === seq.length) {
+      setPhase('clear');
+      if (!user) {
+        finishAsGuest(`Free round complete — ${nextScore} points! Create a free account to keep playing.`);
+      } else {
+        setStatus(`Level ${level} cleared! Next level…`);
+        timers.current.push(window.setTimeout(() => {
+          const nextLevel = Math.min(10, level + 1);
+          const nextSeq = [...seq, randomTile()];
+          setLevel(nextLevel);
+          setSeq(nextSeq);
+          playSequence(nextSeq, nextLevel);
+        }, 950));
+      }
+      return;
     }
+
+    setPicked(nextPicked);
+    setStatus(`${nextPicked} of ${seq.length} tiles matched. Keep going.`);
   };
 
-  const registerTo = user ? '/app' : '/login?mode=register';
-  const playing = phase === 'show' || phase === 'input' || phase === 'between';
+  const closeGate = useCallback(() => setGateOpen(false), []);
+  const busy = phase === 'show' || phase === 'input' || phase === 'clear' || phase === 'fail';
+  let buttonLabel = 'Play Free Round →';
+  if (!user && guestPlayed && (phase === 'idle' || phase === 'done')) buttonLabel = 'Sign In Free to Keep Playing →';
+  else if (phase === 'show') buttonLabel = 'Watch closely…';
+  else if (phase === 'input') buttonLabel = 'Your turn…';
+  else if (phase === 'clear') buttonLabel = 'Round complete…';
+  else if (phase === 'fail') buttonLabel = 'Get ready…';
 
   return (
-    <div className="lp-game-card" id="play-card">
-      <div className="lp-game-stats">
-        <div><span>Round</span><strong>{round}</strong></div>
-        <div><span>Tiles</span><strong className="cyan">{seq.length}</strong></div>
-        <div><span>Best</span><strong className="amber">{best}</strong></div>
-      </div>
-      <p className="lp-game-status" role="status" aria-live="polite">{status}</p>
-      <div className="lp-pattern-grid" role="group" aria-label="Pattern recall preview grid">
-        {Array.from({ length: 9 }, (_, i) => (
-          <button
-            key={i}
-            type="button"
-            className={'lp-tile' + (active === i ? ' is-active' : '') + (wrongTile === i ? ' is-wrong' : '') + (picked.includes(i) && phase !== 'show' ? ' is-picked' : '')}
-            aria-label={`Tile ${i + 1}`}
-            onClick={() => tap(i)}
-            disabled={phase !== 'input'}
-          />
-        ))}
-      </div>
-      <div className="lp-player-bar">
-        <span>{user ? 'Progress is saved to your account in the app.' : '1 free preview game ready. Sign in free to keep going.'}</span>
-        <Link to={user ? '/app' : '/login'}>{user ? 'Open app' : 'Sign in'}</Link>
-      </div>
-      {phase === 'done' || phase === 'idle' ? (
-        <button type="button" className="lp-btn lp-btn-primary lp-btn-block" onClick={start}>
-          {phase === 'done' ? 'Play preview again' : 'Start Free Game'} <Arrow />
-        </button>
-      ) : (
-        <button type="button" className="lp-btn lp-btn-primary lp-btn-block" disabled>
-          {phase === 'show' ? 'Watch closely…' : phase === 'input' ? 'Your turn…' : 'Next round…'}
-        </button>
+    <div className="lp-game-wrap">
+      {user && (
+        <div className="lp-player-bar">
+          <div className="lp-player-id">
+            <span className="lp-player-dot" aria-hidden="true" />
+            <span>{user.name || user.email || 'Signed in'}</span>
+          </div>
+          <Link to="/app">Open app →</Link>
+        </div>
       )}
-      <p className="lp-fineprint">Play a free preview instantly. Create a free account to keep playing, save your streak and track progress.</p>
-      {phase === 'done' && (
-        <Link to={registerTo} className="lp-btn lp-btn-soft lp-btn-block">Create free account <Arrow /></Link>
-      )}
-      <span className="lp-sr-only">{playing ? 'Preview game in progress' : ''}</span>
-    </div>
-  );
-}
 
-function DailyPlanCard() {
-  const [items, setItems] = useState(DAILY_PLAN);
-  const done = items.filter((x) => x.done).length;
-  const pct = Math.round((done / items.length) * 100);
-  const toggle = (idx) => setItems((list) => list.map((x, i) => (i === idx ? { ...x, done: !x.done } : x)));
-  return (
-    <div className="lp-panel lp-workout">
-      <div className="lp-panel-head">
-        <div>
-          <span className="lp-mini-label cyan">Example view · Tap to check off</span>
-          <h3>Today&apos;s Workout</h3>
+      <div className="lp-game-scores" role="group" aria-label="Game scoreboard">
+        <div className="lp-score-tile">
+          <span>Level</span>
+          <strong>{level}</strong>
         </div>
-        <strong className="lp-pct">{pct}%</strong>
+        <div className="lp-score-tile">
+          <span>Score</span>
+          <strong className="is-purple">{score}</strong>
+        </div>
+        <div className="lp-score-tile">
+          <span>Best</span>
+          <strong className="is-green">{best}</strong>
+        </div>
       </div>
-      <div className="lp-progress" aria-hidden="true"><i style={{ width: `${pct}%` }} /></div>
-      <ul className="lp-workout-list">
-        {items.map((item, i) => (
-          <li key={item.name}>
-            <button
-              type="button"
-              className={'lp-workout-item' + (item.done ? ' is-done' : '')}
-              onClick={() => toggle(i)}
-              aria-pressed={item.done}
-            >
-              <span>
-                <strong>{item.name}</strong>
-                <small>{item.skill} · {i < 5 ? `Drill ${i + 1} of 5` : 'Short lesson'}</small>
-              </span>
-              <em>{item.done ? 'Done' : i === done ? 'Up Next' : 'To Do'}</em>
-            </button>
-          </li>
-        ))}
-      </ul>
-      <p className="lp-panel-note">{done} of {items.length} complete. A real daily plan adapts to your level and recent answers.</p>
-    </div>
-  );
-}
 
-function LevelCard() {
-  const [level, setLevel] = useState(3);
-  const cur = LEVEL_PREVIEW[level - 1];
-  const labels = {
-    1: 'gentle start with short patterns.',
-    2: 'short patterns, a little more room.',
-    3: 'balanced starter pace.',
-    4: 'longer patterns, same calm pace.',
-    5: 'bigger grid adds a new challenge.',
-    6: 'more tiles and a quicker reveal.',
-    7: 'faster pace rewards steady focus.',
-    8: 'seven tiles demands strong recall.',
-    9: 'a larger grid tests flexible attention.',
-    10: 'the full challenge. Smooth, not stressful.',
-  };
-  return (
-    <div className="lp-panel lp-levels">
-      <div>
-        <span className="lp-mini-label violet">Illustrative · Adaptive Difficulty</span>
-        <h3>10 levels that match your pace</h3>
-        <p className="lp-panel-lead">Tap a level to see how <strong>Pattern Recall</strong> scales as you improve.</p>
-        <div className="lp-level-buttons" role="group" aria-label="Difficulty levels 1 to 10">
-          {LEVEL_PREVIEW.map((x) => (
-            <button
-              key={x.level}
-              type="button"
-              className={level === x.level ? 'is-active' : ''}
-              onClick={() => setLevel(x.level)}
-              aria-pressed={level === x.level}
-            >
-              {x.level}
-            </button>
-          ))}
-        </div>
-        <div className="lp-level-stats">
-          <div><span>Grid</span><strong>{cur.grid}</strong></div>
-          <div><span>Tiles</span><strong className="cyan">{cur.tiles}</strong></div>
-          <div><span>Per tile</span><strong className="violet">{cur.speed}</strong></div>
-        </div>
-        <p className="lp-level-note"><strong>Level {level} of 10</strong>: {labels[level]}</p>
-      </div>
-      <div className="lp-level-visual" aria-hidden="true">
-        <div className="lp-mini-grid">
+      <div className="lp-game-card" id="play-card">
+        <p className="lp-game-status" role="status" aria-live="polite">{status}</p>
+        <div className="lp-pattern-grid" role="group" aria-label="Pattern Recall game board">
           {Array.from({ length: 9 }, (_, i) => (
-            <span key={i} className={i === (level * 3) % 8 ? 'is-lit' : ''} />
+            <button
+              key={i}
+              type="button"
+              className={'lp-tile' + (active === i ? ' is-lit' : '') + (tapped === i ? ' is-tapped' : '') + (wrong === i ? ' is-wrong' : '')}
+              aria-label={`Square ${i + 1}`}
+              disabled={phase !== 'input'}
+              onClick={() => tap(i)}
+            />
           ))}
         </div>
-        <div>
-          <span className="lp-mini-label">Live in the app</span>
-          <p>Two correct answers in a row move you up. A wrong answer keeps your level.</p>
+        <button type="button" className="cta-primary lp-game-start" onClick={startRound} disabled={busy}>
+          {buttonLabel}
+        </button>
+        <p className="lp-guest-note">
+          {user ? 'Unlimited preview rounds. Open the app to save your real progress.' : 'Your first round is free with no login. Preview scores stay on this device.'}
+        </p>
+      </div>
+
+      <PlayGate open={gateOpen} onClose={closeGate} score={score} best={best} registerTo={user ? '/app' : '/login?mode=register'} />
+    </div>
+  );
+}
+
+function AnalyticsPreview() {
+  return (
+    <div className="lp-exp-block reveal">
+      <div className="lp-exp-head">
+        <p className="lp-kicker">Progress and analytics</p>
+        <h3>See your progress take shape.</h3>
+        <p className="lp-exp-lead">Every session adds to your training record. Track your accuracy, training time, personal bests, and cognitive skill performance from one dashboard.</p>
+      </div>
+
+      <div className="lp-analytics">
+        <div className="lp-example-strip">
+          <strong>Example preview</strong>
+          <span>Sample data shown here. Your dashboard uses your own training sessions.</span>
+        </div>
+        <div className="lp-kpis">
+          <div className="lp-kpi"><p>Total sessions</p><strong>86</strong></div>
+          <div className="lp-kpi"><p>Training minutes</p><strong>412</strong></div>
+          <div className="lp-kpi"><p>Current streak</p><strong className="is-purple">12 days</strong></div>
+          <div className="lp-kpi"><p>Average accuracy</p><strong className="is-green">84%</strong></div>
+        </div>
+
+        <div className="lp-chart-row">
+          <div className="lp-insight-card">
+            <h4>Weekly accuracy</h4>
+            <div className="lp-week-bars">
+              {WEEKLY.map((item) => (
+                <div className="lp-day" key={item.day}>
+                  <span className={'lp-day-value' + (item.highlight ? ' is-highlight' : '')}>{item.value}%</span>
+                  <div className="lp-bar-track" aria-hidden="true">
+                    <div className={'lp-bar-fill lp-bar-' + item.tone} style={{ height: `${item.height}%` }} />
+                  </div>
+                  <span className="lp-day-name">{item.day}</span>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          <div className="lp-insight-card">
+            <h4>Cognitive skill profile</h4>
+            <div className="lp-skill-bars">
+              {SKILL_PROFILE.map((skill) => (
+                <div className="lp-skill-row" key={skill.name}>
+                  <div className="lp-skill-label"><span>{skill.name}</span><strong>{skill.value}%</strong></div>
+                  <div className="lp-skill-track" role="progressbar" aria-label={`${skill.name} example score`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={skill.value}>
+                    <div className={'lp-skill-fill lp-skill-' + skill.tone} style={{ width: `${skill.value}%` }} />
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+
+        <div className="lp-activity-row">
+          <div className="lp-insight-card">
+            <div className="lp-card-title-row">
+              <h4>98-day activity</h4>
+              <div className="lp-heat-legend" aria-hidden="true">
+                <span>Less</span>
+                <i className="lp-heat-0" /><i className="lp-heat-1" /><i className="lp-heat-2" /><i className="lp-heat-3" />
+                <span>More</span>
+              </div>
+            </div>
+            <div className="lp-heatmap" role="img" aria-label="Example 98-day activity heatmap showing training days at different intensities">
+              {HEATMAP.map((value, index) => <span key={index} className={`lp-heat lp-heat-${value}`} />)}
+            </div>
+          </div>
+
+          <div className="lp-insight-card">
+            <h4>Personal bests</h4>
+            <ul className="lp-best-list">
+              <li><span>Pattern Recall</span><strong>Round 9</strong></li>
+              <li><span>Digit Span Forward</span><strong>8 digits</strong></li>
+              <li><span>Longest streak</span><strong>19 days</strong></li>
+            </ul>
+          </div>
+
+          <div className="lp-insight-card">
+            <h4>Training history</h4>
+            <ul className="lp-history-list">
+              {HISTORY.map((item, index) => (
+                <li key={`${item.name}-${index}`}>
+                  <span className="lp-history-info">
+                    <strong>{item.name}</strong>
+                    <small>{item.meta}</small>
+                  </span>
+                  <em className={parseInt(item.score, 10) >= 80 ? 'is-green' : 'is-purple'}>{item.score}</em>
+                </li>
+              ))}
+            </ul>
+          </div>
         </div>
       </div>
     </div>
+  );
+}
+
+function DailyWorkout({ registerTo }) {
+  const [items, setItems] = useState(WORKOUT_ITEMS);
+  const done = items.filter((item) => item.done).length;
+  const pct = Math.round((done / items.length) * 100);
+  const nextIndex = items.findIndex((item) => !item.done);
+  const toggle = (index) => setItems((list) => list.map((item, i) => (i === index ? { ...item, done: !item.done } : item)));
+
+  return (
+    <div className="lp-exp-block reveal">
+      <div className="lp-exp-split">
+        <div>
+          <p className="lp-kicker">Personalized daily workouts</p>
+          <h3>Your daily workout, ready when you are.</h3>
+          <p className="lp-exp-lead">Skip the guesswork. Five recommended drills and one lesson give you a clear place to start every day.</p>
+          <p className="lp-preview-note">Example view · Tap items to check them off</p>
+        </div>
+
+        <div className="lp-workout-card">
+          <div className="lp-workout-top">
+            <span>{done} of {items.length} complete</span>
+            <strong>{pct}%</strong>
+          </div>
+          <div className="lp-workout-progress" role="progressbar" aria-label="Daily workout completion" aria-valuemin={0} aria-valuemax={items.length} aria-valuenow={done}>
+            <i style={{ width: `${pct}%` }} />
+          </div>
+          <ul className="lp-workout-list">
+            {items.map((item, index) => {
+              const statusLabel = item.done ? 'Completed' : index === nextIndex ? 'Up next' : 'Not completed';
+              return (
+                <li key={item.name}>
+                  <button
+                    type="button"
+                    className={'lp-workout-item' + (item.done ? ' is-done' : '')}
+                    aria-pressed={item.done}
+                    onClick={() => toggle(index)}
+                  >
+                    <span className="lp-workout-check" aria-hidden="true">{item.done ? '✓' : ''}</span>
+                    <span className="lp-workout-info">
+                      <strong>{item.name}</strong>
+                      <small>{item.meta}</small>
+                    </span>
+                    <em className={'lp-workout-status ' + (item.done ? 'is-done' : index === nextIndex ? 'is-next' : 'is-todo')}>{statusLabel}</em>
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+          <Link to={registerTo} className="lp-btn-outline lp-workout-start">Start My Daily Workout →</Link>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function AdaptiveExplorer() {
+  const [level, setLevel] = useState(3);
+  const current = LEVEL_PREVIEW[level - 1];
+  const litTiles = new Set(TILE_ORDER.slice(0, current.tiles).map((n) => n % (current.size * current.size)));
+
+  return (
+    <div className="lp-exp-block reveal">
+      <div className="lp-exp-split">
+        <div>
+          <p className="lp-kicker">Adaptive training</p>
+          <h3>Training that grows with you.</h3>
+          <p className="lp-exp-lead">With 10 difficulty levels, every exercise adjusts to your performance so you always have room to progress.</p>
+          <div className="lp-bullets">
+            <div className="lp-bullet"><span>01</span> Start at your own level.</div>
+            <div className="lp-bullet"><span>02</span> Progress as you improve.</div>
+            <div className="lp-bullet"><span>03</span> Stay challenged.</div>
+            <div className="lp-bullet"><span>04</span> Train at your own pace.</div>
+          </div>
+        </div>
+
+        <div className="lp-level-card">
+          <div className="lp-level-head">
+            <div>
+              <p className="lp-level-game">Pattern Recall</p>
+              <h4>Level {level} of 10</h4>
+            </div>
+            <span className="lp-level-badge">Example preview</span>
+          </div>
+          <div className="lp-level-stats">
+            <div><span>Grid</span><strong>{current.grid}</strong></div>
+            <div><span>Tiles</span><strong>{current.tiles}</strong></div>
+            <div><span>Per tile</span><strong>{current.speed}</strong></div>
+          </div>
+          <div
+            className="lp-level-preview"
+            style={{ gridTemplateColumns: `repeat(${current.size}, minmax(0, 1fr))` }}
+            aria-hidden="true"
+          >
+            {Array.from({ length: current.size * current.size }, (_, i) => (
+              <span key={i} className={litTiles.has(i) ? 'is-lit' : ''} />
+            ))}
+          </div>
+          <p className="lp-level-label">Tap a level to preview:</p>
+          <div className="lp-level-buttons" role="group" aria-label="Difficulty levels 1 to 10">
+            {LEVEL_PREVIEW.map((item) => (
+              <button
+                key={item.level}
+                type="button"
+                className={level === item.level ? 'is-active' : ''}
+                aria-pressed={level === item.level}
+                onClick={() => setLevel(item.level)}
+              >
+                {item.level}
+              </button>
+            ))}
+          </div>
+          <p className="lp-level-foot">Start easy and watch the pace rise naturally with every win.</p>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function Flashcard() {
+  const [flipped, setFlipped] = useState(false);
+  return (
+    <button
+      type="button"
+      className={'lp-flashcard' + (flipped ? ' is-flipped' : '')}
+      aria-pressed={flipped}
+      aria-label={flipped
+        ? 'Spaced repetition example card, answer shown: Reviewing ideas right before you forget them so they stick long term. Tap to show the question.'
+        : 'Spaced repetition example card, question shown: What is spaced repetition? Tap to reveal the answer.'}
+      onClick={() => setFlipped((value) => !value)}
+    >
+      <span className="lp-flashcard-inner">
+        <span className="lp-flashcard-face lp-flashcard-front" aria-hidden={flipped}>
+          <small>Example card · tap to flip</small>
+          <strong>What is spaced repetition?</strong>
+        </span>
+        <span className="lp-flashcard-face lp-flashcard-back" aria-hidden={!flipped}>
+          <span>Reviewing ideas right before you forget them so they stick long term.</span>
+        </span>
+      </span>
+    </button>
+  );
+}
+
+function CompleteExperience() {
+  return (
+    <div className="lp-exp-block reveal">
+      <div className="lp-exp-head">
+        <p className="lp-kicker">The complete experience</p>
+        <h3>Everything you need to train your mind.</h3>
+        <p className="lp-exp-lead">A complete brain-training experience, built around practice, personalization, and progress.</p>
+        <p className="lp-preview-note">Interface previews below use example data</p>
+      </div>
+
+      <div className="lp-exp-grid">
+        <article className="lp-exp-card">
+          <div>
+            <p className="lp-card-num">01 / 07</p>
+            <h4>Personalized training</h4>
+            <p>Daily recommendations shaped by your goals, starting level, and performance.</p>
+          </div>
+          <div className="lp-chip-row">
+            <span className="lp-chip">Memory</span>
+            <span className="lp-chip">Focus</span>
+            <span className="lp-chip">Reasoning</span>
+            <span className="lp-chip lp-chip-purple">Today · 5 + 1</span>
+          </div>
+        </article>
+
+        <article className="lp-exp-card">
+          <div>
+            <p className="lp-card-num">02 / 07</p>
+            <h4>Adaptive difficulty</h4>
+            <p>Progress through 10 levels as you complete exercises and build experience.</p>
+          </div>
+          <div className="lp-mini-levels" role="group" aria-label="Ten difficulty levels, with level 3 highlighted">
+            {Array.from({ length: 10 }, (_, i) => i + 1).map((n) => (
+              <span key={n} className={n === 3 ? 'is-active' : ''}>{n}</span>
+            ))}
+          </div>
+        </article>
+
+        <article className="lp-exp-card">
+          <div>
+            <p className="lp-card-num">03 / 07</p>
+            <h4>Memory training</h4>
+            <p>Practice spaced repetition with three built-in flashcard decks, 24 cards, and custom decks.</p>
+          </div>
+          <Flashcard />
+        </article>
+
+        <article className="lp-exp-card">
+          <div>
+            <p className="lp-card-num">04 / 07</p>
+            <h4>Cognitive assessments</h4>
+            <ul className="lp-bullet-list">
+              <li>Trail Making A and B</li>
+              <li>Digit Span Forward and Backward</li>
+              <li>Digit Symbol Coding</li>
+            </ul>
+          </div>
+          <div className="lp-assess-visual">
+            <div className="lp-trail" role="img" aria-label="Example trail making sequence: 1, A, 2, B, 3, C">
+              {['1', 'A', '2', 'B', '3', 'C'].map((label, i) => (
+                <React.Fragment key={label}>
+                  {i > 0 && <span className="lp-trail-arrow" aria-hidden="true">→</span>}
+                  <span className={'lp-trail-dot' + (i % 2 === 0 ? ' is-solid' : '')}>{label}</span>
+                </React.Fragment>
+              ))}
+            </div>
+            <div className="lp-digit-span">
+              <span>Digit span</span>
+              <strong>7 2 9 4 1</strong>
+            </div>
+          </div>
+        </article>
+
+        <article className="lp-exp-card">
+          <div>
+            <p className="lp-card-num">05 / 07</p>
+            <h4>Progress analytics</h4>
+            <p>Review accuracy, sessions, training minutes, personal bests, your cognitive profile, and activity history.</p>
+          </div>
+          <div className="lp-accuracy-box">
+            <p>84%</p>
+            <span>Example average accuracy</span>
+          </div>
+        </article>
+
+        <article className="lp-exp-card">
+          <div>
+            <p className="lp-card-num">06 / 07</p>
+            <h4>Challenges and achievements</h4>
+            <p>Stay motivated with daily and weekly challenges, 15 trophies, streaks, and player levels.</p>
+          </div>
+          <div className="lp-challenges">
+            <div>
+              <div className="lp-challenge-label"><span>Daily challenge</span><strong>2 of 3 drills</strong></div>
+              <div className="lp-challenge-track" aria-hidden="true"><i style={{ width: '66%' }} /></div>
+            </div>
+            <div>
+              <div className="lp-challenge-label"><span>Weekly challenge</span><strong>2 of 5 workouts</strong></div>
+              <div className="lp-challenge-track" aria-hidden="true"><i className="is-light" style={{ width: '40%' }} /></div>
+            </div>
+          </div>
+        </article>
+
+        <article className="lp-exp-card lp-exp-card-wide">
+          <div>
+            <p className="lp-card-num">07 / 07</p>
+            <h4>Courses and discovery</h4>
+            <p>Explore five courses with 15 lessons and 24 educational articles covering 12 topics.</p>
+          </div>
+          <div className="lp-course-stats">
+            <div><strong>5</strong><span>Courses</span></div>
+            <div><strong>15</strong><span>Lessons</span></div>
+            <div><strong>24</strong><span>Articles</span></div>
+          </div>
+        </article>
+      </div>
+    </div>
+  );
+}
+
+function ExperienceSection({ registerTo }) {
+  const [open, setOpen] = useState(false);
+  const toggle = () => setOpen((value) => !value);
+
+  return (
+    <section id="experience" className="lp-section lp-experience reveal">
+      <div className="lp-container">
+        <div className="lp-peek">
+          <p className="lp-kicker">Curious how it works inside?</p>
+          <h2>Want to see the full dashboard?</h2>
+          <p className="lp-peek-lead">Explore the progress tracker, daily workout view, adaptive levels, and everything included inside WiAstro.</p>
+          <button
+            type="button"
+            className="lp-toggle-btn"
+            aria-expanded={open}
+            aria-controls="experience-body"
+            onClick={toggle}
+          >
+            <span>{open ? 'Hide details' : 'See inside the app'}</span>
+            <span aria-hidden="true">{open ? '↑' : '↓'}</span>
+          </button>
+        </div>
+
+        <div id="experience-body" className="lp-exp-body" hidden={!open}>
+          <AnalyticsPreview />
+          <DailyWorkout registerTo={registerTo} />
+          <AdaptiveExplorer />
+          <CompleteExperience />
+          <div className="lp-exp-hide">
+            <button type="button" className="lp-hide-btn" onClick={toggle}>Hide details ↑</button>
+          </div>
+        </div>
+      </div>
+    </section>
   );
 }
 
 function Faq() {
-  const [open, setOpen] = useState(0);
+  const [open, setOpen] = useState(-1);
   return (
     <div className="lp-faq-list">
-      {FAQS.map((item, i) => {
-        const isOpen = open === i;
+      {FAQS.map((item, index) => {
+        const isOpen = open === index;
         return (
           <div className={'lp-faq-item' + (isOpen ? ' is-open' : '')} key={item.q}>
             <button
               type="button"
               className="lp-faq-trigger"
               aria-expanded={isOpen}
-              aria-controls={`lp-faq-${i}`}
-              onClick={() => setOpen(isOpen ? -1 : i)}
+              aria-controls={`lp-faq-${index}`}
+              onClick={() => setOpen(isOpen ? -1 : index)}
             >
               <span>{item.q}</span>
-              <span className="lp-faq-icon" aria-hidden="true">{isOpen ? '−' : '+'}</span>
+              <span className="lp-faq-icon" aria-hidden="true">+</span>
             </button>
-            {isOpen && <div className="lp-faq-body" id={`lp-faq-${i}`}><p>{item.a}</p></div>}
+            <div className="lp-faq-body" id={`lp-faq-${index}`} hidden={!isOpen}>
+              <p>{item.a}</p>
+            </div>
           </div>
         );
       })}
@@ -409,148 +826,89 @@ function Faq() {
 
 export default function LandingPage() {
   const user = useLandingUser();
-  const [menuOpen, setMenuOpen] = useState(false);
+  const pageRef = useRef(null);
+  const progressRef = useRef(null);
   const registerTo = user ? '/app' : '/login?mode=register';
-  const accountLabel = user ? 'Open app' : 'Log in';
-  const accountTo = user ? '/app' : '/login';
+
+  useReveal(pageRef);
+
+  useEffect(() => {
+    const updateProgress = () => {
+      const doc = document.documentElement;
+      const max = doc.scrollHeight - window.innerHeight;
+      const value = max > 0 ? Math.min(1, Math.max(0, window.scrollY / max)) : 0;
+      if (progressRef.current) progressRef.current.style.transform = `scaleX(${value})`;
+    };
+    updateProgress();
+    window.addEventListener('scroll', updateProgress, { passive: true });
+    window.addEventListener('resize', updateProgress);
+    return () => {
+      window.removeEventListener('scroll', updateProgress);
+      window.removeEventListener('resize', updateProgress);
+    };
+  }, []);
 
   return (
-    <div className="lp">
+    <div className="lp" ref={pageRef}>
+      <div className="lp-progressbar" aria-hidden="true"><span ref={progressRef} /></div>
+
       <header className="lp-header">
-        <div className="lp-wrap lp-header-inner">
+        <div className="lp-container lp-header-inner">
           <Brand />
-          <nav className="lp-nav" aria-label="Homepage sections">
-            {NAV_LINKS.map(([label, href]) => <a key={href} href={href}>{label}</a>)}
-          </nav>
           <div className="lp-header-actions">
-            <Link to={accountTo} className="lp-link">{accountLabel}</Link>
-            <Link to={registerTo} className="lp-btn lp-btn-primary lp-btn-sm">Start free <Arrow /></Link>
-            <button
-              type="button"
-              className="lp-menu-btn"
-              aria-label={menuOpen ? 'Close menu' : 'Open menu'}
-              aria-expanded={menuOpen}
-              onClick={() => setMenuOpen((v) => !v)}
-            >
-              <span /><span /><span />
-            </button>
+            <Link to={registerTo} className="cta-primary lp-header-cta">
+              {user ? 'Open WiAstro' : 'Try WiAstro for Free'}
+            </Link>
           </div>
         </div>
-        {menuOpen && (
-          <nav className="lp-mobile-nav" aria-label="Mobile homepage sections">
-            {NAV_LINKS.map(([label, href]) => <a key={href} href={href} onClick={() => setMenuOpen(false)}>{label}</a>)}
-            <Link to={accountTo} onClick={() => setMenuOpen(false)}>{accountLabel}</Link>
-          </nav>
-        )}
       </header>
 
-      <main id="top">
+      <main>
         <section className="lp-hero">
-          <div className="lp-hero-bg" aria-hidden="true" />
-          <div className="lp-wrap lp-hero-grid">
+          <div className="lp-container lp-hero-grid">
             <div className="lp-hero-copy">
-              <div className="lp-rule"><span>00 · For busy minds tired of scattered focus</span></div>
-              <h1>
-                Build a daily brain habit in 10 minutes,
-                <span className="lp-serif">without paying a dime.</span>
-              </h1>
-              <p className="lp-hero-lead">
-                A calm, guided training ritual that meets you where you are. Sharper focus, quicker recall and real momentum — with a plan that adapts to your pace. Core training is free.
-              </p>
+              <h1>Train your brain.<br /><span className="lp-grad">Play every day.</span></h1>
+              <p className="lp-hero-lead">A fun 10-minute brain-training habit. Play quick memory, focus and reasoning games that adapt to your pace. Free to play right now.</p>
               <div className="lp-cta-row">
-                <Link to={registerTo} className="lp-btn lp-btn-primary lp-btn-lg">Start training free <Arrow /></Link>
-                <a href="#play" className="lp-btn lp-btn-ghost lp-btn-lg">Try a 30-second drill</a>
+                <Link to={registerTo} className="cta-primary lp-btn-hero">Try WiAstro for Free</Link>
+                <a href="#play" className="lp-btn-outline">Try sample game now</a>
               </div>
-              <ul className="lp-trust-row">
-                <li><strong>$0 forever</strong> core training</li>
-                <li>126 exercises</li>
-                <li>No credit card needed</li>
-              </ul>
+              <a href="#experience" className="lp-explore">Explore the experience <span aria-hidden="true">↓</span></a>
+              <p className="lp-trust"><span aria-hidden="true">✓</span> $0 forever · No credit card · Play in seconds</p>
             </div>
             <div className="lp-hero-art">
-              <div className="lp-art-card">
-                <div className="lp-art-top">
-                  <div>
-                    <span className="lp-mini-label cyan">Your daily brain ritual</span>
-                    <strong>5 targeted drills + 1 lesson</strong>
-                  </div>
-                  <span className="lp-live-dot">Adaptive</span>
-                </div>
-                <CognitiveMark />
-                <div className="lp-art-foot">
-                  <span><i className="dot cyan" /> 12 cognitive skills</span>
-                  <span><i className="dot violet" /> 16 game types</span>
-                  <span><i className="dot amber" /> 10 levels</span>
-                </div>
-              </div>
+              <img
+                src={ASSETS.hero}
+                alt="Smiling woman enjoying morning coffee by a sunlit window with a glowing purple brain illustration"
+                className="lp-photo-hero"
+                width="900"
+                height="900"
+                fetchpriority="high"
+                decoding="async"
+              />
             </div>
           </div>
         </section>
 
-        <section className="lp-stats-strip" aria-label="Product facts">
-          <div className="lp-wrap lp-stats-grid">
-            <div><strong>126</strong><span>Exercises across 12 skills</span></div>
-            <div><strong>16</strong><span>Distinct playable game types</span></div>
-            <div><strong>5</strong><span>Difficulty tiers, 10 game levels</span></div>
-            <div><strong>12</strong><span>Skill checks in the assessment</span></div>
-            <div><strong>$0</strong><span>Free to start and keep training</span></div>
-          </div>
-        </section>
-
-        <section id="why" className="lp-section lp-problem">
-          <div className="lp-wrap">
-            <div className="lp-rule"><span className="violet">01 · Sound familiar?</span></div>
-            <div className="lp-problem-grid">
-              <div>
-                <h2>Most brain-training apps waste your time, <span className="lp-serif">then lock the good stuff.</span></h2>
-                <p className="lp-side-quote"><strong>WiAstro flips that script:</strong> you get the full core experience from day one, with a calm, guided plan that keeps you moving forward.</p>
-              </div>
-              <div className="lp-problem-list">
-                {[
-                  ['No clear plan', 'You open a game app, tap random puzzles for three minutes, and never know if you are getting better.'],
-                  ['Too easy or brutal', 'Flat levels bore you on day two or frustrate you on day one. Your streak dies before it starts.'],
-                  ['Surprise paywalls', 'You build a small habit, then hit a screen demanding a yearly subscription just to unlock tomorrow\'s drills.'],
-                ].map(([title, body], i) => (
-                  <div className="lp-problem-item" key={title}>
-                    <span>{String(i + 1).padStart(2, '0')}</span>
-                    <div><h3>{title}</h3><p>{body}</p></div>
-                  </div>
-                ))}
-              </div>
+        <section id="how" className="lp-section lp-how reveal">
+          <div className="lp-container lp-center">
+            <h2>How it works.</h2>
+            <p className="lp-section-sub">Four simple steps. Zero learning curve.</p>
+            <div className="lp-comic-wrap">
+              <img
+                src={ASSETS.comic}
+                alt="Stick figure comic showing the four steps of WiAstro MindTrainer: discover your starting point, play your daily workout, challenge your mind, and see your growth"
+                className="lp-comic"
+                width="1200"
+                height="648"
+                loading="lazy"
+                decoding="async"
+              />
             </div>
-          </div>
-        </section>
-
-        <section id="play" className="lp-section lp-play">
-          <div className="lp-wrap lp-center">
-            <span className="lp-mini-label cyan">02 · Live product preview</span>
-            <h2>See what your mind can do in 30 seconds.</h2>
-            <p className="lp-section-lead">Watch the tiles light up. Tap them back in the same order. Each round you pass adds one more tile.</p>
-            <PatternGame user={user} />
-          </div>
-        </section>
-
-        <section id="how" className="lp-section lp-how">
-          <div className="lp-wrap">
-            <div className="lp-center lp-narrow">
-              <span className="lp-mini-label violet">03 · How WiAstro works</span>
-              <h2>Your daily workout, built to grow with you.</h2>
-              <p className="lp-section-lead">Skip the guesswork. Every day gives you <strong>5 targeted drills + 1 short lesson</strong> across 10 difficulty levels.</p>
-            </div>
-            <div className="lp-two-col">
-              <DailyPlanCard />
-              <LevelCard />
-            </div>
-            <div className="lp-steps">
-              {[
-                ['01', 'Check your starting point', 'The optional 12-skill assessment shows which skills are strong and which need practice. It is a training check, not an IQ test.'],
-                ['02', 'Follow your daily plan', 'A short mix of memory, focus, speed, reasoning and language drills. One quick lesson keeps the habit interesting.'],
-                ['03', 'Train at your level', 'Each exercise has 10 levels. Two correct answers in a row move you up. The app avoids questions you just saw.'],
-                ['04', 'See real progress', 'Accuracy, streaks, personal bests and skill profiles live in one honest record of your own work.'],
-              ].map(([n, title, body]) => (
-                <div className="lp-step" key={n}>
-                  <span>{n}</span>
-                  <h3>{title}</h3>
+            <div className="lp-steps-grid">
+              {STEPS.map(([title, body], index) => (
+                <div className="lp-step" key={title}>
+                  <h3>{index + 1}. {title}</h3>
                   <p>{body}</p>
                 </div>
               ))}
@@ -558,156 +916,144 @@ export default function LandingPage() {
           </div>
         </section>
 
-        <section id="skills" className="lp-section lp-skills">
-          <div className="lp-wrap">
-            <div className="lp-center lp-narrow">
-              <span className="lp-mini-label cyan">04 · More than memory</span>
-              <h2>12 cognitive skills. 126 exercises. One connected system.</h2>
-              <p className="lp-section-lead">Strong recall feeds steady focus. Quick reactions sharpen clear thinking. WiAstro blends playful variety every day so you stay curious, challenged and never bored.</p>
-            </div>
-            <div className="lp-skills-grid">
-              {LANDING_SKILLS.map((skill, i) => (
-                <article className="lp-skill-card" key={skill.id}>
-                  <div className="lp-skill-top">
-                    <span className="lp-skill-icon" aria-hidden="true">{String(i + 1).padStart(2, '0')}</span>
-                    <span className="lp-skill-count">{skill.count} exercises</span>
-                  </div>
-                  <h3>{skill.name}</h3>
-                  <p>{skill.blurb}</p>
-                </article>
-              ))}
-            </div>
-            <div className="lp-system-band">
-              <div>
-                <span className="lp-mini-label violet">One connected system</span>
-                <h3>Four core pillars working together every day.</h3>
-                <p>Memory, attention, speed and reasoning share one training record. As you practice, your profile shows which skills are growing and where to focus next.</p>
-                <div className="lp-pill-row">
-                  <span>Daily milestones</span><span>Quick lessons</span><span>Fresh insights</span>
-                </div>
+        <section id="play" className="lp-section lp-play reveal">
+          <div className="lp-container lp-center">
+            <h2>Try it right now.</h2>
+            <p className="lp-section-sub">Watch the purple squares flash, then tap them in order.</p>
+            <PatternGame user={user} />
+          </div>
+        </section>
+
+        <ExperienceSection registerTo={registerTo} />
+
+        <section className="lp-section lp-dream reveal">
+          <div className="lp-container lp-dream-grid">
+            <div className="lp-dream-copy">
+              <h2>A calm habit you actually look forward to.</h2>
+              <ul className="lp-benefits">
+                <li>
+                  <span className="lp-benefit-num" aria-hidden="true">1</span>
+                  <span><strong>A clear routine.</strong> Start the morning with a short workout before your coffee gets cold.</span>
+                </li>
+                <li>
+                  <span className="lp-benefit-num" aria-hidden="true">2</span>
+                  <span><strong>Adaptive challenge.</strong> Ten levels adjust to your pace, so each session gives you a next step.</span>
+                </li>
+                <li>
+                  <span className="lp-benefit-num" aria-hidden="true">3</span>
+                  <span><strong>Zero guilt.</strong> Short, varied rounds fit a busy day and build a steady habit.</span>
+                </li>
+              </ul>
+              <div className="lp-cta-row lp-dream-actions">
+                <Link to={registerTo} className="cta-primary lp-btn-hero">Try WiAstro for Free</Link>
+                <a href="#play" className="lp-btn-outline">Try sample game now</a>
               </div>
-              <div className="lp-progress-preview" aria-label="Example progress card">
-                <div className="lp-preview-head">
-                  <div><span>Example progress view</span><strong>This week</strong></div>
-                  <em>+18%</em>
-                </div>
-                <div className="lp-bars" aria-hidden="true">
-                  {[42, 58, 51, 74, 68, 86, 78].map((h, i) => <i key={i} style={{ height: `${h}%` }} />)}
-                </div>
-                <div className="lp-preview-foot"><span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span><span>Sat</span><span>Sun</span></div>
-                <div className="lp-preview-row">
-                  <div><small>Strongest</small><strong>Logical Reasoning</strong></div>
-                  <div><small>Next focus</small><strong>Thinking Speed</strong></div>
-                </div>
-              </div>
+            </div>
+            <div className="lp-dream-media">
+              <img
+                src={ASSETS.lifestyle}
+                alt="Calm smiling woman enjoying a bright morning moment with her phone"
+                className="lp-photo-lifestyle"
+                width="900"
+                height="900"
+                loading="lazy"
+                decoding="async"
+              />
             </div>
           </div>
         </section>
 
-        <section id="pricing" className="lp-section lp-pricing">
-          <div className="lp-wrap">
-            <div className="lp-center lp-narrow">
-              <span className="lp-mini-label emerald">05 · Zero-risk promise</span>
-              <h2>All the core training. No paywall.</h2>
-              <p className="lp-section-lead">The complete core experience is free today. Optional premium features only add to it. Nothing gets taken away from free training.</p>
+        <section id="pricing" className="lp-section lp-offer reveal">
+          <div className="lp-container lp-offer-inner">
+            <div className="lp-center">
+              <h2>Start free. Stay free.</h2>
+              <p className="lp-offer-lead">No surprise paywalls. No credit card required.</p>
             </div>
+
             <div className="lp-price-grid">
               <div className="lp-price-free">
-                <div className="lp-price-tags"><span className="green">Available now</span><span>No credit card</span></div>
-                <div className="lp-price"><strong>$0</strong><span>forever for core training</span></div>
-                <ul className="lp-free-list">
-                  {[
-                    ['126 exercises across 12 cognitive skills', 'Play single drills, daily workouts and skill checks.'],
-                    ['A calm daily routine', 'Five short drills and one lesson, adapted to your level.'],
-                    ['Real progress tracking', 'Streaks, accuracy, personal bests and skill profiles.'],
-                    ['Smart practice', 'Recent-question history lowers repeats, and flashcards use spaced repetition.'],
-                    ['No surprise walls', 'No ads, no card stored, no automatic renewals for free training.'],
-                  ].map(([title, body]) => (
-                    <li key={title}><CheckIcon /><span><strong>{title}</strong><small>{body}</small></span></li>
-                  ))}
-                </ul>
-                <Link to={registerTo} className="lp-btn lp-btn-primary lp-btn-lg lp-btn-block">Start training free now <Arrow /></Link>
-                <p className="lp-fineprint">No card stored. No surprise renewals. Core training stays free.</p>
+                <div>
+                  <span className="lp-badge-green">Available Now</span>
+                  <p className="lp-free-price">$0 <span>forever</span></p>
+                  <ul className="lp-free-list">
+                    <li><span aria-hidden="true">✓</span> All 126 exercises across 12 skills</li>
+                    <li><span aria-hidden="true">✓</span> Daily workouts up to 10 minutes</li>
+                    <li><span aria-hidden="true">✓</span> Two starter programs, progress, and streaks</li>
+                    <li><span aria-hidden="true">✓</span> Zero ads. Zero credit card.</li>
+                  </ul>
+                </div>
+                <Link to={registerTo} className="cta-primary lp-offer-cta">Try WiAstro for Free</Link>
               </div>
-              <aside className="lp-price-optional">
-                <span className="lp-badge-soft">Optional add-on</span>
-                <h3>Premium &amp; Training Coach</h3>
-                <p>Extra tools are being prepared separately. Current availability and pricing are shown on the Premium page. Payments stay switched off until they are ready.</p>
-                <div className="lp-optional-box">
-                  <strong>Core training</strong>
-                  <span>Free — all 126 exercises and progress tracking</span>
+
+              <div className="lp-price-coach">
+                <div>
+                  <span className="lp-badge-purple">Coming Soon</span>
+                  <h3>Training Coach</h3>
+                  <p className="lp-coach-sub">Optional Premium add-on for guided check-ins from your own stats. Paid plans are not open yet.</p>
+                  <p className="lp-coach-price">$7.99<span>/mo</span> <span>or $59/yr</span></p>
+                  <p className="lp-coach-note">The rule-based coach is already built into Premium. Premium also adds more programs, longer workouts and deeper analytics. It is not a human coach and not a generative AI system.</p>
                 </div>
-                <div className="lp-optional-box">
-                  <strong>Optional premium</strong>
-                  <span>Shown on the Premium page when available</span>
-                </div>
-                <Link to={user ? '/premium' : '/login'} className="lp-btn lp-btn-outline lp-btn-block">See Premium details <Arrow /></Link>
-                <p className="lp-fineprint">The coach uses fixed rules and your own training record. It is not a human coach or a generative AI system.</p>
-              </aside>
+                <Link to="/contact?topic=premium-coach" className="lp-coach-btn" title="Ask about Premium and the Training Coach">Ask About the Coach</Link>
+              </div>
             </div>
           </div>
         </section>
 
-        <section id="faq" className="lp-section lp-faq">
-          <div className="lp-wrap lp-narrow">
-            <div className="lp-center">
-              <span className="lp-mini-label cyan">06 · Quick answers</span>
-              <h2>Questions before you start?</h2>
-            </div>
+        <section id="faq" className="lp-section lp-faq reveal">
+          <div className="lp-container lp-faq-inner">
+            <h2>Quick answers.</h2>
             <Faq />
           </div>
         </section>
 
-        <section className="lp-final">
-          <div className="lp-wrap">
-            <div className="lp-final-card">
-              <div className="lp-final-glow" aria-hidden="true" />
-              <span className="lp-mini-label cyan">Your next step</span>
-              <h2>Ten minutes today. A sharper routine tomorrow.</h2>
-              <p>Start with one free exercise preview. Create an account when you are ready to save your progress, build a streak and follow a plan that adapts to you.</p>
-              <div className="lp-cta-row lp-center-row">
-                <Link to={registerTo} className="lp-btn lp-btn-light lp-btn-lg">Create free account <Arrow /></Link>
-                <a href="#play" className="lp-btn lp-btn-on-dark lp-btn-lg">Play the preview</a>
-              </div>
-              <p className="lp-final-small">126 exercises · 12 skills · 16 game types · $0 core training</p>
+        <section className="lp-section lp-final reveal">
+          <div className="lp-container lp-center">
+            <div className="lp-horizon">
+              <img
+                src={ASSETS.horizon}
+                alt="Peaceful sunlit terrace overlooking a calm morning lake"
+                className="lp-horizon-img"
+                width="1400"
+                height="600"
+                loading="lazy"
+                decoding="async"
+              />
+            </div>
+            <h2>Give your brain ten minutes today.</h2>
+            <p className="lp-final-lead">One quick round right now. No card. No catch.</p>
+            <div className="lp-final-actions">
+              <Link to={registerTo} className="cta-primary lp-btn-hero">Try WiAstro for Free</Link>
+              <a href="#play" className="lp-btn-outline">Try sample game now</a>
             </div>
           </div>
         </section>
       </main>
 
       <footer className="lp-footer">
-        <div className="lp-wrap">
-          <div className="lp-footer-grid">
-            <div>
-              <Brand />
-              <p>Practical brain-training exercises for memory, focus, speed, reasoning and more. Train at your own pace and keep an honest record of your progress.</p>
-            </div>
-            <div>
-              <h3>Explore</h3>
-              <a href="#how">How it works</a>
-              <a href="#skills">Cognitive skills</a>
-              <a href="#play">Try Pattern Recall</a>
-              <Link to={accountTo}>{accountLabel}</Link>
-            </div>
-            <div>
-              <h3>Trust &amp; legal</h3>
-              <Link to="/privacy">Privacy Policy</Link>
-              <Link to="/terms">Terms of Service</Link>
-              <Link to="/subscription-policy">Subscription &amp; Billing</Link>
-              <Link to="/disclaimer">Medical &amp; Cognitive Disclaimer</Link>
-              <Link to="/cookies">Cookie Policy</Link>
-              <Link to="/childrens-privacy">Children&apos;s Privacy</Link>
-              <Link to="/accessibility">Accessibility</Link>
-              <Link to="/contact">Contact</Link>
-              <Link to="/data-requests">Account Deletion</Link>
-            </div>
-          </div>
-          <div className="lp-footer-bottom">
-            <p>WiAstro MindTrainer is a general practice and education tool. It is not a medical device, a psychological test, or a treatment for any condition. It does not diagnose, prevent, treat or cure any disease or disorder.</p>
-            <p>© {new Date().getFullYear()} WiAstro MindTrainer</p>
-          </div>
+        <div className="lp-container">
+          <div className="lp-footer-brand"><Brand /></div>
+          <p className="lp-footer-tag">A fun 10-minute daily brain-training habit.</p>
+          <nav className="lp-footer-links" aria-label="Legal and support">
+            <Link to="/privacy">Privacy Policy</Link>
+            <Link to="/terms">Terms of Service</Link>
+            <Link to="/subscription-policy">Subscription &amp; Billing</Link>
+            <Link to="/disclaimer">Medical &amp; Cognitive Disclaimer</Link>
+            <Link to="/cookies">Cookie Policy</Link>
+            <Link to="/childrens-privacy">Children&apos;s Privacy</Link>
+            <Link to="/accessibility">Accessibility</Link>
+            <Link to="/contact">Contact</Link>
+            <Link to="/data-requests">Account Deletion</Link>
+          </nav>
+          <p className="lp-footer-disclaimer">WiAstro MindTrainer is a general practice and education tool. It is not a medical device, a psychological test, or a treatment for any condition. It does not make claims about diagnosing, treating or preventing any condition.</p>
+          <p className="lp-footer-copy">© {new Date().getFullYear()} WiAstro MindTrainer · Official website: <a href="https://wiastro.com">wiastro.com</a></p>
         </div>
       </footer>
+
+      <div className="lp-mobile-cta">
+        <Link to={registerTo} className="cta-primary">
+          {user ? 'Open WiAstro' : 'Try WiAstro for Free'}
+        </Link>
+      </div>
     </div>
   );
 }
