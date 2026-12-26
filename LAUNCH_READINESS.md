@@ -1,7 +1,7 @@
-# WiAstro Mind Trainer — Phase 10 launch readiness report
+# WiAstro Mind Trainer — launch readiness report (Phase 10, updated for Phase 11)
 
 Date: 26 December 2026
-Phase: 10 — Final production readiness
+Phase: 10 — Final production readiness; Phase 11 — Owner-assisted launch readiness (in progress)
 Source commit: `e95104f1c94b670347985400315445568049b2f2` (code) plus this docs/evidence follow-up
 Production frontend: `https://app.wiastro.com`
 Production API: `https://wiastro-api-prod.chasetomseth.workers.dev`
@@ -27,6 +27,23 @@ The application code, automated tests, content audit and production controls are
 | Explicit owner approval for live payments / `ALLOW_LIVE_PAYMENTS` | **Not granted; do not enable** |
 
 Do not announce a public launch, send marketing email, activate paid subscriptions or set live Stripe keys until the critical gates above are closed.
+
+## Phase 11 — Owner-assisted launch readiness (26 December 2026)
+
+Phase 11 turns every open blocker above into one ordered owner checklist: `docs/PHASE11_OWNER_CHECKLIST.md`. No new features and no homepage changes are in scope. The NO-GO recommendation still stands; no gate below has closed yet.
+
+| Gate | Status | Next action |
+|---|---|---|
+| 1. Stripe test-mode matrix | **Current step, blocked on owner** | Owner creates test products/prices, test webhook endpoint and portal, then saves 5 values outside chat. Freebuff applies them, runs the 20-row matrix, closes checkout and removes test secrets. |
+| 2. Real-mailbox email acceptance | Blocked on owner | Owner provides an inbox they control. |
+| 3. Monitoring and alerts | Blocked on owner | Owner creates free uptime monitors and an alert mailbox; Freebuff sets `OPS_ALERT_EMAIL`. |
+| 4. Off-site encrypted backups | Blocked on owner | Owner chooses encrypted storage and retention; Freebuff runs export and restore drill. |
+| 5. Age assurance and moderation | Blocked on owner | Owner records age-assurance decision and names a moderator account. |
+| 6. Legal and professional review | Blocked on owner | Owner engages lawyer and content reviewer; Freebuff prepares the reviewer pack. |
+| 7. Safari/Edge/physical-device/screen-reader testing | Blocked on owner | Owner supplies devices/testers; Freebuff prepares script and fixes defects. |
+| 8. Beta, launch approval and live-payment approval | Blocked on owner | Owner invites testers and gives separate written approvals. |
+
+Production snapshot checked read-only on 26 December 2026: production `/api/health` returns `paymentsConfigured:false`, `paymentsEnabled:false`, `paymentsMode:"off"`; Worker secrets are `RESEND_API_KEY` and `REMINDER_SIGNING_KEY` only; production D1 has 0 users, 0 admins, 0 billing events, 0 Stripe events, 0 reports. Live releases are Worker `4c471c1f-51b4-4a29-b4a9-a7b6fda39410` and Pages `de07cb2d-8960-4dc8-a7bd-a01255ab6256`. Work one external dependency at a time; Gate 1 is the only setup request sent to the owner now.
 
 ## 1. Completed functionality and audit results
 
@@ -237,6 +254,7 @@ Migrations are forward-only and additive; keep new columns if rolling back a Wor
 ## 11. Evidence and references
 
 - `docs/phase10-evidence/cross-device.json` — live cross-browser viewport results.
+- `docs/PHASE11_OWNER_CHECKLIST.md` — Phase 11 prioritized owner checklist (one gate at a time, fields per gate).
 - `docs/PHASE9_EXTERNAL_ACCEPTANCE_CHECKLIST.md` — remaining external acceptance items.
 - `docs/PHASE9_POLICY_COMPLIANCE.md` — policy-to-product matrix (with Phase 10 update note).
 - `docs/STRIPE_SETUP.md`, `docs/STRIPE_TEST_PLAN.md` — Stripe setup and 20-row test matrix.
@@ -256,3 +274,9 @@ This addendum records later work on the same day. The NO-GO recommendation above
 | Can-wait item 2: opt-in `FULL_PROGRAM=1` test | Fixed to use the free Memory Foundations program instead of the Premium-gated Word Power program (test-only change). Local run: 1 passed (15.3 min). | `e2e/program-full.spec.js`; `DEPLOY.md` record |
 
 Still open (owner action): Stripe test-mode matrix, real-mailbox acceptance, legal and professional review, external uptime/alerting and off-site backups, age assurance decision, named moderator/appeals process, Safari/Edge/physical-device/screen-reader testing, and explicit owner approval for launch and for live payments.
+
+### Phase 11 start — 26 December 2026
+
+- Added `docs/PHASE11_OWNER_CHECKLIST.md`: every remaining blocker in priority order, each with what is required, why it is required, whether Freebuff can complete it independently, exact owner steps, Freebuff follow-up and verification. Current step: Gate 1, Stripe test mode only.
+- Updated `docs/STRIPE_TEST_PLAN.md` to make the production test-window target explicit (test keys only; dev Worker is older Phase 3 code with a localhost `APP_URL`).
+- Read-only production check: health shows payments off, Worker secrets are Resend and reminder signing only, D1 has 0 users/admins/billing events/Stripe events. No production data changed. No gate is closed; live payments remain off.

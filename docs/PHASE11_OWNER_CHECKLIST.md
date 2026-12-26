@@ -1,0 +1,336 @@
+# Phase 11 — Owner-assisted launch readiness checklist
+
+Date: 26 December 2026
+Status: **NO-GO for public launch.** Live payments stay **off** (`paymentsEnabled:false`, `paymentsMode:"off"`).
+Companion report: `LAUNCH_READINESS.md`. No new features and no homepage redesign are in scope for Phase 11.
+
+This checklist turns the remaining launch blockers from `LAUNCH_READINESS.md` section 7 into one ordered list. Work one external dependency at a time. The current step is **Gate 1 (Stripe test mode)**. Do not start the later gates until Gate 1 is closed, unless you choose to hand over a different item first.
+
+Rules for every gate:
+- Never paste a secret API key, signing secret, password or token into chat, a code file or a document.
+- Put secrets in **Freebuff → Settings → Project settings → Secrets** (they reach only the assistant's commands) or directly in the Cloudflare dashboard (Worker → Settings → Variables and Secrets) or Stripe dashboard. The assistant applies and verifies them without printing values.
+- Live Stripe keys, `ALLOW_LIVE_PAYMENTS=true` and a public launch need separate explicit approval from you.
+- `LAUNCH_READINESS.md` is updated after each gate closes, with the date and evidence.
+
+## Priority overview
+
+| # | Gate | Who can finish it | Status |
+|---|---|---|---|
+| 1 | Stripe test-mode integration and 20-row matrix | Owner creates Stripe test products, webhook, portal and saves 5 values; Freebuff runs the matrix and reports | **Current step — blocked on owner** |
+| 2 | Real-mailbox email acceptance | Owner provides an inbox they control; Freebuff runs the test account and records results | Blocked on owner |
+| 3 | Monitoring and alerts (uptime, error digest, notifications) | Owner creates monitor/chooses mailbox; Freebuff configures `OPS_ALERT_EMAIL` and verifies | Blocked on owner |
+| 4 | Off-site encrypted backups and restore test | Owner chooses storage/retention; Freebuff runs export and restore drill | Blocked on owner |
+| 5 | Age assurance decision and moderation staffing | Owner decides and names a moderator; Freebuff sets up the admin account and tests the flow | Blocked on owner |
+| 6 | Legal and professional review | Owner engages reviewers; Freebuff packages the review material and applies approved wording | Blocked on owner |
+| 7 | Safari, Edge, physical-device and screen-reader testing | Owner supplies devices/testers or access; Freebuff prepares scripts and fixes defects | Blocked on owner |
+| 8 | Controlled beta, then launch approval | Owner invites testers and gives approvals; Freebuff supports beta and runs final acceptance | Blocked on owner |
+
+What the assistant can do alone is listed at the end (section 10). It is already done as far as the current environment allows.
+
+---
+
+## Gate 1 — Stripe test-mode integration (start here)
+
+### What is required
+1. A Stripe account in **Test mode** with the `WIASTRO Premium` product and two recurring test prices: **$7.99 USD / month** and **$59.00 USD / year**.
+2. A test-mode webhook endpoint pointing to `https://wiastro-api-prod.chasetomseth.workers.dev/api/billing/webhook` with 7 events: `checkout.session.completed`, `customer.subscription.created`, `customer.subscription.updated`, `customer.subscription.deleted`, `invoice.paid`, `invoice.payment_failed`, `charge.refunded`.
+3. The customer portal activated (cancel, update card, view invoices).
+4. Five values saved outside chat:
+   - `STRIPE_SECRET_KEY` = test secret key `sk_test_...` (not live).
+   - `STRIPE_WEBHOOK_SECRET` = signing secret `whsec_...` of that test endpoint.
+   - `STRIPE_PRICE_MONTHLY` = monthly test price id `price_...`.
+   - `STRIPE_PRICE_YEARLY` = yearly test price id `price_...`.
+   - `PAYMENTS_ENABLED` = `true` for the test window only.
+5. A short reply from you saying the values are saved.
+
+Use the **production Worker and production site only with test keys** for a short test window. Why not the dev environment: the dev Worker still runs older Phase 3 code and its `APP_URL` is `http://localhost:3000`, so Checkout return links would not work. Production has 0 real users today, and a test key cannot take real money. The API blocks any live key unless `ALLOW_LIVE_PAYMENTS=true` is also set (that flag stays unset).
+
+### Why it is required
+Payment code is covered only by mocked tests. Real Stripe test mode is the only way to prove hosted Checkout, the hosted portal, real webhook delivery and signatures, renewal grace and recovery, expiration, refunds and the 30-day money-back process. It also protects the legal claims in the Subscription Policy. Without it, paid sign-ups cannot be approved.
+
+### Can Freebuff complete it alone?
+**No for setup; yes for the test run.**
+- Owner-only part: Stripe account access, creating test products/prices, creating the webhook endpoint and copying its signing secret, portal settings, and saving the five values.
+- Freebuff part: applying the values to the Worker without printing them, confirming test mode, running the 20-row matrix in `docs/STRIPE_TEST_PLAN.md` (hosted Checkout with test cards, portal, webhooks, test clocks, refunds, deletion, live-key guard), recording evidence, and removing the test secrets and closing checkout when done.
+
+### What you need to do (about 10 minutes, test mode only)
+1. Sign in at <https://dashboard.stripe.com> and switch the dashboard to **Test mode**.
+2. Open **Product catalog → Add product**. Name it `WIASTRO Premium`. Add two recurring prices:
+   - `$7.99 USD`, every month.
+   - `$59.00 USD`, every year.
+   Copy each price id (`price_...`).
+3. Open **Developers → Webhooks → Add endpoint**. Endpoint URL: `https://wiastro-api-prod.chasetomseth.workers.dev/api/billing/webhook`. Select the 7 events listed above. Save and copy the **Signing secret** (`whsec_...`). Do not copy the endpoint's "secret" from any other environment.
+4. Open **Settings → Billing → Customer portal**. Activate it. Allow customers to cancel subscriptions, update payment methods and view invoices. Set cancellation to take effect at the end of the billing period for this test.
+5. Save the five values. Pick **one** way:
+   - **Option A (recommended):** Freebuff → **Settings → Project settings → Secrets**. Add five entries with these exact names: `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `STRIPE_PRICE_MONTHLY`, `STRIPE_PRICE_YEARLY`, `PAYMENTS_ENABLED` (value `true`). They reach only this workspace's commands and are never shown in chat.
+   - **Option B:** Cloudflare dashboard → Workers & Pages → `wiastro-api-prod` → Settings → Variables and Secrets. Add the same names. `STRIPE_SECRET_KEY` and `STRIPE_WEBHOOK_SECRET` must be type **Secret**; `PAYMENTS_ENABLED` may be a plain variable or a secret.
+6. Do **not** create or save a live key, and do **not** set `ALLOW_LIVE_PAYMENTS`.
+7. Reply to the assistant with one line: "Stripe test values are saved." Do not include the values in the message.
+
+If you prefer not to use Stripe directly, this gate waits. No other gate is sent to you in the same message.
+
+### What Freebuff does after you finish
+1. Applies the values to the production Worker (`wrangler secret put` reading from the secret store, never echoing values). If Option B was used, applies only `PAYMENTS_ENABLED` and checks the rest through `/api/health` and `/api/billing/config`.
+2. Confirms `GET /api/health` shows `paymentsConfigured:true`, `paymentsEnabled:true`, `paymentsMode:"test"` and `GET /api/billing/config` shows the two test prices. Stops and reports if mode is not `test`.
+3. Runs the complete 20-row matrix in `docs/STRIPE_TEST_PLAN.md` against production with isolated test accounts and Stripe test cards. Uses Stripe test clocks for cancel, expiry, failed renewal and recovery. Issues a partial and a full refund in test mode. Deletes every test account through the app.
+4. Records each row (pass/fail, Stripe event ids, `billing_events` rows) in `docs/phase11-evidence/stripe-test-matrix.md` and fixes any code defect found (with tests and a normal deploy).
+5. Closes checkouts again: removes `PAYMENTS_ENABLED` (and the test secrets so they cannot be confused with live values). Confirms `/api/health` returns `paymentsConfigured:false`, `paymentsEnabled:false`, `paymentsMode:"off"`.
+6. Confirms production D1 has no test user rows; records any retained Stripe test event/audit rows and their cleanup.
+7. Updates `LAUNCH_READINESS.md` section 2, section 7 and the gate table. The gate stays marked open for **live** payments until you approve Gate 8 separately.
+
+### How we verify it is resolved
+- All 20 rows in `docs/STRIPE_TEST_PLAN.md` have a dated result and evidence. No row is marked passed without a real Stripe test-mode event.
+- Webhook deliveries in the Stripe test dashboard show HTTP 200 for all 7 event types; duplicate and out-of-order events behave as specified.
+- Test account state matches each row: Premium on active, grace on `past_due`, Free after cancel/expiry/full refund/account deletion.
+- After cleanup: `/api/health` and `/api/billing/config` show payments off, no `STRIPE_*` secret remains on the Worker, production has 0 users, and the test-mode webhook endpoint is disabled or documented as test-only.
+- Rollback target recorded (`DEPLOY.md`), no live payment was enabled.
+
+---
+
+## Gate 2 — Real-mailbox email acceptance
+
+### What is required
+An email inbox you control (not `example.com`) and your permission to use it for a test account and the email checks. No new secret: production Resend is configured and `emailConfigured:true`.
+
+### Why it is required
+The Resend sender and key are verified, but the full Phase 10 email set has not been checked against a fresh real inbox. Users must receive verification, reset, reminder, unsubscribe and moderation emails, and deleted-account login must behave correctly.
+
+### Can Freebuff complete it alone?
+**No.** Freebuff can create the test account and trigger every email and record delivery status from the API/Resend logs, but a human must open the inbox to confirm arrival, spam placement and that links work.
+
+### What you need to do
+1. Reply with the mailbox address to use for one test account (or create the test account yourself with that address). A Gmail alias or plus-address is fine.
+2. When asked, open the inbox and click the links that Freebuff sends (verification, reset, reminder unsubscribe).
+3. Report what arrived, in inbox or spam, and whether the moderation notice included the reason and appeal address.
+
+### What Freebuff does after you finish
+Runs the matrix from `docs/PHASE8_OPERATIONS_AND_ACCEPTANCE.md` rows 1–13 plus the moderation notice test, using one throwaway account: register → verify → resend → reset (old password fails) → used/expired links rejected → enable reminders → reminder email → unsubscribe link → deleted-account login. Checks `GET /api/admin/ops` (`email.failures24h`) and Resend delivery status. Deletes the test account and records results in `docs/phase11-evidence/email-matrix.md`.
+
+### How we verify it is resolved
+- Each expected email arrived from `WIASTRO <support@wiastro.com>` with working links.
+- Resend shows delivered (not just sent); `ops_events` shows no email errors during the window.
+- Old password returns 401 after reset; used and expired links are rejected; deleted account cannot log in.
+- Evidence file lists date, arrival time, inbox/spam result and any Resend errors.
+
+---
+
+## Gate 3 — Monitoring and alerts
+
+### What is required
+1. An external uptime monitor (free tier is enough) for:
+   - `https://wiastro-api-prod.chasetomseth.workers.dev/api/health` — expect HTTP 200 and keyword `"ok":true`, every 5 minutes.
+   - `https://app.wiastro.com` — expect HTTP 200, every 5 minutes.
+2. An alert destination mailbox you check.
+3. `OPS_ALERT_EMAIL` (plain Worker variable) set to that mailbox, so the daily 19:00 UTC cron sends one error digest when new error events exist.
+4. The available Cloudflare Workers error notification for `wiastro-api-prod` sent to the same mailbox.
+
+### Why it is required
+Today nobody is alerted when the site or API is down, or when errors appear. The admin ops view and Cloudflare logs exist, but they need a person to look. Users must not be the first to notice an outage. No paid plan should be added without your approval.
+
+### Can Freebuff complete it alone?
+**Partly.** Freebuff can set `OPS_ALERT_EMAIL` once you provide it, verify `/api/health` and the digest path with tests, and document the alert links. Creating the monitor account and choosing the mailbox are owner actions.
+
+### What you need to do
+1. Pick a mailbox you check for alerts. Tell the assistant the address (not a secret).
+2. Create a free uptime-monitor account (for example UptimeRobot, Better Stack or a similar free HTTP monitor). Add the two monitors in the list above.
+3. Set down and recovery alerts to that mailbox.
+4. In Cloudflare dashboard → Workers & Pages → `wiastro-api-prod` → Settings, enable the available error notification to the same mailbox. Do not accept a paid plan.
+5. Reply "Monitoring is set up" with the monitor service name and the alert mailbox.
+
+### What Freebuff does after you finish
+Sets `OPS_ALERT_EMAIL` on the production Worker (via `wrangler secret put` or dashboard-compatible var without redeploying code), verifies the variable is present without printing other secrets, and confirms the cron digest logic with the existing `worker/test/ops.test.js`. Documents the monitor URLs and alert mailbox (non-secret) in `docs/RUNBOOK.md`.
+
+### How we verify it is resolved
+- Both monitors show "up" with green checks; a manual pause/test produces a down alert at the mailbox, then a recovery alert.
+- `OPS_ALERT_EMAIL` is set, and the next 19:00 UTC cron run records a `kind='alert'` row only when new errors exist (or a forced test proves the send).
+- Cloudflare notification is enabled and shows the same destination.
+- `docs/RUNBOOK.md` lists the monitor service, checks and alert mailbox; no paid plan was added.
+
+---
+
+## Gate 4 — Off-site encrypted backups and restore test
+
+### What is required
+1. A chosen encrypted off-site storage destination with access control (for example an encrypted archive in owner-controlled cloud storage, or a password-manager/encrypted-vault attachment).
+2. A schedule for D1 exports (daily or weekly) that matches the policy window of up to 90 days.
+3. One restore test into a **non-production** database.
+4. Confirmation of the Workers plan and the D1 Time Travel retention window (7 days Free, 30 days Paid).
+5. A retention cleanup decision for `moderation_actions`, `reports`, `billing_events`, `stripe_events` and `ops_events` before live payments.
+
+### Why it is required
+D1 Time Travel is a fast in-place recovery tool, not an off-site backup. A bad deploy, account compromise or Cloudflare region issue needs an independent encrypted copy and a proven restore. The Privacy Policy promises backups up to 90 days.
+
+### Can Freebuff complete it alone?
+**Partly.** Freebuff can run the export, encrypt it with a key you hold, run a restore drill into a temporary recovery database and clean up. Choosing the destination, holding the encryption secret and approving any paid storage are owner actions.
+
+### What you need to do
+1. Choose the encrypted destination and retention (suggested: a password-protected archive in your own cloud storage, kept 90 days, one copy off Cloudflare).
+2. Create an encryption passphrase/recipient key if the destination needs one. Store it in your password manager, not in chat or the repo.
+3. Tell the assistant the destination type and that you are ready for a restore drill. Do not send the passphrase here; the assistant can produce an encrypted file for you to upload, or run the export with your own storage tool.
+4. Confirm the Cloudflare Workers plan on the account (Free or Paid) so the Time Travel window is known.
+
+### What Freebuff does after you finish
+Runs `wrangler d1 export wiastro-production ... --output <encrypted temp>`, encrypts with a strong passphrase supplied through the command environment (never printed), hands the encrypted file to you or uploads it with your tool, then runs a restore into a temporary `wiastro-recovery` database as in `docs/RUNBOOK.md` section 7. Verifies table and migration counts, then deletes the temporary database and local plaintext. Records the drill in `docs/phase11-evidence/backup-restore-drill.md` and updates `docs/RUNBOOK.md` retention text.
+
+### How we verify it is resolved
+- An encrypted off-site copy exists with a dated filename; the plaintext is not kept in the workspace or repo.
+- Restore drill proves the export imports into a clean database with matching migration count and row counts, and a test account can log in against the recovery copy.
+- Retention: destination retention matches "up to 90 days"; owner confirms Time Travel window; cleanup SQL/plan for moderation and billing tables is agreed.
+- Evidence file records date, file size, encryption method, restore result and deletion of temporary data.
+
+---
+
+## Gate 5 — Age assurance decision and moderation staffing
+
+### What is required
+1. A written decision on age assurance. Either:
+   - **Accept self-attestation** (current behaviour: 18+ checkbox, `age_method = self_attestation`, no ID), with the limitation stated honestly; or
+   - **Approve a provider** (for example Stripe Identity, Persona or Yoti) with a contract and privacy review before any integration.
+2. At least one named admin/moderator account (register normally, then the assistant promotes it with the SQL in `DEPLOY.md`; no shared personal login).
+3. Confirmed monitoring of `support@wiastro.com` for appeals and minor-account reports, with response targets (policy aim: reply within 30 days; set a shorter internal target if you can).
+4. Rules for repeat abuse, spam and ban evasion, and how you will handle a minor-account report.
+
+### Why it is required
+The policies and community features assume an adult audience, a moderation queue and an appeal route. Self-attestation is the only check today. Without a named moderator, reports and appeals would sit unanswered. Stronger age assurance adds privacy and cost obligations, so it needs an owner decision, not an engineering default.
+
+### Can Freebuff complete it alone?
+**No for the decisions and staffing. Partly for setup.** Freebuff can promote the admin account, test the report/removal/appeal-notice flow, and document response targets in `docs/RUNBOOK.md`. Choosing self-attestation vs a provider is an owner/legal decision.
+
+### What you need to do
+1. Read `docs/PHASE9_POLICY_COMPLIANCE.md` section on age and the `LEGAL_REVIEW.md` Phase 9 update item 6.
+2. Write back: "I accept self-attestation for launch" **or** "I want stronger age assurance; I will review providers." If stronger assurance is chosen, do not integrate anything until the lawyer/privacy review is done.
+3. Register your moderator account(s) on `https://app.wiastro.com` with a real mailbox. Give the assistant the account email(s) to promote (email is fine; never a password).
+4. Confirm who monitors `support@wiastro.com` and how quickly (suggested: reports within 24 hours, appeals within 3 business days; policy maximum 30 days).
+5. Confirm you will handle minor-account reports.
+
+### What Freebuff does after you finish
+Promotes the named account to `admin` with the documented SQL, verifies `GET /api/admin/ops` and `GET /api/admin/users` work for it, runs a test report → removal → moderation notice → appeal path with two throwaway accounts, then deletes them. Documents the moderator list (email only in owner records, not in git), response targets and escalation steps in `docs/RUNBOOK.md` without putting personal emails in public docs.
+
+### How we verify it is resolved
+- Written age-assurance decision is recorded in `LAUNCH_READINESS.md` and `LEGAL_REVIEW.md`.
+- At least one admin account exists and can open the admin ops/users endpoints; no shared login.
+- Test report/removal notice carries the reason and appeal address; appeal steps and response targets are documented.
+- Minor-account report process is written down for support.
+
+---
+
+## Gate 6 — Legal and professional review
+
+### What is required
+1. A qualified US/Canada lawyer reviews all nine policies, the Phase 10 wording changes and `docs/PHASE9_POLICY_COMPLIANCE.md`, and approves final wording.
+2. A qualified psychology/education reviewer checks the 126 exercises and 502 content items and confirms no overclaims.
+3. The owner's business identity and any needed details are confirmed.
+
+### Why it is required
+The policy text is adopted on 25 December 2026, but no lawyer has approved it. Phase 9 changed community, leaderboard, age and retention behaviour, and Phase 10 corrected leaderboard opt-in, community audience, subscription cancellation on deletion and effective dates. The content claims were internally audited but not independently reviewed. Legal and professional sign-off is required before paid sign-ups or public marketing.
+
+### Can Freebuff complete it alone?
+**No.** Freebuff prepares a reviewer pack, answers technical questions about what the product does, applies approved wording changes with tests, and records the approval date. Engaging and paying reviewers is an owner action.
+
+### What you need to do
+1. Choose a qualified lawyer with US/Canada consumer, privacy and subscription experience. Send the reviewer pack that Freebuff prepares (list below).
+2. Choose a qualified psychology/education reviewer for the content review. Send the exercise/content sample and `SCORING.md`.
+3. Ask both to reply in writing with approval or required changes.
+4. Decide the open policy questions from `LEGAL_REVIEW.md` (retention periods, age wording, 30-day money-back support process, one-account rule).
+5. Relay approvals or requested changes to the assistant (no secrets involved).
+
+### What Freebuff does after you finish
+Prepares `docs/phase11-evidence/reviewer-pack.md` (policy text locations, product behaviour summary, known limitations, data flows, subprocessors, Phase 10 changes, content inventory and claims limits). Applies any approved wording changes in `src/LegalPages.jsx` or content, runs the legal/science/content tests and build, deploys, and verifies live pages. Records reviewer names/dates/approval scope (only with your permission) in `LAUNCH_READINESS.md` and `LEGAL_REVIEW.md`.
+
+### How we verify it is resolved
+- Written approval from a named lawyer for all nine policies, or approved changes implemented and re-verified.
+- Written approval from the named content reviewer, or changes implemented and evidence recorded.
+- `LEGAL_REVIEW.md` checklist items are closed or explicitly deferred with the lawyer's agreement.
+- Legal routes return 200 live, tests pass, and the policy wording matches the app (leaderboard opt-in, signed-in community, subscription cancellation on deletion, self-attested age).
+
+---
+
+## Gate 7 — Safari, Edge, physical devices and manual screen reader
+
+### What is required
+Testing on browsers and devices that automated Chromium/Firefox cannot cover:
+- Safari on macOS and iOS (WebKit could not launch in this sandbox).
+- Microsoft Edge on desktop.
+- At least one physical iPhone and one physical Android device.
+- Manual keyboard and screen-reader testing (VoiceOver or NVDA) on Community, Leaderboards, profiles, composer, comments, settings, moderation, age confirmation and the main training flows.
+
+### Why it is required
+Automated emulation is not physical-device testing. Safari/Edge have different rendering, cookie, touch and focus behaviour, and screen-reader and physical touch use cannot be proven by Playwright. The Accessibility Statement must be honest about what was tested.
+
+### Can Freebuff complete it alone?
+**No for execution.** Freebuff can prepare a short test script, a bug-report template and fix any defects found, then rerun the automated suites. You or testers need the devices/browsers.
+
+### What you need to do
+1. Arrange access to at least: one Mac (Safari), one Windows or Edge desktop, one iPhone, one Android phone. If hardware is limited, hire a remote device-testing service or ask two beta testers with those devices (Gate 8) to run the script.
+2. Run the script Freebuff provides (about 20–30 minutes per device): homepage load, register with age/policy boxes, guest game, login, setup, one drill, Community post/comment/report, Leaderboards opt-in, Account settings, legal pages. Record device, OS and browser versions.
+3. For screen reader: test with VoiceOver (macOS/iOS) or NVDA (Windows) and keyboard only on the same flows. Record focus order, dialog focus return, error announcements and label names.
+4. Send the results and any screenshots to the assistant.
+
+### What Freebuff does after you finish
+Fixes any defects found using the normal test-and-deploy routine, reruns affected automated tests, updates `ACCESSIBILITY.md`, the Accessibility Statement if needed, and `docs/phase11-evidence/device-testing.md`. Re-checks legal and accessibility routes live.
+
+### How we verify it is resolved
+- Results table lists each device/browser/OS/version with pass/fail per flow; all blocker defects fixed and retested.
+- Manual screen-reader results recorded for the listed pages, with open issues documented in `ACCESSIBILITY.md`.
+- Automated suites and production build still pass after fixes.
+
+---
+
+## Gate 8 — Controlled beta, launch approval and live-payments approval
+
+### What is required
+1. A small invited beta (10–20 adults) run per `docs/BETA_PLAN.md`, with no paid features open.
+2. Review of beta feedback and exit criteria.
+3. Explicit written owner approval to launch publicly.
+4. Separate explicit written owner approval before any live Stripe key or `ALLOW_LIVE_PAYMENTS=true`.
+
+### Why it is required
+No real users have used the product yet. Launch approval is the owner's decision, and live payments are a separate financial/legal step. Beta feedback alone cannot approve live payments. Both approvals are recorded so no one enables live billing by accident.
+
+### Can Freebuff complete it alone?
+**No for recruiting, running the beta or approvals.** Freebuff can prepare a monitoring and health-check routine, triage feedback, fix defects, and run the final production acceptance checks.
+
+### What you need to do
+1. Invite 10–20 adults (18+) by email with the beta link; keep the tester list outside the app.
+2. Collect feedback through the in-app "Send beta feedback" mail link and the two-week script in `docs/BETA_PLAN.md`.
+3. Send the assistant feedback themes, bug reports and exit-criteria counts (aggregate only; no personal data).
+4. When exit criteria are met and Gates 1–7 are closed, send: "I approve public launch of WiAstro" — and, separately, only if you choose to take money: "I approve enabling live payments and setting ALLOW_LIVE_PAYMENTS=true."
+5. Before live payments: create Stripe **live** products/prices that exactly match $7.99/month and $59/year, create the live webhook endpoint, and save the live values the same way as Gate 1 (never in chat). Confirm tax settings, business identity and the 30-day money-back support process.
+
+### What Freebuff does after you finish
+Triages and fixes defects with tests; runs the final production acceptance checklist, live homepage and cross-device checks; for live payments applies live secrets only after the written approval, sets `ALLOW_LIVE_PAYMENTS=true` and `PAYMENTS_ENABLED=true` only after both are approved, runs a small real-charge smoke test only if you approve (or leaves the first real charge to you), and records rollback targets. Updates `LAUNCH_READINESS.md` to GO only when every gate is closed with dated evidence. Otherwise keeps NO-GO.
+
+### How we verify it is resolved
+- Beta report with real counts and quotes (aggregate only), exit criteria met or gaps documented.
+- Every gate 1–7 shows closed with dated evidence in `LAUNCH_READINESS.md`.
+- Launch approval (and live-payments approval, if any) is recorded verbatim in `LAUNCH_READINESS.md` with date.
+- After any live-payment change: `/api/health` shows the intended mode, live webhook deliveries return 200, one real subscription/cancel/refund is verified, and rollback targets are recorded.
+
+---
+
+## 9. Current production snapshot (26 December 2026, read-only checks)
+
+| Check | Result |
+|---|---|
+| Production `/api/health` | `{"ok":true,"env":"production","emailConfigured":true,"paymentsConfigured":false,"paymentsEnabled":false,"paymentsMode":"off"}` |
+| Dev `/api/health` | `{"ok":true,"env":"dev","emailConfigured":true,"paymentsConfigured":false,"paymentsEnabled":false,"paymentsMode":"off"}` |
+| Production Worker secrets | `RESEND_API_KEY`, `REMINDER_SIGNING_KEY` only. No Stripe secrets, no `OPS_ALERT_EMAIL`. |
+| Production D1 | 0 users, 0 admins, 0 billing events, 0 Stripe events, 0 reports, 46 sanitized ops events. |
+| Live releases | Worker `4c471c1f-51b4-4a29-b4a9-a7b6fda39410`; Pages `de07cb2d-8960-4dc8-a7bd-a01255ab6256`. |
+
+## 10. Work the assistant continues without the owner
+
+Done in Phase 10/11:
+- All local unit/API/content tests, production build, Chromium/Firefox E2E, content audit, live acceptance and customer journey checks.
+- Fixed can-wait items: report target visibility, opt-in full-program test, daily error digest code, reusable cross-device script.
+- Read-only production checks in section 9 and this checklist.
+
+Safe to continue while a gate is waiting:
+- Keep the docs (`LAUNCH_READINESS.md`, `DEPLOY.md`, `RUNBOOK.md`, this checklist) current after every change.
+- Prepare the reviewer pack for Gate 6 and the test script for Gate 7.
+- Triage and fix defects found in any test run, with focused checks, without adding features.
+- Monitor production health and error logs read-only.
+
+Not allowed without owner approval:
+- Any live Stripe key, `ALLOW_LIVE_PAYMENTS=true`, paid Cloudflare plan, paid service, public launch announcement, marketing email, or opening paid sign-ups.
+- Adding features or redesigning the homepage.

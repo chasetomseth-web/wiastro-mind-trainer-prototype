@@ -1,5 +1,7 @@
 # WIASTRO Mind Trainer — launch checklist
 
+> **Phase 11 owner-assisted launch readiness (26 December 2026):** current blocker status is in [LAUNCH_READINESS.md](LAUNCH_READINESS.md) and the ordered owner checklist is [docs/PHASE11_OWNER_CHECKLIST.md](docs/PHASE11_OWNER_CHECKLIST.md). Stripe test mode is the active gate. Live payments remain disabled and WIASTRO is NO-GO for public launch.
+
 > Phase 6 launch-readiness validation: see [docs/PHASE6_LAUNCH_READINESS.md](docs/PHASE6_LAUNCH_READINESS.md), [docs/PHASE6_CONTENT_REVIEW.md](docs/PHASE6_CONTENT_REVIEW.md) and [docs/PHASE6_OPERATIONS_REVIEW.md](docs/PHASE6_OPERATIONS_REVIEW.md). Payments remain disabled.
 >
 > **Phase 9 social features, age confirmation and final launch acceptance (26 December 2026):** see [docs/PHASE9_FINAL_LAUNCH_REPORT.md](docs/PHASE9_FINAL_LAUNCH_REPORT.md), [docs/PHASE9_POLICY_COMPLIANCE.md](docs/PHASE9_POLICY_COMPLIANCE.md), [docs/PHASE9_EXTERNAL_ACCEPTANCE_CHECKLIST.md](docs/PHASE9_EXTERNAL_ACCEPTANCE_CHECKLIST.md) and [docs/PHASE9_CONTENT_REVIEW.md](docs/PHASE9_CONTENT_REVIEW.md). Leaderboards, community, moderation and 18+ self-attested age confirmation are implemented and deployed. Earlier rows that say leaderboards are "not built" are superseded by Phase 9. Payments remain disabled. WIASTRO is not declared ready for a public launch.

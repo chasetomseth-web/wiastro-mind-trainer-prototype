@@ -2,6 +2,8 @@
 
 Date: 26 December 2026. Live payments stay off. Do not publicly launch WiAstro without explicit owner approval.
 
+> Superseded for Phase 11 planning by `docs/PHASE11_OWNER_CHECKLIST.md`, which covers every open gate with owner steps, Freebuff follow-up and verification. This file stays as the Phase 9 acceptance record.
+
 This checklist separates work the assistant can finish alone from work that needs the owner, a credential, a mailbox, a device, a reviewer or an approval. No item below is marked done until it has a dated result in the Phase 9 evidence or the owner's records.
 
 ## A. Tasks the assistant can complete independently
@@ -30,7 +32,7 @@ These tasks need no new owner decision. They can run when the Phase 9 code is re
 Needs: owner Stripe account and test credentials. Assistant can run the test matrix after the owner saves the secrets.
 
 - [ ] In Stripe **Test mode**, create `WIASTRO Premium` with monthly US$7.99 and annual US$59.00 recurring prices.
-- [ ] Create a test webhook endpoint for the chosen Worker with `checkout.session.completed`, `customer.subscription.created`, `customer.subscription.updated`, `customer.subscription.deleted`, `invoice.paid` and `invoice.payment_failed`.
+  - [ ] Create a test webhook endpoint for the chosen Worker with `checkout.session.completed`, `customer.subscription.created`, `customer.subscription.updated`, `customer.subscription.deleted`, `invoice.paid`, `invoice.payment_failed` and `charge.refunded`.
 - [ ] Save these on the dev Worker (recommended, with the preview site) or on the production Worker for a short test window. Never put secrets in a file or chat.
   - `STRIPE_SECRET_KEY` = test key `sk_test_...`
   - `STRIPE_WEBHOOK_SECRET` = test signing secret `whsec_...`
