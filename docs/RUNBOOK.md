@@ -104,9 +104,21 @@ strings from paths, then stores and logs the sanitized text. Client reports are 
 a user id or IP in storage. The endpoint returns `202 {ok:true}`; a failed report never breaks
 the app.
 
-**Not configured:** no external error-tracking service (for example Sentry) and no uptime pager.
-Monitoring is Cloudflare Workers Logs plus the admin ops endpoint. Add a pager or external
-synthetic check before relying on 24/7 alerting.
+**Optional error digest (Phase 10):** the daily cron can email a short error digest to the
+owner. Set the Worker variable `OPS_ALERT_EMAIL` to a mailbox the owner checks (production
+already has `RESEND_API_KEY`). When set, the 19:00 UTC cron counts `level='error'` rows in
+`ops_events` newer than the last digest and sends one email with counts and sanitized routes
+(no emails, tokens or user data). It is gated to `ENVIRONMENT=production`; without the
+variable nothing is sent. After a successful send it records `kind='alert'` so the same errors
+are not mailed twice. Failures appear as `email` / `ops_alert` in `ops_events` and the next
+cron retries. Set it from the Cloudflare dashboard (Worker → Settings → Variables and Secrets)
+or with `npx wrangler deploy -c worker/wrangler.toml --env production --var OPS_ALERT_EMAIL:owner@example.com`.
+The address is not a secret and is not stored in git.
+
+**Not configured:** no external error-tracking service (for example Sentry), no uptime pager
+and no `OPS_ALERT_EMAIL` on production as of 26 December 2026. Monitoring is Cloudflare
+Workers Logs plus the admin ops endpoint (and the digest if the variable is added). Add a
+pager or external synthetic check before relying on 24/7 alerting.
 
 ## 4. Email delivery (Resend)
 
@@ -173,6 +185,14 @@ endpoint, then resend the event from the Stripe dashboard. Entitlement rules: `a
 `trialing` = Premium; `past_due` keeps Premium during the grace period (`invoice.payment_failed`
 records a warning); `canceled`, `unpaid` and `incomplete_expired` = Free. `cancel_at_period_end`
 keeps Premium until Stripe sends the update that ends the period.
+
+Refunds (Phase 10): subscribe the webhook to `charge.refunded` as well. A partial refund is
+recorded in `billing_events` (`refund.partial`) and does not change access. A full refund sets
+the account to Free, cancels any live subscription immediately and records `refund.completed`.
+If Stripe cannot cancel the subscription the event returns 500 so Stripe retries, the account
+stays Free, and `refund.cancel-failed` is logged. Refunds are issued manually from the Stripe
+dashboard or per the 30-day money-back process; there is no self-service refund button.
+The current production webhook is not configured for live payments and live payments stay off.
 
 ## 6. Training reminder cron
 

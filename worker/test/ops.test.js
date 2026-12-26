@@ -431,6 +431,33 @@ describe('reminder preference, scheduled reminders and unsubscribe', () => {
     expect(outbox).toHaveLength(1);
   });
 
+  it('emails one production error digest to OPS_ALERT_EMAIL only when new errors exist', async () => {
+    const e = devEnv();
+    await env.DB.prepare("INSERT INTO ops_events (kind, level, route, message, created_at) VALUES ('api', 'error', 'PUT /api/data', 'sanitized failure', ?)").bind(new Date().toISOString()).run();
+    const outbox = [];
+    vi.stubGlobal('fetch', vi.fn(async (url, opts) => {
+      if (url !== 'https://api.resend.com/emails') return new Response('wrong url', { status: 500 });
+      outbox.push(JSON.parse(opts.body));
+      return new Response(JSON.stringify({ id: 'email_' + outbox.length }), { status: 200 });
+    }));
+
+    // No alert address set: nothing is sent.
+    await worker.scheduled({ cron: '0 19 * * *', scheduledTime: Date.now() }, prodEnv(), { waitUntil: () => {} });
+    expect(outbox).toHaveLength(0);
+
+    const prod = prodEnv({ OPS_ALERT_EMAIL: 'owner-ops@example.com' });
+    await worker.scheduled({ cron: '0 19 * * *', scheduledTime: Date.now() }, prod, { waitUntil: () => {} });
+    expect(outbox).toHaveLength(1);
+    expect(outbox[0].to).toEqual(['owner-ops@example.com']);
+    expect(outbox[0].subject).toMatch(/WIASTRO production error digest \(1 new\)/);
+    expect(outbox[0].text).toContain('api PUT /api/data: 1');
+    expect(outbox[0].text).not.toContain('@example.com');
+
+    // A second run with no newer errors sends nothing.
+    await worker.scheduled({ cron: '0 19 * * *', scheduledTime: Date.now() }, prod, { waitUntil: () => {} });
+    expect(outbox).toHaveLength(1);
+  });
+
   it('never sends reminders in development mode or without a Resend key', async () => {
     const dev = devEnv();
     const a = await newUser(dev, 'dev-remind@example.com');

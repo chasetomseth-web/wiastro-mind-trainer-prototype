@@ -668,6 +668,43 @@ async function handleInvoicePaid(env, invoice) {
   }
 }
 
+async function handleChargeRefunded(env, charge) {
+  const customerId = objectId(charge.customer);
+  const user = await findBillingUser(env, { customerId });
+  if (!user) {
+    await billingEvent(env, 'charge.refunded', null, 'unknown-user');
+    return;
+  }
+  const amount = Number(charge.amount) || 0;
+  const refunded = Number(charge.amount_refunded) || 0;
+  const full = charge.refunded === true || (amount > 0 && refunded >= amount);
+  if (!full) {
+    await recordOp(env, { kind: 'billing', level: 'info', route: 'billing/webhook', message: 'charge.refunded (partial)' });
+    await billingEvent(env, 'refund.partial', user.id, 'partial');
+    return;
+  }
+  // A full refund ends paid access. Cancel any live subscription so it cannot
+  // renew, and keep the account. If Stripe cannot cancel, keep the event
+  // retryable; the user stays Free but the stored subscription id is retried.
+  const subId = user.stripe_subscription_id;
+  const subStatus = String(user.subscription_status || '');
+  await env.DB.prepare("UPDATE users SET plan = 'free', subscription_status = 'refunded', cancel_at_period_end = 0, updated_at = ? WHERE id = ?")
+    .bind(now(), user.id).run();
+  if (subId && !['canceled', 'incomplete_expired'].includes(subStatus)) {
+    try {
+      await cancelSubscription(env, subId);
+    } catch (err) {
+      console.error(JSON.stringify({ billing: 'refund-cancel-failed', user_id: user.id, status: err.status || 0, type: err.stripeType || 'error' }));
+      await recordOp(env, { kind: 'billing', level: 'error', route: 'billing/webhook', message: `refund cancel failed (status ${err.status || 'unknown'})` });
+      await billingEvent(env, 'refund.cancel-failed', user.id, String(err.status || 'error'));
+      throw err;
+    }
+  }
+  await env.DB.prepare("UPDATE users SET subscription_status = 'canceled', updated_at = ? WHERE id = ?").bind(now(), user.id).run();
+  await recordOp(env, { kind: 'billing', level: 'info', route: 'billing/webhook', message: 'charge.refunded (full, access ended)' });
+  await billingEvent(env, 'refund.completed', user.id, 'full');
+}
+
 async function applyStripeEvent(env, event) {
   const obj = (event.data && event.data.object) || {};
   switch (event.type) {
@@ -686,6 +723,9 @@ async function applyStripeEvent(env, event) {
       break;
     case 'invoice.paid':
       await handleInvoicePaid(env, obj);
+      break;
+    case 'charge.refunded':
+      await handleChargeRefunded(env, obj);
       break;
     default:
       // Event id is stored so a replay is still idempotent; no state change.
@@ -1128,6 +1168,33 @@ async function cleanupOperationalData(env) {
   };
 }
 
+// Optional daily error digest for the owner. Sends only when OPS_ALERT_EMAIL and
+// RESEND_API_KEY are set on production, and only for error events newer than the
+// last sent digest. The message contains counts and sanitized routes only.
+async function sendOpsAlert(env) {
+  if (env.ENVIRONMENT !== 'production' || !env.OPS_ALERT_EMAIL || !env.RESEND_API_KEY) return { sent: false, errors: 0 };
+  const last = await env.DB.prepare("SELECT MAX(created_at) AS at FROM ops_events WHERE kind = 'alert' AND route = 'scheduled'").first();
+  const since = (last && last.at) || new Date(Date.now() - 86400000).toISOString();
+  const rows = await env.DB.prepare(
+    "SELECT kind, route, COUNT(*) AS c FROM ops_events WHERE level = 'error' AND created_at > ? GROUP BY kind, route ORDER BY c DESC LIMIT 15"
+  ).bind(since).all();
+  const list = rows.results || [];
+  const total = list.reduce((sum, r) => sum + (Number(r.c) || 0), 0);
+  if (!total) return { sent: false, errors: 0 };
+  const lines = list.map((r) => `- ${r.kind} ${r.route}: ${r.c}`).join('\n');
+  const sent = await sendEmail(env, {
+    to: env.OPS_ALERT_EMAIL,
+    subject: `WIASTRO production error digest (${total} new)`,
+    text: `WIASTRO production reported ${total} new error log ${total === 1 ? 'entry' : 'entries'} since ${since}.\n\n${lines}\n\nOpen GET /api/admin/ops on the production Worker for sanitized details. This digest has no user data.\n\nWIASTRO Mind Trainer`,
+  });
+  await trackEmail(env, 'ops_alert', sent);
+  if (sent.delivered) {
+    await recordOp(env, { kind: 'alert', level: 'info', route: 'scheduled', message: `digest sent (${total} errors)` });
+    return { sent: true, errors: total };
+  }
+  return { sent: false, errors: total };
+}
+
 async function scheduled(event, env, ctx) {
   const task = (async () => {
     try {
@@ -1135,16 +1202,20 @@ async function scheduled(event, env, ctx) {
     } catch (err) {
       console.error(JSON.stringify({ cleanup: 'failed', message: sanitizeText((err && err.message) || 'error', 200) }));
     }
-    return sendTrainingReminders(env).catch((err) => {
+    const reminders = await sendTrainingReminders(env).catch((err) => {
       console.error(JSON.stringify({ reminders: 'failed', message: sanitizeText((err && err.message) || 'error', 200) }));
       return { error: true };
     });
+    await sendOpsAlert(env).catch((err) => {
+      console.error(JSON.stringify({ alert: 'failed', message: sanitizeText((err && err.message) || 'error', 200) }));
+    });
+    return reminders;
   })();
   if (ctx && typeof ctx.waitUntil === 'function') ctx.waitUntil(task);
   return task;
 }
 
-export { sendTrainingReminders, cleanupOperationalData };
+export { sendTrainingReminders, cleanupOperationalData, sendOpsAlert };
 
 export default {
   async fetch(request, env) {

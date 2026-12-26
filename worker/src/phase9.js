@@ -6,7 +6,7 @@
 import { GAME_CATALOG, SKILLS, SKILL_MAP } from './catalog.js';
 import { moderationMessage } from './email.js';
 
-export const LEGAL_VERSIONS = { terms: '2026-12-25', privacy: '2026-12-25' };
+export const LEGAL_VERSIONS = { terms: '2026-12-26', privacy: '2026-12-26' };
 export const AGE_METHOD = 'self_attestation';
 
 const AVATARS = ['spark', 'brain', 'target', 'star', 'flame', 'leaf', 'mountain', 'wave', 'shield', 'heart'];
@@ -1256,6 +1256,8 @@ export async function buildAccountExport(env, user) {
   const postRows = await env.DB.prepare('SELECT * FROM posts WHERE user_id = ? ORDER BY created_at DESC').bind(user.id).all();
   const commentRows = await env.DB.prepare('SELECT * FROM comments WHERE user_id = ? ORDER BY created_at DESC').bind(user.id).all();
   const reportRows = await env.DB.prepare('SELECT * FROM reports WHERE reporter_id = ? ORDER BY created_at DESC').bind(user.id).all();
+  const reactionRows = await env.DB.prepare('SELECT post_id, reaction, created_at FROM reactions WHERE user_id = ? ORDER BY created_at DESC').bind(user.id).all();
+  const followingRows = await env.DB.prepare('SELECT following_id, status, created_at FROM follows WHERE follower_id = ? ORDER BY created_at DESC').bind(user.id).all();
   const blockRows = await env.DB.prepare('SELECT blocked_id, created_at FROM blocks WHERE blocker_id = ?').bind(user.id).all();
   const rankedRows = await env.DB.prepare('SELECT game_name, skill, level, score, ranked_points, accuracy, correct, total, session_date, suspicious, suspicion_reason FROM ranked_sessions WHERE user_id = ? ORDER BY session_date DESC').bind(user.id).all();
   const badgeRows = await env.DB.prepare('SELECT badge, board, period, period_key, earned_at FROM leaderboard_badges WHERE user_id = ?').bind(user.id).all();
@@ -1276,6 +1278,8 @@ export async function buildAccountExport(env, user) {
       posts: (postRows.results || []).map((p) => ({ id: p.id, kind: p.kind, body: p.body, payload: postPayload(p), visibility: p.visibility, status: p.status, ownershipBasis: p.ownership_basis, planAtPublish: p.plan_at_publish, createdAt: p.created_at, updatedAt: p.updated_at, editedAt: p.edited_at || null })),
       comments: (commentRows.results || []).map((c) => ({ id: c.id, postId: c.post_id, parentId: c.parent_id || null, body: c.body, status: c.status, createdAt: c.created_at })),
       reports: (reportRows.results || []).map((r) => reportDto(r)),
+      reactions: (reactionRows.results || []).map((r) => ({ postId: r.post_id, reaction: r.reaction, createdAt: r.created_at })),
+      following: (followingRows.results || []).map((f) => ({ userId: f.following_id, status: f.status, createdAt: f.created_at })),
       blockedUserIds: (blockRows.results || []).map((b) => ({ id: b.blocked_id, blockedAt: b.created_at })),
     },
     leaderboard: {

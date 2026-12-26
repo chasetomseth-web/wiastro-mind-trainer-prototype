@@ -68,6 +68,21 @@ Helpers:
   deploy. Do not deploy if any unit, API or end-to-end test fails.
 - Rollback steps stay in `DEPLOY.md`.
 
+## Skipped tests (reviewed in Phase 10)
+
+All default skips are deliberate project or device coverage choices. They are not ignored failures.
+
+| Where | Condition | Why skipped | Other coverage |
+|---|---|---|---|
+| `antiRepeat.spec.js` | mobile project | Anti-repetition persistence runs once on desktop to save suite time | Same flow runs on desktop; mobile runs progress/training flows |
+| `games.spec.js` | mobile project | The 16-engine sweep runs once on desktop to keep CI time reasonable | Desktop plays all 16 engines; mobile covers other specs and layout |
+| `program-full.spec.js` | `FULL_PROGRAM !== '1'` | Opt-in full program completion takes about 7.5 minutes, so it is not in the default gate | Run with `FULL_PROGRAM=1`; shorter program enroll/initial assessment test runs by default |
+| `phase9.spec.js` (5 tests) | mobile project | Desktop flows for community/leaderboards/moderation; mobile layout has its own test | Mobile layout test runs on both projects; shared API tests cover the logic |
+| `landing.spec.js` (2 tests) | non-desktop project | 320–1920 px viewport sweep and header CTA run once on desktop | Mobile landing tests still run |
+| `assessment.spec.js` full check | mobile project | The two-pass 12-skill check is long and runs once on desktop | Desktop runs the full check; the phone layout test runs only on mobile |
+
+The opt-in full program test was not run in Phase 10; the 16-engine sweep and 12-skill check were run on desktop Chromium.
+
 ## Notes
 
 - Test accounts collect in the local D1 database (`wiastro-dev`, `.wrangler/state`). This

@@ -5,7 +5,7 @@ import { Link } from 'react-router-dom';
    WIASTRO MIND TRAINER legal policies on 25 December 2026. They are not legal
    advice. See LEGAL_REVIEW.md for the open review items. */
 
-const UPDATED = 'December 25, 2026';
+const UPDATED = 'December 26, 2026';
 const SUPPORT_EMAIL = 'support@wiastro.com';
 const WEBSITE = 'https://wiastro.com/';
 const ADDRESS_LINES = ['Fitness Boise — DBA WiAstro Mind Trainer', '9169 W State St', 'Garden City, ID 83714', 'United States'];
@@ -249,7 +249,7 @@ const TERMS = [
       ],
       'Scores are intended to update immediately after completed exercises.',
       'Members may choose whether their leaderboard identity displays a username or an anonymous identity. Members may change this preference at any time.',
-      'Premium members may opt out of leaderboard participation while retaining the ability to view rankings. Free members remain eligible to appear on leaderboards.',
+      'Leaderboards are opt-in. Any member may choose to participate or opt out at any time. Premium members keep viewing access when they opt out.',
       'We may use automated and manual anti-cheat measures to identify suspicious or manipulated scores.',
       'Suspicious scores may be temporarily hidden while reviewed. A flagged score does not automatically mean the member has violated these Terms.',
       'We may permanently remove scores confirmed to be fraudulent or manipulated. Repeated or intentional manipulation may result in account suspension or termination.',
@@ -502,15 +502,15 @@ const PRIVACY = [
     title: '2.5 Public Information and Leaderboards',
     body: [
       'Certain features allow you to share information publicly.',
-      'If you publish a post or participate in a leaderboard, information you choose to share may be visible to other WiAstro members or visitors, depending on the feature.',
-      'Leaderboard settings may allow you to:',
+      'If you publish a post or participate in a leaderboard, information you choose to share may be visible to other registered WiAstro members, depending on the feature.',
+      'Leaderboard settings allow you to:',
       [
         'Display a username.',
         'Display an anonymous identity.',
         'Change your display preference.',
-        'Opt out of leaderboard participation if you are a Premium member.',
+        'Opt in to or out of leaderboard participation at any time.',
       ],
-      'Free members remain eligible for leaderboard participation.',
+      'Leaderboard participation is optional for all members. Premium members keep viewing access when they opt out.',
       'Leaderboards may show all-time cumulative scores, highest individual scores, skill rankings, training levels, and exercise completion totals.',
       "Leaderboard entries do not provide access to another member's detailed training history or private account information.",
       'Information shared publicly may be copied or redistributed by others.',
@@ -1000,8 +1000,8 @@ const DELETION = [
   {
     title: '7.5 Subscriptions and Deletion',
     body: [
-      'Deleting your WiAstro account does not necessarily cancel an external recurring payment agreement.',
-      'If you have an active Premium subscription, you should separately confirm that the subscription has been canceled through the appropriate billing or payment platform.',
+      'If you delete your WiAstro account while you have an active Premium subscription bought directly through WiAstro, we cancel that subscription before the account is deleted.',
+      'If a subscription was purchased through a third-party platform, cancel it through that platform as well.',
       'Any applicable refund rights remain subject to our Subscription and Billing Policy and applicable law.',
     ],
   },

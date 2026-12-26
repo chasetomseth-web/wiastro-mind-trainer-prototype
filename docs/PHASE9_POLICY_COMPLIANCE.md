@@ -2,6 +2,8 @@
 
 Date: 26 December 2026. Status: Phase 9 is implemented and deployed. Automated tests, the content audit, the Firefox subset and production acceptance passed; exact results and evidence are in `docs/PHASE9_FINAL_LAUNCH_REPORT.md`. This checklist maps each policy promise to the product and separates external verification and owner decisions. No lawyer has reviewed the policies.
 
+**Phase 10 update (26 December 2026):** the leaderboard opt-in wording in Terms 1.9 and Privacy 2.5, and the subscription wording on account deletion in the Account Deletion Policy 7.5, were corrected to match the product behavior. The policy effective date and stored acceptance versions moved from `2026-12-25` to `2026-12-26` (existing accounts would be asked to accept again; production had 0 accounts). Lawyer review of the revised text is still required. Current status and open items are in `LAUNCH_READINESS.md`.
+
 Source policies: `src/LegalPages.jsx` (nine published pages, effective 25 December 2026) and `LEGAL_REVIEW.md`.
 
 ## Status labels

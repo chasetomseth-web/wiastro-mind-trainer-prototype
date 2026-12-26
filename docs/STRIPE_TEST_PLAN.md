@@ -1,6 +1,6 @@
 # Stripe test-mode validation plan
 
-Status: **not run** in phases 3–8 because no Stripe test credentials or test prices exist in this environment. Live payments are off (`/api/health` on 25 December 2026: `paymentsConfigured:false`, `paymentsEnabled:false`, `paymentsMode:"off"`). Code paths are covered by mocked API tests (72 API tests pass). This document lists exactly what to run when test keys are supplied. Phase 8 status summary: `docs/PHASE8_OPERATIONS_AND_ACCEPTANCE.md`. No readiness percentage is assigned.
+Status: **not run against Stripe** through Phase 10 because no Stripe test credentials, test prices or webhook secret exist in this environment (`STRIPE_*` secrets are unset). Live payments remain off (`/api/health` on 26 December 2026: `paymentsConfigured:false`, `paymentsEnabled:false`, `paymentsMode:"off"`). Code paths are covered by mocked API tests (82 API tests pass, including refunds). This document lists exactly what to run when test keys are supplied. Phase 10 status: `LAUNCH_READINESS.md`. No readiness percentage is assigned.
 
 ## Exact configuration steps (owner action)
 
@@ -12,7 +12,7 @@ Recommended target: the **dev Worker** (`wiastro-api`) and the **preview site** 
 2. Create the webhook endpoint: **Developers → Webhooks → Add endpoint**. URL for dev testing:
    `https://wiastro-api.chasetomseth.workers.dev/api/billing/webhook`
    (production would be `https://wiastro-api-prod.chasetomseth.workers.dev/api/billing/webhook`).
-   Select events: `checkout.session.completed`, `customer.subscription.created`, `customer.subscription.updated`, `customer.subscription.deleted`, `invoice.paid`, `invoice.payment_failed`. Copy the signing secret (`whsec_...`).
+   Select events: `checkout.session.completed`, `customer.subscription.created`, `customer.subscription.updated`, `customer.subscription.deleted`, `invoice.paid`, `invoice.payment_failed`, `charge.refunded`. Copy the signing secret (`whsec_...`).
 3. In Stripe **Developers → API keys**, copy the test secret key (`sk_test_...`). Do not use a live key.
 4. Save the values as Cloudflare Worker secrets/variables. Never paste them into chat, a file in the repo or documentation. Run from the repo root and let the shell read each value from your environment or a password manager:
 
@@ -44,7 +44,7 @@ Recommended target: the **dev Worker** (`wiastro-api`) and the **preview site** 
 Use Stripe test mode only. Use card `4242 4242 4242 4242` for success, `4000 0000 0000 3220` for 3D Secure, and `4000 0000 0000 0341` (or Stripe's "fail renewal" test clock) for failed renewals. Use Stripe test clocks to test renewal, grace, expiration and recovery without waiting a month.
 
 Webhook endpoint: `POST https://wiastro-api-prod.chasetomseth.workers.dev/api/billing/webhook` with events:
-`checkout.session.completed`, `customer.subscription.created`, `customer.subscription.updated`, `customer.subscription.deleted`, `invoice.paid`, `invoice.payment_failed`.
+`checkout.session.completed`, `customer.subscription.created`, `customer.subscription.updated`, `customer.subscription.deleted`, `invoice.paid`, `invoice.payment_failed`, `charge.refunded`.
 
 ## Manual test matrix
 
@@ -68,6 +68,8 @@ Webhook endpoint: `POST https://wiastro-api-prod.chasetomseth.workers.dev/api/bi
 | 16 | Premium entitlements | Active subscriber tries advanced insights, premium programs, long workout | Allowed | API tests + manual check via admin-granted Premium in Phase 3 |
 | 17 | Live key guard | Set `sk_live_...` without `ALLOW_LIVE_PAYMENTS=true` | Mode `live-blocked`; checkout 503 | Mocked guard test |
 | 18 | Webhook signature | Send invalid or old signature | 400; no event stored | Mocked signature tests |
+| 19 | Refund handling | Issue a partial refund, then a full refund of the first payment in the Stripe dashboard (test mode) | Partial records `refund.partial` and keeps access; full refund cancels the subscription, sets `plan = free`, records `refund.completed`; retry after a cancel failure completes cleanly; duplicate event is ignored | Mocked refund test (Phase 10) |
+| 20 | 30-day money-back process | Request a refund as a first-time monthly or annual subscriber within 30 days | Support verifies eligibility, refunds in Stripe, subscription is canceled, account returns to Free; documented in the support process | Not automated (manual process) |
 
 ## Commands useful during validation
 

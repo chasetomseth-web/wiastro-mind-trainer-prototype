@@ -62,7 +62,7 @@ describe('legal and support pages', () => {
       expect(html, `${name} contact`).toContain('support@wiastro.com');
       expect(html, `${name} operator`).toContain('Fitness Boise');
       expect(html, `${name} address`).toContain('9169 W State St');
-      expect(html, `${name} date`).toContain('December 25, 2026');
+      expect(html, `${name} date`).toContain('December 26, 2026');
       expect(html, `${name} legal links`).toContain('href="/privacy"');
       expect(html, `${name} terms link`).toContain('href="/terms"');
     }

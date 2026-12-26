@@ -105,13 +105,13 @@ describe('Phase 9 age and policy acceptance', () => {
     expect(res.status).toBe(201);
     expect(res.data.user).toMatchObject({
       ageConfirmed: true, ageMethod: 'self_attestation', needsPolicyAcceptance: false,
-      termsVersion: '2026-12-25', privacyVersion: '2026-12-25',
+      termsVersion: '2026-12-26', privacyVersion: '2026-12-26',
     });
     expect(res.data.user.ageConfirmedAt).toBeTruthy();
     expect(res.data.user.termsAcceptedAt).toBeTruthy();
     expect(res.data.user.privacyAcceptedAt).toBeTruthy();
     const row = await env.DB.prepare("SELECT age_method, age_confirmed, terms_version, privacy_version FROM users WHERE email = 'age.ok@example.com'").first();
-    expect(row).toMatchObject({ age_method: 'self_attestation', age_confirmed: 1, terms_version: '2026-12-25', privacy_version: '2026-12-25' });
+    expect(row).toMatchObject({ age_method: 'self_attestation', age_confirmed: 1, terms_version: '2026-12-26', privacy_version: '2026-12-26' });
   });
 
   it('rejects a user under 18 and incomplete registrations without creating an account', async () => {
@@ -349,11 +349,14 @@ describe('Phase 9 community posts, privacy and social actions', () => {
     expect(del.status).toBe(200);
     expect((await call('DELETE', `/api/community/posts/${text.data.post.id}`, { cookie: a.cookie })).status).toBe(404);
 
-    // Export includes consent, own posts and no other member's private details.
+    // Export includes consent, own posts, own reactions and no other member's private details.
+    expect((await call('POST', `/api/community/posts/${sessPost.data.post.id}/react`, { cookie: a.cookie, body: { reaction: 'like' } })).status).toBe(200);
     const exp = await call('GET', '/api/account/export', { cookie: a.cookie });
     expect(exp.status).toBe(200);
-    expect(exp.data.consents).toMatchObject({ ageConfirmed: true, ageMethod: 'self_attestation', termsVersion: '2026-12-25' });
+    expect(exp.data.consents).toMatchObject({ ageConfirmed: true, ageMethod: 'self_attestation', termsVersion: '2026-12-26' });
     expect(exp.data.community.posts.some((p) => p.id === sessPost.data.post.id)).toBe(true);
+    expect(exp.data.community.reactions).toEqual([expect.objectContaining({ postId: sessPost.data.post.id, reaction: 'like' })]);
+    expect(Array.isArray(exp.data.community.following)).toBe(true);
     expect(exp.data.leaderboard.rankedSessions.length).toBe(1);
     expect(exp.raw).not.toContain('c.b@example.com');
   });

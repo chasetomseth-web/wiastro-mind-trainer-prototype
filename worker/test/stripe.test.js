@@ -397,6 +397,34 @@ describe('Stripe webhook lifecycle', () => {
     expect(raw).not.toContain('sk_test_123');
   });
 
+  it('handles partial and full refunds, cancels the live subscription and ends Premium', async () => {
+    const e = testEnv();
+    const { calls } = mockStripe();
+    const { user } = await newUser(e, 'refund@example.com');
+    expect((await postWebhook(e, checkoutEvent(user))).status).toBe(200);
+
+    const partial = await postWebhook(e, { id: 'evt_refund_partial', type: 'charge.refunded', data: { object: { id: 'ch_1', customer: 'cus_test_1', amount: 799, amount_refunded: 100, refunded: false } } });
+    expect(partial.status).toBe(200);
+    let row = await env.DB.prepare('SELECT plan, subscription_status FROM users WHERE id = ?').bind(user.id).first();
+    expect(row).toMatchObject({ plan: 'premium', subscription_status: 'active' });
+
+    const full = await postWebhook(e, { id: 'evt_refund_full', type: 'charge.refunded', data: { object: { id: 'ch_1', customer: 'cus_test_1', amount: 799, amount_refunded: 799, refunded: true } } });
+    expect(full.status).toBe(200);
+    expect(calls.some((c) => c.url.endsWith('/subscriptions/sub_test_1') && c.method === 'DELETE')).toBe(true);
+    row = await env.DB.prepare('SELECT plan, subscription_status, cancel_at_period_end FROM users WHERE id = ?').bind(user.id).first();
+    expect(row).toMatchObject({ plan: 'free', subscription_status: 'canceled', cancel_at_period_end: 0 });
+    const types = (await env.DB.prepare('SELECT event_type FROM billing_events ORDER BY id').all()).results.map((r) => r.event_type);
+    expect(types).toContain('refund.partial');
+    expect(types).toContain('refund.completed');
+    expect(JSON.stringify(types)).not.toContain('refund@example.com');
+
+    // A repeated full-refund event is idempotent and makes no second Stripe call.
+    const before = calls.length;
+    const dup = await postWebhook(e, { id: 'evt_refund_full', type: 'charge.refunded', data: { object: { id: 'ch_1', customer: 'cus_test_1', amount: 799, amount_refunded: 799, refunded: true } } });
+    expect(dup.data).toMatchObject({ received: true, duplicate: true });
+    expect(calls.length).toBe(before);
+  });
+
   it('treats cancel_at_period_end updates as Premium until Stripe cancels, and ignores unknown users safely', async () => {
     const e = testEnv();
     mockStripe();
