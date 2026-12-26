@@ -86,3 +86,19 @@ verification prompt. No live-mode step is done.
 5. Assistant applies the test values to the production Worker, confirms
    `paymentsMode:"test"`, runs the 20-row matrix, then removes `PAYMENTS_ENABLED` and
    the test secrets.
+
+## Status update — 26 December 2026: Gate 1 test-mode setup and matrix done
+
+All five setup steps are complete in **Stripe test mode only**:
+
+| Item | Result |
+|---|---|
+| API key | Owner saved a test secret key (`sk_test_...`), not a restricted `rk_test_...`. Prefix and `livemode:false` checked before any write call. Test-only; no live access. Replace with a restricted `rk_test_...` key for future windows. |
+| Product and prices | Created `WIASTRO Premium` (`prod_VsprvpCP4HffnF`), monthly `price_1Ur4BaCn5wbftOmI46TW11EC` (799 USD/month), yearly `price_1Ur4BaCn5wbftOmIk08GX8JY` (5900 USD/year). |
+| Webhook | Created `we_1Ur4BaCn5wbftOmIfgCvpd0X` at `https://wiastro-api-prod.chasetomseth.workers.dev/api/billing/webhook` with all 7 events; signing secret written straight to the Worker secret and never printed. |
+| Customer portal | Existing default test-mode configuration `bpc_1Upeq0Cn5wbftOmIdn6T9pMk` verified active: cancel at period end, update payment method, invoice history. No change needed. |
+| Worker test window | `PAYMENTS_ENABLED=true` plus the four Stripe values applied; `/api/health` showed `paymentsMode:"test"`. |
+| Matrix | All 20 rows run against production in test mode; see `docs/phase11-evidence/stripe-test-matrix.md`. |
+| Cleanup | All test accounts deleted; test clock and test customers deleted; test D1 rows removed; Worker Stripe secrets and `PAYMENTS_ENABLED` removed; `/api/health` back to `paymentsMode:"off"`. Stripe test product, prices and webhook endpoint remain in test mode only. |
+
+Defect found (not fixed): a declined Checkout payment leaves an `incomplete` subscription stored as `past_due`; the free user gets 409 on a new checkout and 502 on account deletion while the Checkout Session stays open. Details and recommended fix are in `docs/phase11-evidence/stripe-test-matrix.md`. Fix before live payments. Gate 1 is complete for test mode only; live payments and all other gates remain open.

@@ -4,7 +4,7 @@ Date: 26 December 2026
 Status: **NO-GO for public launch.** Live payments stay **off** (`paymentsEnabled:false`, `paymentsMode:"off"`).
 Companion report: `LAUNCH_READINESS.md`. No new features and no homepage redesign are in scope for Phase 11.
 
-This checklist turns the remaining launch blockers from `LAUNCH_READINESS.md` section 7 into one ordered list. Work one external dependency at a time. The current step is **Gate 1 (Stripe test mode)**. Do not start the later gates until Gate 1 is closed, unless you choose to hand over a different item first.
+This checklist turns the remaining launch blockers from `LAUNCH_READINESS.md` section 7 into one ordered list. Work one external dependency at a time. **Gate 1 (Stripe test mode) is complete for test mode only (26 December 2026); live payments remain off.** Results: `docs/phase11-evidence/stripe-test-matrix.md`. The current step is **Gate 2 (real-mailbox email acceptance)**. One payment follow-up remains before live payments: fix the declined-checkout defect found in the matrix.
 
 Rules for every gate:
 - Never paste a secret API key, signing secret, password or token into chat, a code file or a document.
@@ -16,8 +16,8 @@ Rules for every gate:
 
 | # | Gate | Who can finish it | Status |
 |---|---|---|---|
-| 1 | Stripe test-mode integration and 20-row matrix | Owner creates Stripe test products, webhook, portal and saves 5 values; Freebuff runs the matrix and reports | **Current step — blocked on owner** |
-| 2 | Real-mailbox email acceptance | Owner provides an inbox they control; Freebuff runs the test account and records results | Blocked on owner |
+| 1 | Stripe test-mode integration and 20-row matrix | Owner creates Stripe test products, webhook, portal and saves 5 values; Freebuff runs the matrix and reports | **Done in test mode (26 Dec 2026)** — payments off again; declined-checkout defect to fix before live payments |
+| 2 | Real-mailbox email acceptance | Owner provides an inbox they control; Freebuff runs the test account and records results | **Current step — blocked on owner** |
 | 3 | Monitoring and alerts (uptime, error digest, notifications) | Owner creates monitor/chooses mailbox; Freebuff configures `OPS_ALERT_EMAIL` and verifies | Blocked on owner |
 | 4 | Off-site encrypted backups and restore test | Owner chooses storage/retention; Freebuff runs export and restore drill | Blocked on owner |
 | 5 | Age assurance decision and moderation staffing | Owner decides and names a moderator; Freebuff sets up the admin account and tests the flow | Blocked on owner |
@@ -29,7 +29,9 @@ What the assistant can do alone is listed at the end (section 10). It is already
 
 ---
 
-## Gate 1 — Stripe test-mode integration (start here)
+## Gate 1 — Stripe test-mode integration (completed in test mode, 26 December 2026)
+
+**Status: completed in test mode only.** All 20 matrix rows passed against production with test keys; test accounts, test clock and test customers were deleted; Worker test secrets were removed and payments are off again. The key used was `sk_test_...` (not restricted `rk_test_...`). Full evidence, Stripe test object ids and one defect (declined Checkout leaves 409 on retry and 502 on account deletion until the Checkout Session expires) are in `docs/phase11-evidence/stripe-test-matrix.md`. Live payments stay off and need Gate 8 approval.
 
 ### What is required
 1. A Stripe account in **Test mode** with the `WIASTRO Premium` product and two recurring test prices: **$7.99 USD / month** and **$59.00 USD / year**.

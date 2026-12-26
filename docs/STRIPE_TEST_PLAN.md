@@ -1,6 +1,6 @@
 # Stripe test-mode validation plan
 
-Status: **not run against Stripe** through Phase 10 because no Stripe test credentials, test prices or webhook secret exist in this environment (`STRIPE_*` secrets are unset). Live payments remain off (`/api/health` on 26 December 2026: `paymentsConfigured:false`, `paymentsEnabled:false`, `paymentsMode:"off"`). Code paths are covered by mocked API tests (83 API tests pass, including refunds). This is the **active Gate 1 in Phase 11** (`docs/PHASE11_OWNER_CHECKLIST.md`). This document lists exactly what to run when test keys are supplied. Phase 10 status: `LAUNCH_READINESS.md`. No readiness percentage is assigned.
+Status: **run against real Stripe test mode on 26 December 2026** — all 20 rows passed (rows 6 and 20 with notes) and results are in `docs/phase11-evidence/stripe-test-matrix.md`. Live payments remain off and all test Worker secrets were removed after the window (`/api/health`: `paymentsConfigured:false`, `paymentsEnabled:false`, `paymentsMode:"off"`). One defect was found: a declined Checkout payment leaves the user unable to start a new checkout (409) or delete the account (502) until the open Checkout Session expires; see the matrix evidence. This document remains the repeatable 20-row procedure for future test windows (create a restricted `rk_test_...` key). Gate 1 in `docs/PHASE11_OWNER_CHECKLIST.md` is complete for test mode only; live payments still need Gate 8 approval. Current status: `LAUNCH_READINESS.md`.
 
 ## Exact configuration steps (owner action)
 

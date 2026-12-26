@@ -15,7 +15,7 @@ The application code, automated tests, content audit and production controls are
 | Application audit and code fixes | Done in Phase 10 |
 | Unit, API, content, browser and device-emulation tests | Passed (see section 5) |
 | Production deployment of safe changes | Deployed: Worker `7bc09efc-8527-4467-95fa-f0950433285f`; Pages `e4480d98-c4de-4f19-a809-b7cd133cb920`; live health shows payments off |
-| Stripe test-mode matrix | **Blocked:** no Stripe test secrets/prices/webhook secret |
+| Stripe test-mode matrix | **Passed in test mode (26 Dec 2026)**; payments off again; one declined-checkout defect found |
 | Real-mailbox email acceptance | **Blocked:** needs an owner-controlled inbox |
 | Legal review and owner approval of policy wording | **Open** |
 | Professional educational/psychology review | **Open** |
@@ -34,8 +34,8 @@ Phase 11 turns every open blocker above into one ordered owner checklist: `docs/
 
 | Gate | Status | Next action |
 |---|---|---|
-| 1. Stripe test-mode matrix | **Current step, blocked on owner** | Owner creates test products/prices, test webhook endpoint and portal, then saves 5 values outside chat. Freebuff applies them, runs the 20-row matrix, closes checkout and removes test secrets. |
-| 2. Real-mailbox email acceptance | Blocked on owner | Owner provides an inbox they control. |
+| 1. Stripe test-mode matrix | **Done in test mode (26 Dec 2026)** | 20-row matrix passed; test secrets removed and payments off. Live payments still need Gate 8 approval. Fix the declined-checkout defect before live payments. Evidence: `docs/phase11-evidence/stripe-test-matrix.md`. |
+| 2. Real-mailbox email acceptance | **Next step, blocked on owner** | Owner provides an inbox they control. |
 | 3. Monitoring and alerts | Blocked on owner | Owner creates free uptime monitors and an alert mailbox; Freebuff sets `OPS_ALERT_EMAIL`. |
 | 4. Off-site encrypted backups | Blocked on owner | Owner chooses encrypted storage and retention; Freebuff runs export and restore drill. |
 | 5. Age assurance and moderation | Blocked on owner | Owner records age-assurance decision and names a moderator account. |
@@ -74,9 +74,11 @@ The whole app was reviewed against the Phase 10 checklist. The 126 exercises, 16
 
 ## 2. Payment integration status
 
-Payments remain **closed**: `/api/health` reports `paymentsConfigured:false`, `paymentsEnabled:false`, `paymentsMode:"off"`. No Stripe secret exists in this environment (`STRIPE_*` all unset).
+Payments remain **closed**: `/api/health` reports `paymentsConfigured:false`, `paymentsEnabled:false`, `paymentsMode:"off"`. No Stripe secret exists on the production Worker (`RESEND_API_KEY` and `REMINDER_SIGNING_KEY` only).
 
-Verified by mocked API tests (`worker/test/stripe.test.js`, 82 API tests total):
+**Stripe test-mode integration (Gate 1) passed on 26 December 2026.** Real test-mode Checkout, portal, webhooks, test-clock renewal failure/recovery, refunds, deletion and duplicate/out-of-order/signature checks were run against production with test keys only; then all test accounts/customers were deleted and the Worker test secrets removed. Full results: `docs/phase11-evidence/stripe-test-matrix.md`. Test-mode objects kept in Stripe (all `livemode:false`): product `WIASTRO Premium` (`prod_VsprvpCP4HffnF`), monthly `price_1Ur4BaCn5wbftOmI46TW11EC` ($7.99/month), yearly `price_1Ur4BaCn5wbftOmIk08GX8JY` ($59/year), webhook endpoint `we_1Ur4BaCn5wbftOmIfgCvpd0X` (7 events), and the existing default portal configuration `bpc_1Upeq0Cn5wbftOmIdn6T9pMk` (cancel at period end, update card, invoices). The key used was a test secret key (`sk_test_...`), not a restricted `rk_test_...`; no live key was used. **Defect found:** a declined Checkout payment leaves a free user with an `incomplete`/`past_due` subscription and open Checkout Session, so a new checkout returns 409 and account deletion returns 502 until the session expires. Not fixed in this window; fix before live payments.
+
+Verified by mocked API tests (`worker/test/stripe.test.js`, 24 tests; 82+ API tests total):
 - Monthly ($7.99) and annual ($59) Checkout Sessions and price IDs.
 - Checkout customer creation/reuse; second checkout blocked for active subscribers; safe 502 on Stripe failure.
 - Billing portal creation and access control.
@@ -89,7 +91,7 @@ Verified by mocked API tests (`worker/test/stripe.test.js`, 82 API tests total):
 - Server-side Premium program gate (402) and advanced insights gate (403).
 - Live-key guard (`live-blocked`) unless `ALLOW_LIVE_PAYMENTS=true`; webhook signature rejection.
 
-Not verified against real Stripe (test mode): hosted Checkout UI, hosted portal, real webhook delivery/signature, Stripe test clocks for renewal/grace/expiration, tax/receipt behavior, real refund flow, and the 30-day money-back support process. `docs/STRIPE_TEST_PLAN.md` now has 20 rows, including refunds and the money-back process.
+Now verified against real Stripe **test mode** (26 December 2026): hosted Checkout UI (monthly and annual), hosted portal, real webhook delivery/signature for all 7 event types, test clock for failed renewal and recovery, cancellation/end and reactivation, full and partial refunds, account deletion with active subscription, blocked deletion when Stripe cancel fails, Premium/free entitlement gates (API), duplicate/out-of-order/invalid-signature handling. Not verified or still manual: portal cancel confirmation was applied through the Stripe API after verifying the portal's Cancel plan page; period-end expiry was tested by immediate cancellation rather than waiting for the clock; entitlement UI locks were API-checked this window (existing E2E covers UI); tax/receipt behavior; the 30-day money-back support process. `docs/STRIPE_TEST_PLAN.md` has 20 rows; results in `docs/phase11-evidence/stripe-test-matrix.md`.
 
 ## 3. Production reliability
 
@@ -173,7 +175,7 @@ Test-run notes:
 
 ### Launch-blocking (must close before public launch)
 
-1. Stripe test-mode matrix not run (hosted Checkout, portal, real webhooks, renewals/grace/expiration, refunds, 30-day money-back process). Code is mocked-test complete only.
+1. Stripe test-mode matrix: **passed 26 December 2026** (`docs/phase11-evidence/stripe-test-matrix.md`). Remaining payment items before live payments: fix the declined-checkout defect (free user gets 409 on new checkout and 502 on account deletion while an `incomplete` subscription/Checkout Session remains); owner confirms the 30-day money-back support process; replace/remove the saved test secret and roll the accidentally saved live keys.
 2. Real-mailbox acceptance with the owner's inbox for verification, resend, reset, reminders, unsubscribe, moderation notice and deleted-account login.
 3. Legal review of all nine policies, including the Phase 10 wording changes and effective date `2026-12-26`.
 4. Independent educational/psychology review of the 126 exercises and 502 content items.
@@ -281,3 +283,14 @@ Still open (owner action): Stripe test-mode matrix, real-mailbox acceptance, leg
 - Added `docs/PHASE11_OWNER_CHECKLIST.md`: every remaining blocker in priority order, each with what is required, why it is required, whether Freebuff can complete it independently, exact owner steps, Freebuff follow-up and verification. Current step: Gate 1, Stripe test mode only.
 - Updated `docs/STRIPE_TEST_PLAN.md` to make the production test-window target explicit (test keys only; dev Worker is older Phase 3 code with a localhost `APP_URL`).
 - Read-only production check: health shows payments off, Worker secrets are Resend and reminder signing only, D1 has 0 users/admins/billing events/Stripe events. No production data changed. No gate is closed; live payments remain off.
+
+### Gate 1 completed — Stripe test-mode integration (26 December 2026)
+
+- **Key safety:** the saved key was a test secret key (`sk_test_...`), not the requested restricted `rk_test_...`. Its prefix was checked before any setup call; every created object reports `livemode:false`. Two earlier live keys saved by mistake (`sk_live_...`, `rk_live_...`) were refused before any write call; the owner still needs to roll those live keys in the Stripe dashboard.
+- **Created in Stripe test mode:** product `WIASTRO Premium` (`prod_VsprvpCP4HffnF`); monthly price `price_1Ur4BaCn5wbftOmI46TW11EC` (799 USD, month); yearly price `price_1Ur4BaCn5wbftOmIk08GX8JY` (5900 USD, year); webhook endpoint `we_1Ur4BaCn5wbftOmIfgCvpd0X` at `https://wiastro-api-prod.chasetomseth.workers.dev/api/billing/webhook` with all 7 events. Signing secret was passed straight into the Worker secret and never printed. The existing default test-mode customer portal configuration `bpc_1Upeq0Cn5wbftOmIdn6T9pMk` was verified active (cancel at period end, update payment method, invoice history); no change was needed.
+- **Production test window:** applied `STRIPE_SECRET_KEY` (test), `STRIPE_WEBHOOK_SECRET`, `STRIPE_PRICE_MONTHLY`, `STRIPE_PRICE_YEARLY` and `PAYMENTS_ENABLED=true` to Worker `wiastro-api-prod`. `/api/health` showed `paymentsConfigured:true`, `paymentsEnabled:true`, `paymentsMode:"test"`; `/api/billing/config` showed `mode:"test"` with $7.99/month and $59/year. `ALLOW_LIVE_PAYMENTS` stayed unset. No code or deployment change was made in this window.
+- **Matrix:** all 20 rows of `docs/STRIPE_TEST_PLAN.md` ran against production with isolated test accounts and test cards `4242 4242 4242 4242` (success), `4000 0000 0000 0002` (decline) and `pm_card_chargeCustomerFail` / `4000 0000 0000 0341` (attaches, fails charges on renewal). Results and ids: `docs/phase11-evidence/stripe-test-matrix.md`. All 7 event types were delivered by real Stripe test webhooks and updated the app; `worker/test/stripe.test.js` passed 24/24 for the live-key guard and mocked paths.
+- **Defect found (not fixed):** after a declined Checkout, an `incomplete` Stripe subscription is stored as `past_due` while the account stays free, and the Checkout Session remains open. A new checkout then returns 409 and account deletion returns 502 until the Checkout Session expires. In the test, expiring the session through the Stripe API cleared the subscription and deletion then succeeded. Recommended before live payments: expire open Checkout Sessions during deletion/cancel and allow a free user with only a failed/incomplete subscription to start a new Checkout or use the portal. Needs code change, tests and normal deploy.
+- **Cleanup:** all 5 test accounts deleted; Stripe test clock and all test customers deleted; D1 test rows removed (final counts: 0 users, 0 user_data, 0 sessions, 0 email_tokens, 0 billing_events, 0 stripe_events, 0 rate_limits; only older pre-window `ops_events` remain). Worker secrets `PAYMENTS_ENABLED`, `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `STRIPE_PRICE_MONTHLY`, `STRIPE_PRICE_YEARLY` deleted; remaining Worker secrets are `RESEND_API_KEY` and `REMINDER_SIGNING_KEY`.
+- **Final live state:** `/api/health` = `{"ok":true,"env":"production","emailConfigured":true,"paymentsConfigured":false,"paymentsEnabled":false,"paymentsMode":"off"}`; `/api/billing/config` = `configured:false`, `paymentsEnabled:false`, `mode:"off"`. Stripe test product, prices, webhook endpoint and portal configuration stay in **test mode only**; webhook endpoint is documented as test-only. No live Stripe resource was changed and no live payment was enabled.
+- **Still owner action:** roll the accidentally saved live keys; remove/replace the saved Freebuff test secret with a restricted `rk_test_...` key for future test windows; confirm the written 30-day money-back support process. Gate 1 is complete for test mode only; Gates 2–8 remain open. Next step: Gate 2 (real-mailbox email acceptance).
