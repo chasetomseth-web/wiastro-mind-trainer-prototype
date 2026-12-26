@@ -105,8 +105,8 @@ test.describe('Phase 3 launch readiness', () => {
     await page.goto('/login');
     await page.getByRole('button', { name: 'Register an account' }).click();
     await expect(page.getByRole('link', { name: 'Terms of Service' }).first()).toBeVisible();
-    await expect(page.getByRole('link', { name: 'Privacy Policy' }).first()).toBeVisible();
-    await page.getByRole('link', { name: 'Privacy Policy' }).first().click();
+    await expect(page.getByRole('link', { name: 'Privacy Policy', exact: true }).first()).toBeVisible();
+    await page.getByRole('link', { name: 'Privacy Policy', exact: true }).first().click();
     await expect(page).toHaveURL(/\/privacy$/);
     await expect(page.getByRole('heading', { level: 1, name: 'Privacy Policy' })).toBeVisible();
 

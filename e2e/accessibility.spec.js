@@ -76,7 +76,7 @@ test.describe('accessibility', () => {
     await page.getByRole('button', { name: 'Register an account' }).click();
     const form = page.locator('form');
     await expect(form.getByRole('link', { name: 'Terms of Service' })).toBeVisible();
-    await expect(form.getByRole('link', { name: 'Privacy Policy' })).toBeVisible();
+    await expect(form.getByRole('link', { name: 'Privacy Policy', exact: true })).toBeVisible();
     const bad = await axeSerious(page, 'register');
     expect(bad, `axe serious/critical violations on register: ${JSON.stringify(bad, null, 2)}`).toEqual([]);
   });

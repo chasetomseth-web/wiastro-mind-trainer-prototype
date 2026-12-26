@@ -38,6 +38,15 @@ export function resetPasswordMessage(name, link) {
   };
 }
 
+// Moderation notice. Sent when content is removed or an account is restricted
+// or suspended, with the reason and how to appeal within 30 days.
+export function moderationMessage(name, actionLabel, reason) {
+  return {
+    subject: 'WIASTRO community moderation decision',
+    text: `Hi ${name},\n\nWe took this action on your WIASTRO Mind Trainer account: ${actionLabel}.\n\nReason: ${reason || 'A community guidelines concern.'}\n\nIf you believe this was a mistake, you can appeal within 30 days by emailing support@wiastro.com. Include the email address on your account and any details you want us to review.\n\nWIASTRO Mind Trainer`,
+  };
+}
+
 // Optional daily reminder. Sent only to verified accounts that switched
 // reminders on in Account settings. Always includes a one-click unsubscribe link.
 export function reminderMessage(name, workoutUrl, unsubscribeUrl) {

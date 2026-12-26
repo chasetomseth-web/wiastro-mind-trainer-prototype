@@ -17,6 +17,7 @@ beforeEach(async () => {
 const BASE = 'https://api.test';
 
 async function call(method, path, { body, cookie } = {}) {
+  if (path === '/api/auth/register' && body && body.ageConfirmed === undefined) body = { ...body, ageConfirmed: true, acceptTerms: true, acceptPrivacy: true };
   const headers = {};
   if (body !== undefined) headers['Content-Type'] = 'application/json';
   if (cookie) headers.Cookie = cookie;
@@ -490,6 +491,7 @@ describe('simultaneous saves from two devices', () => {
 describe('email delivery with and without a Resend key', () => {
   const prodEnv = () => ({ ...env, ENVIRONMENT: 'production', APP_URL: 'https://app.wiastro.com', EMAIL_FROM: 'WIASTRO <support@wiastro.com>', RESEND_API_KEY: undefined, APP_ORIGINS: 'https://app.wiastro.com' });
   async function prodCall(e, method, path, { body, headers: extra } = {}) {
+    if (path === '/api/auth/register' && body && body.ageConfirmed === undefined) body = { ...body, ageConfirmed: true, acceptTerms: true, acceptPrivacy: true };
     const headers = { ...(extra || {}) };
     if (body !== undefined) headers['Content-Type'] = 'application/json';
     const res = await handleRequest(new Request('https://api.wiastro.com' + path, { method, headers, body: body !== undefined ? JSON.stringify(body) : undefined }), e);

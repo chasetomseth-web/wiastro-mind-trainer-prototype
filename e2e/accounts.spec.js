@@ -68,7 +68,7 @@ test.describe('accounts', () => {
 
   test('duplicate registration and wrong password show clear errors', async ({ page, request }) => {
     const email = uniqueEmail('e2e.dup');
-    const reg = await request.post('/api/auth/register', { data: { name: 'First User', email, password: PASSWORD } });
+    const reg = await request.post('/api/auth/register', { data: { name: 'First User', email, password: PASSWORD, ageConfirmed: true, acceptTerms: true, acceptPrivacy: true } });
     expect(reg.status()).toBe(201);
 
     await page.goto('/login');
@@ -76,6 +76,8 @@ test.describe('accounts', () => {
     await page.getByPlaceholder('Enter your name').fill('Second User');
     await page.getByPlaceholder('Enter your email').fill(email);
     await page.getByPlaceholder('Enter Password').fill('Another-Password-1');
+    await page.getByLabel(/I confirm that I am 18 years of age or older/).check();
+    await page.getByLabel(/I have read and accept the/).check();
     await page.getByRole('button', { name: 'Create account' }).click();
     await expect(page.locator('.error')).toContainText(/already exists/i, { timeout: 10_000 });
     await expect(page).toHaveURL(/\/login/);
@@ -158,7 +160,7 @@ test.describe('accounts', () => {
     await expect(page.locator('.error')).toContainText(/do not match/i, { timeout: 10_000 });
 
     // The same email can register again and starts with empty progress.
-    const again = await request.post('/api/auth/register', { data: { name: 'Fresh Start', email, password: PASSWORD } });
+    const again = await request.post('/api/auth/register', { data: { name: 'Fresh Start', email, password: PASSWORD, ageConfirmed: true, acceptTerms: true, acceptPrivacy: true } });
     expect(again.status()).toBe(201);
     const body = await again.json();
     const data = await request.get('/api/data', { headers: { Authorization: 'Bearer ' + body.token } });

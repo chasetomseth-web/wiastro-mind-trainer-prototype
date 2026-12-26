@@ -54,7 +54,13 @@ export async function api(path, { method = 'GET', body, keepalive = false } = {}
     return { ok: false, status: 0, data: { error: e.message } };
   }
   let data = null;
-  const text = await res.text();
+  let text = '';
+  try {
+    text = await res.text();
+  } catch (e) {
+    // The page may navigate away while the response body is still arriving.
+    return { ok: false, status: 0, data: { error: 'Could not reach the server. Check your connection and try again.' } };
+  }
   if (text) {
     try { data = JSON.parse(text); } catch (e) { data = { error: text }; }
   }

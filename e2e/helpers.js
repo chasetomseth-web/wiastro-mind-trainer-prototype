@@ -55,6 +55,8 @@ export async function registerViaUi(page, { name = NAME, email = uniqueEmail(), 
   await page.getByPlaceholder('Enter your name').fill(name);
   await page.getByPlaceholder('Enter your email').fill(email);
   await page.getByPlaceholder('Enter Password').fill(password);
+  await page.getByLabel(/I confirm that I am 18 years of age or older/).check();
+  await page.getByLabel(/I have read and accept the/).check();
   await page.getByRole('button', { name: 'Create account' }).click();
   await page.waitForURL(/\/welcome/, { timeout: 20_000 });
   return { email, password, name };
@@ -87,7 +89,7 @@ export function testClientIp() {
 export async function apiRegister(request, email, password = PASSWORD, name = NAME) {
   return request.post('/api/auth/register', {
     headers: { 'CF-Connecting-IP': testClientIp() },
-    data: { name, email, password },
+    data: { name, email, password, ageConfirmed: true, acceptTerms: true, acceptPrivacy: true },
   });
 }
 

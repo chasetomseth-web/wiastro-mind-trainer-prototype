@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, Navigate, useNavigate } from 'react-router-dom';
 import { useApp } from './store.jsx';
 import { LegalFooterLinks } from './LegalPages.jsx';
 import Icon from './Icon.jsx';
@@ -44,6 +44,8 @@ export function LoginPage() {
   const [email, setEmail] = useState('');
   const [pass, setPass] = useState('');
   const [show, setShow] = useState(false);
+  const [ageOk, setAgeOk] = useState(false);
+  const [termsOk, setTermsOk] = useState(false);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
 
@@ -52,10 +54,18 @@ export function LoginPage() {
   const submit = async (e) => {
     e.preventDefault();
     setError('');
+    if (mode === 'register' && !ageOk) {
+      setError('WiAstro Mind Trainer is for adults aged 18 and older. Confirm that you are 18 or older to create an account.');
+      return;
+    }
+    if (mode === 'register' && !termsOk) {
+      setError('Please accept the Terms of Service and Privacy Policy to create an account.');
+      return;
+    }
     setBusy(true);
     let err;
     try {
-      err = mode === 'login' ? await login(email, pass) : await register(name, email, pass);
+      err = mode === 'login' ? await login(email, pass) : await register(name, email, pass, { ageConfirmed: ageOk, acceptTerms: termsOk, acceptPrivacy: termsOk });
     } catch (ex) {
       err = 'Something went wrong. Try again.';
     }
@@ -88,13 +98,22 @@ export function LoginPage() {
               <button type="button" className="showbtn" onClick={() => setShow((s) => !s)}>{show ? 'Hide password' : 'Show password'}</button>
             </div>
           </label>
+          {mode === 'register' && (
+            <fieldset className="consent-set">
+              <legend>Before you create an account</legend>
+              <label className="checkfield">
+                <input type="checkbox" checked={ageOk} onChange={(e) => { setAgeOk(e.target.checked); setError(''); }} />
+                <span><b>I confirm that I am 18 years of age or older.</b> WiAstro is for adults in the United States and Canada. This is a self-reported confirmation, not an identity check.</span>
+              </label>
+              <label className="checkfield">
+                <input type="checkbox" checked={termsOk} onChange={(e) => { setTermsOk(e.target.checked); setError(''); }} />
+                <span>I have read and accept the <Link to="/terms">Terms of Service</Link> and the <Link to="/privacy">Privacy Policy</Link>.</span>
+              </label>
+              <p className="muted small">Under 18? Please do not create an account. See the <Link to="/childrens-privacy">Children&apos;s Privacy Policy</Link> for more information.</p>
+            </fieldset>
+          )}
           {error && <div className="error" role="alert">{error}</div>}
           <button type="submit" className="btn primary full" disabled={busy || status === 'loading'}>{busy ? 'Please wait…' : mode === 'login' ? 'Log in' : 'Create account'}</button>
-          {mode === 'register' && (
-            <p className="muted small" style={{ marginTop: 12 }}>
-              By creating an account, you agree to our <Link to="/terms" style={{ textDecoration: 'underline' }}>Terms of Service</Link> and <Link to="/privacy" style={{ textDecoration: 'underline' }}>Privacy Policy</Link>.
-            </p>
-          )}
         </form>
         <p className="switchline">
           {mode === 'login' ? "Don't have an account? " : 'Already have an account? '}
@@ -107,6 +126,63 @@ export function LoginPage() {
         <Link to="/forgot-password">Forgotten your password?</Link>
       </div>
       <p className="muted small">Your account is stored on the WIASTRO server, so your progress follows you to any device.</p>
+    </AuthShell>
+  );
+}
+
+// Existing accounts that registered before age and policy acceptance existed,
+// or accounts whose accepted policy version is old, confirm here before using the app.
+export function AgeConfirmationPage() {
+  const { user, data, confirmAge, status } = useApp();
+  const nav = useNavigate();
+  const [ageOk, setAgeOk] = useState(false);
+  const [termsOk, setTermsOk] = useState(false);
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  const nextPath = () => (data && data.setup && data.setup.done ? '/app' : '/welcome');
+
+  if (status === 'ready' && !user) return <Navigate to="/login" replace />;
+  if (status === 'ready' && user && !user.needsPolicyAcceptance) return <Navigate to={nextPath()} replace />;
+
+  const submit = async (e) => {
+    e.preventDefault();
+    setError('');
+    if (!ageOk) { setError('WiAstro Mind Trainer is for adults aged 18 and older. Confirm that you are 18 or older to continue.'); return; }
+    if (!termsOk) { setError('Please accept the Terms of Service and Privacy Policy to continue.'); return; }
+    setBusy(true);
+    const err = await confirmAge({ ageConfirmed: ageOk, acceptTerms: termsOk, acceptPrivacy: termsOk });
+    setBusy(false);
+    if (err) setError(err);
+    else nav(nextPath(), { replace: true });
+  };
+
+  return (
+    <AuthShell>
+      <div className="authcard">
+        <h2>Confirm your age and policies</h2>
+        <p className="muted">WiAstro Mind Trainer is for adults aged 18 and older in the United States and Canada. Before you continue, confirm your age and accept the current Terms of Service and Privacy Policy.</p>
+        {user && user.accountSuspended ? (
+          <div className="notice" role="status">Your account is suspended. Email support@wiastro.com to appeal within 30 days.</div>
+        ) : (
+          <form onSubmit={submit}>
+            <fieldset className="consent-set">
+              <legend>Required confirmations</legend>
+              <label className="checkfield">
+                <input type="checkbox" checked={ageOk} onChange={(e) => setAgeOk(e.target.checked)} />
+                <span><b>I confirm that I am 18 years of age or older.</b> This is a self-reported confirmation. WiAstro does not independently verify age or identity.</span>
+              </label>
+              <label className="checkfield">
+                <input type="checkbox" checked={termsOk} onChange={(e) => setTermsOk(e.target.checked)} />
+                <span>I have read and accept the <Link to="/terms">Terms of Service</Link> and the <Link to="/privacy">Privacy Policy</Link> (version dated 25 December 2026).</span>
+              </label>
+            </fieldset>
+            {error && <div className="error" role="alert">{error}</div>}
+            <button type="submit" className="btn primary full" disabled={busy || status === 'loading'}>{busy ? 'Saving…' : 'Confirm and continue'}</button>
+          </form>
+        )}
+        <p className="muted small">We record the date and time of this confirmation, and the policy version you accepted. We do not collect identity documents.</p>
+      </div>
     </AuthShell>
   );
 }

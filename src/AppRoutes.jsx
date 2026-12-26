@@ -1,7 +1,7 @@
 import React, { Suspense, lazy } from 'react';
 import { Route, Routes } from 'react-router-dom';
 import { AppProvider } from './store.jsx';
-import { LoginPage, ForgotPasswordPage } from './AuthPages.jsx';
+import { LoginPage, ForgotPasswordPage, AgeConfirmationPage } from './AuthPages.jsx';
 import Loading from './Loading.jsx';
 import './appTheme.css';
 import './appThemeAudit.css';
@@ -23,6 +23,8 @@ export default function AppRoutes() {
     <AppProvider>
       <Routes>
         <Route path="/login" element={<LoginPage />} />
+        <Route path="/age-confirmation" element={<AgeConfirmationPage />} />
+        <Route path="/app/age-confirmation" element={<AgeConfirmationPage />} />
         <Route path="/forgot-password" element={<ForgotPasswordPage />} />
         <Route path="/reset-password" element={<Suspense fallback={<Loading />}><ResetPasswordPage /></Suspense>} />
         <Route path="/verify-email" element={<Suspense fallback={<Loading />}><VerifyEmailPage /></Suspense>} />

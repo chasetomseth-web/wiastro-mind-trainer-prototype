@@ -10,6 +10,8 @@ import {
 } from './stripe.js';
 import { recordOp, trackEmail, sanitizeText, sanitizeRoute } from './ops.js';
 import { buildInsights } from './insights.js';
+import { handlePhase9, assertRegistrationAcceptance, cleanupUserCommunity, buildAccountExport, LEGAL_VERSIONS, AGE_METHOD } from './phase9.js';
+import { syncRankedSessions } from './ranked.js';
 
 const SESSION_DAYS = 30;
 const VERIFY_HOURS = 24;
@@ -101,6 +103,16 @@ function publicUser(row) {
     subscriptionInterval: row.subscription_interval || null,
     currentPeriodEnd: row.current_period_end || null,
     cancelAtPeriodEnd: !!row.cancel_at_period_end,
+    ageConfirmed: !!row.age_confirmed,
+    ageConfirmedAt: row.age_confirmed_at || null,
+    ageMethod: row.age_method || null,
+    termsVersion: row.terms_version || null,
+    termsAcceptedAt: row.terms_accepted_at || null,
+    privacyVersion: row.privacy_version || null,
+    privacyAcceptedAt: row.privacy_accepted_at || null,
+    needsPolicyAcceptance: !row.age_confirmed || String(row.terms_version || '') !== LEGAL_VERSIONS.terms || String(row.privacy_version || '') !== LEGAL_VERSIONS.privacy,
+    accountSuspended: row.account_status === 'suspended',
+    communitySuspended: !!row.community_suspended,
   };
 }
 
@@ -133,6 +145,9 @@ async function currentSession(request, env) {
 async function requireUser(request, env) {
   const s = await currentSession(request, env);
   if (!s) throw new HttpError(401, 'You must log in first.');
+  if (s.user.account_status === 'suspended') {
+    throw new HttpError(403, 'Your account is suspended. Email support@wiastro.com to appeal within 30 days.', { code: 'account_suspended' });
+  }
   return s;
 }
 
@@ -206,6 +221,7 @@ async function register(request, env) {
   if (!EMAIL_RE.test(email) || email.length > 254) throw new HttpError(400, 'Please enter a valid email address.');
   const pwErr = validPassword(password);
   if (pwErr) throw new HttpError(400, pwErr);
+  assertRegistrationAcceptance(body, HttpError);
   const existing = await env.DB.prepare('SELECT id FROM users WHERE email = ?').bind(email).first();
   if (existing) throw new HttpError(409, 'An account with that email already exists.');
 
@@ -213,8 +229,8 @@ async function register(request, env) {
   const stamp = now();
   const passwordHash = await hashPassword(password);
   try {
-    await env.DB.prepare('INSERT INTO users (id, email, name, password_hash, role, plan, email_verified, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)')
-      .bind(id, email, name, passwordHash, 'user', 'free', 0, stamp, stamp).run();
+    await env.DB.prepare('INSERT INTO users (id, email, name, password_hash, role, plan, email_verified, created_at, updated_at, age_confirmed, age_confirmed_at, age_method, terms_version, terms_accepted_at, privacy_version, privacy_accepted_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?, ?, ?, ?)')
+      .bind(id, email, name, passwordHash, 'user', 'free', 0, stamp, stamp, stamp, AGE_METHOD, LEGAL_VERSIONS.terms, stamp, LEGAL_VERSIONS.privacy, stamp).run();
   } catch (e) {
     throw new HttpError(409, 'An account with that email already exists.');
   }
@@ -238,6 +254,9 @@ async function login(request, env) {
   // One message for both cases, so the reply does not reveal which emails exist.
   if (!row || !(await verifyPassword(password, row.password_hash))) {
     throw new HttpError(401, 'That email and password do not match a WIASTRO account.');
+  }
+  if (row.account_status === 'suspended') {
+    throw new HttpError(403, 'Your account is suspended. Email support@wiastro.com to appeal within 30 days.', { code: 'account_suspended' });
   }
   const { token, expires } = await createSession(request, env, row);
   return json(request, env, { user: publicUser(row), expires, token, emailConfigured: emailConfigured(env) }, 200, {
@@ -389,7 +408,8 @@ async function deleteAccount(request, env) {
       throw new HttpError(502, 'We could not cancel your subscription, so the account was not deleted. Try again in a moment, or email support@wiastro.com.');
     }
   }
-  // Sessions, tokens and progress rows go with the user row (ON DELETE CASCADE).
+  // Community, leaderboard, sessions and progress rows are removed with the account.
+  await cleanupUserCommunity(env, user.id);
   await env.DB.prepare('DELETE FROM sessions WHERE user_id = ?').bind(user.id).run();
   await env.DB.prepare('DELETE FROM email_tokens WHERE user_id = ?').bind(user.id).run();
   await env.DB.prepare('DELETE FROM user_data WHERE user_id = ?').bind(user.id).run();
@@ -400,10 +420,14 @@ async function deleteAccount(request, env) {
 async function exportAccount(request, env) {
   const { user } = await requireUser(request, env);
   const row = await env.DB.prepare('SELECT data, version, updated_at FROM user_data WHERE user_id = ?').bind(user.id).first();
+  const extra = await buildAccountExport(env, user);
   const payload = {
     exportedAt: now(),
     user: publicUser(user),
     progress: row ? { version: row.version, updatedAt: row.updated_at, data: JSON.parse(row.data) } : null,
+    consents: extra.consents,
+    community: extra.community,
+    leaderboard: extra.leaderboard,
   };
   const filename = `wiastro-export-${user.email.replace(/[^a-z0-9]/gi, '_')}.json`;
   return new Response(JSON.stringify(payload, null, 2), {
@@ -797,6 +821,7 @@ async function putData(request, env) {
   }
   const saved = await env.DB.prepare('SELECT version FROM user_data WHERE user_id = ?').bind(user.id).first();
   if (!saved || saved.version !== nextVersion) return conflictReply(request, env, user.id);
+  try { await syncRankedSessions(env, user.id, data); } catch (e) { /* progress save must succeed even if ranking sync fails */ }
   return json(request, env, { ok: true, version: nextVersion, updatedAt: stamp });
 }
 
@@ -808,6 +833,7 @@ async function importLocal(request, env) {
   if (row) return json(request, env, { imported: false, version: row.version, reason: 'Cloud data already exists.' }, 200);
   await assertProgramEntitlement(env, user, data, null);
   await env.DB.prepare('INSERT INTO user_data (user_id, data, version, updated_at) VALUES (?, ?, 1, ?)').bind(user.id, text, now()).run();
+  try { await syncRankedSessions(env, user.id, data); } catch (e) { /* ranking sync is best effort */ }
   return json(request, env, { imported: true, version: 1 });
 }
 
@@ -1019,6 +1045,14 @@ export async function handleRequest(request, env) {
     return new Response(null, { status: 204, headers: corsHeaders(request, env) });
   }
   try {
+    const phase9 = await handlePhase9(request, env, {
+      path, method, url, HttpError,
+      readJson: () => readJson(request),
+      json: (body, status = 200, headers = {}) => json(request, env, body, status, headers),
+      rateLimit, requireUser, requireAdmin, currentSession, recordOp, sendEmail, trackEmail,
+      emailConfigured, sanitizeText, publicUser, now, addMs, newId,
+    });
+    if (phase9) return phase9;
     if (path === '/api/health' && method === 'GET') {
       const row = await env.DB.prepare('SELECT 1 AS ok').first();
       return json(request, env, {

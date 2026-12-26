@@ -9,6 +9,7 @@ import {
   ForYouPage, ArticlePage, CoachPage, AccountPage, NotFoundPage,
 } from './pages.jsx';
 import { WorkoutsPage, WorkoutSessionPage, ProgramPage } from './TrainingPages.jsx';
+import { CommunityPage, LeaderboardsPage, PublicProfilePage, CommunitySettingsPage, ModerationPage, CommunityGuidelinesPage } from './CommunityPages.jsx';
 import { SkillAssessmentPage } from './AssessmentPage.jsx';
 import {
   WelcomePage, PlanPage, PersonalizePage, PremiumPage, PremiumThanksPage, FitTestPage,
@@ -23,6 +24,9 @@ function Protected({ children }) {
   const loc = useLocation();
   if (status === 'loading') return <Loading />;
   if (!user) return <Navigate to="/login" replace />;
+  // Adults must confirm age and accept current policies before any app feature,
+  // including existing accounts created before age confirmation existed.
+  if (user.needsPolicyAcceptance) return <Navigate to="/age-confirmation" replace />;
   // /welcome stays visible while the quick setup is unfinished.
   if (!(data.setup && data.setup.done) && !SETUP_OPEN.includes(loc.pathname)) {
     return <Navigate to="/welcome" replace />;
@@ -67,6 +71,12 @@ const PAGES = [
   ['discover/:slug', <ArticlePage />],
   ['for-you', <ForYouPage />],
   ['coach', <CoachPage />],
+  ['community', <CommunityPage />],
+  ['community/settings', <CommunitySettingsPage />],
+  ['community/guidelines', <CommunityGuidelinesPage />],
+  ['community/u/:userId', <PublicProfilePage />],
+  ['leaderboards', <LeaderboardsPage />],
+  ['moderation', <ModerationPage />],
   ['account', <AccountPage />],
 ];
 

@@ -97,6 +97,7 @@ export async function playTrack(page, stopCheck) {
   await expect(canvas).toBeVisible();
   for (let i = 0; i < 12; i++) {
     if (await done(page)) return;
+    await canvas.scrollIntoViewIfNeeded();
     const box = await canvas.boundingBox();
     if (!box) break;
     await page.mouse.click(box.x + box.width * 0.5, box.y + box.height * 0.5);

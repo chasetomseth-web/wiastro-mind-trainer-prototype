@@ -42,6 +42,7 @@ function testEnv(extra = {}) {
 }
 
 async function call(e, method, path, { body, headers: extra, raw } = {}) {
+  if (path === '/api/auth/register' && body && body.ageConfirmed === undefined) body = { ...body, ageConfirmed: true, acceptTerms: true, acceptPrivacy: true };
   const headers = { ...(extra || {}) };
   if (body !== undefined) headers['Content-Type'] = 'application/json';
   const res = await handleRequest(new Request(BASE + path, {

@@ -24,6 +24,7 @@ const GAME_LEVEL = (data, slug) => (data.gameStats[slug] && data.gameStats[slug]
 const NAV = [
   ['Home', '/app', true],
   ['Train', '/app/train'],
+  ['Community', '/app/community'],
   ['Progress', '/app/progress'],
   ['Learn', '/app/learn'],
   ['Discover', '/app/discover'],
@@ -93,6 +94,9 @@ export function AppLayout() {
                 <Link to="/app/account" onClick={() => setMenu(false)}>Account settings</Link>
                 <Link to="/app/profile" onClick={() => setMenu(false)}>Brain profile</Link>
                 <Link to="/app/achievements" onClick={() => setMenu(false)}>Trophies</Link>
+                <Link to="/app/leaderboards" onClick={() => setMenu(false)}>Leaderboards</Link>
+                <Link to="/app/community/settings" onClick={() => setMenu(false)}>Community &amp; privacy</Link>
+                {user.role === 'admin' && <Link to="/app/moderation" onClick={() => setMenu(false)}>Moderation</Link>}
                 <button onClick={async () => { await logout(); nav('/login'); }}>Log out</button>
               </div>
             )}
@@ -569,9 +573,11 @@ export function GamePage() {
           {result.newBest && <p className="pill">Previous best was {result.prevBest} points. You set a new personal best.</p>}
           <div className="row gap wrap">
             <button className="btn primary" onClick={begin}>Play again</button>
+            <Link className="btn ghost" to="/app/community?compose=session">Share this result</Link>
             <Link className="btn ghost" to="/app/games">Back to library</Link>
             <Link className="btn ghost" to="/app/analytics">See the numbers</Link>
           </div>
+          <p className="muted small">Sharing is optional. Only the result you choose becomes public; your email, assessments and private history stay private.</p>
           <p className="muted small">Scores here measure your performance on this task only. They are not a clinical assessment and do not by themselves show a change in general intelligence.</p>
         </div>
       )}
@@ -861,7 +867,9 @@ export function ProgressPage() {
     ['/app/profile', 'Brain profile', 'See how you are performing across 12 brain skills, and where your strengths are.'],
     ['/app/analytics', 'Performance analytics', 'Your training history, trends, and how your scores change over time.'],
     ['/app/achievements', 'Trophies', 'The fifteen trophies, and which ones you have earned from real training.'],
-    ['/app/rankings', 'Challenges', 'Your personal challenge scores, targets and best results. Global leaderboards are not built yet.'],
+    ['/app/rankings', 'Challenges', 'Your personal challenge scores, targets and best results.'],
+    ['/app/leaderboards', 'Leaderboards', 'See how your validated training sessions rank by period, skill and exercise. Participation is voluntary.'],
+    ['/app/community', 'Community', 'Share chosen results and milestones, follow other members and celebrate progress.'],
   ];
   return (
     <div className="page">
@@ -1340,7 +1348,7 @@ export function RankingsPage() {
           </tbody>
         </table>
         <p className="muted small">Daily challenges use rounds from today. Weekly challenges use rounds from the last 7 days. The best score from the challenge game is compared with the target. Meeting a target earns the Challenge Met trophy.</p>
-        <p className="muted small">This page shows only your own results. Global leaderboards, friends and ranking against other players are not built yet. No made-up players or positions are shown.</p>
+        <p className="muted small">This page shows your personal challenge results. For rankings against other participating members, open <Link to="/app/leaderboards">Leaderboards</Link>. Participation is opt-in, and no made-up players or positions are shown.</p>
       </div>
     </div>
   );
@@ -1829,6 +1837,18 @@ export function AccountPage() {
       <PageHead kicker="ACCOUNT" title="Account settings" sub="Your details, password, training settings and plan." />
 
       <div className="card">
+        <div className="cardhead"><h2>Age and policy acceptance</h2></div>
+        <p className="muted small">WiAstro is for adults aged 18 and older. Age confirmation is self-reported, not independently verified.</p>
+        <div className="kvlist">
+          <div><span>Age confirmation</span><strong>{user.ageConfirmed ? `Confirmed 18+ on ${fmt(user.ageConfirmedAt)} (self-reported)` : 'Not confirmed'}</strong></div>
+          <div><span>Terms accepted</span><strong>{user.termsAcceptedAt ? `Version ${user.termsVersion || 'current'} on ${fmt(user.termsAcceptedAt)}` : 'Not accepted'}</strong></div>
+          <div><span>Privacy Policy accepted</span><strong>{user.privacyAcceptedAt ? `Version ${user.privacyVersion || 'current'} on ${fmt(user.privacyAcceptedAt)}` : 'Not accepted'}</strong></div>
+        </div>
+        {user.needsPolicyAcceptance && <p><Link className="btn primary sm" to="/age-confirmation">Review and confirm</Link></p>}
+        <p className="muted small">Control your public display name, profile visibility, leaderboard participation and optional marketing permission in <Link to="/app/community/settings">Community &amp; privacy settings</Link>. Your email and private training data are never shown publicly.</p>
+      </div>
+
+      <div className="card">
         <div className="cardhead"><h2>Your details</h2><span className="muted small">{sync.state === 'saving' ? 'Saving…' : 'All changes saved'}</span></div>
         <form onSubmit={saveName}>
           <label className="field">
@@ -1919,7 +1939,7 @@ export function AccountPage() {
         <h2>Your data</h2>
         <p className="muted small">Your progress is saved to your WIASTRO account on the server, so it follows you to any device.</p>
         <h3>Export my data</h3>
-        <p className="muted small">Download a JSON file with your account details and all your training progress.</p>
+        <p className="muted small">Download a JSON file with your account details, consent records, community content you created and all your training progress.</p>
         {exportErr && <div className="error">{exportErr}</div>}
         <button className="btn ghost sm" onClick={doExport}>Download my data</button>
         <h3 style={{ marginTop: 18 }}>Beta feedback</h3>

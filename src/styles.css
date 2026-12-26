@@ -751,3 +751,15 @@ h1, h2, h3, h4, p, li, a, button, label, strong, td, th { overflow-wrap: break-w
   .gamepage .statgrid.game-stats .stat b { font-size: 22px; margin: 3px 0 1px; }
   .gamepage .statgrid.game-stats .stat em { font-size: 11px; line-height: 1.3; display: block; }
 }
+
+/* Phase 9 consent controls on registration and age confirmation. */
+.consent-set { border: 1px solid var(--border); border-radius: 12px; padding: 12px 14px; margin: 2px 0 14px; background: var(--card); }
+.consent-set legend { font-size: 13px; font-weight: 600; padding: 0 6px; }
+.checkfield { display: flex; align-items: flex-start; gap: 10px; font-size: 13px; line-height: 1.45; margin: 8px 0; cursor: pointer; }
+.checkfield input[type="checkbox"] { width: 18px; height: 18px; min-width: 18px; margin-top: 1px; accent-color: var(--accent); }
+.checkfield a { color: var(--accent); text-decoration: underline; }
+.consent-set .muted a { color: var(--accent); text-decoration: underline; }
+.kvlist { display: grid; gap: 8px; margin: 10px 0; }
+.kvlist > div { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; border-bottom: 1px solid var(--border); padding-bottom: 7px; font-size: 13px; }
+.kvlist span { color: var(--muted); }
+.kvlist strong { font-weight: 600; text-align: right; }

@@ -125,6 +125,7 @@ describe('legal and support pages', () => {
     expect(auth).toContain('to="/terms"');
     expect(auth).toContain('to="/privacy"');
     expect(auth).toContain('LegalFooterLinks');
-    expect(auth).toMatch(/By creating an account, you agree to our/);
+    expect(auth).toContain('I confirm that I am 18 years of age or older');
+    expect(auth).toMatch(/I have read and accept the/);
   });
 });

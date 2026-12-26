@@ -692,8 +692,16 @@ export function AppProvider({ children }) {
     return null;
   };
 
-  const register = async (name, mail, pass) => {
-    const res = await api('/api/auth/register', { method: 'POST', body: { name, email: mail, password: pass } });
+  const register = async (name, mail, pass, acceptance = {}) => {
+    // Age confirmation and policy acceptance are explicit. The server stores
+    // the self-reported confirmation and policy versions with timestamps.
+    const body = {
+      name, email: mail, password: pass,
+      ageConfirmed: !!acceptance.ageConfirmed,
+      acceptTerms: !!acceptance.acceptTerms,
+      acceptPrivacy: !!acceptance.acceptPrivacy,
+    };
+    const res = await api('/api/auth/register', { method: 'POST', body });
     if (!res.ok) return res.data.error || 'Could not create the account. Try again.';
     if (typeof res.data.emailConfigured === 'boolean') setEmailConfigured(res.data.emailConfigured);
     setAuthToken(res.data.token || null);
@@ -707,6 +715,17 @@ export function AppProvider({ children }) {
     }
     setStatus('ready');
     window.__wiastroDevVerifyLink = res.data.devVerifyLink || null;
+    return null;
+  };
+
+  // Existing accounts confirm age and the current policies once. Age is self-reported
+  // (not independently verified); the server records the method and timestamps.
+  const confirmAge = async ({ ageConfirmed, acceptTerms, acceptPrivacy }) => {
+    const res = await api('/api/age/confirm', { method: 'POST', body: {
+      ageConfirmed: !!ageConfirmed, acceptTerms: !!acceptTerms, acceptPrivacy: !!acceptPrivacy,
+    } });
+    if (!res.ok) return res.data.error || 'Could not save your confirmation.';
+    applyUser(res.data.user);
     return null;
   };
 
@@ -810,6 +829,7 @@ export function AppProvider({ children }) {
     const prev = cur.gameStats[gameSlug] || { best: 0, sessions: 0, bestLevel: 0 };
     const newBest = score > prev.best;
     const setupStart = startLevelFor(cur);
+    const sessionId = newId('s');
     saveData((d) => {
       const baseStart = startLevelFor(d);
       const p = d.gameStats[gameSlug] || { best: 0, sessions: 0, bestLevel: 0 };
@@ -818,7 +838,7 @@ export function AppProvider({ children }) {
       const next = {
         ...d,
         sessions: [
-          { id: newId('s'), gameSlug, skill: game.skill, score, accuracy, minutes, level, finalLevel, startLevel, correct, total, medianMs, date: new Date().toISOString() },
+          { id: sessionId, gameSlug, skill: game.skill, score, accuracy, minutes, level, finalLevel, startLevel, correct, total, medianMs, date: new Date().toISOString() },
           ...d.sessions,
         ],
         gameStats: {
@@ -834,7 +854,7 @@ export function AppProvider({ children }) {
       };
       return awardTrophies(next);
     });
-    return { newBest: newBest && prev.sessions > 0, prevBest: prev.best, startLevel: prev.bestLevel || setupStart };
+    return { newBest: newBest && prev.sessions > 0, prevBest: prev.best, startLevel: prev.bestLevel || setupStart, sessionId };
   };
 
   // Fit-test baseline sessions use the live session fields. They never touch a game's
@@ -1315,7 +1335,7 @@ export function AppProvider({ children }) {
   const value = {
     status, user, data, derived, sync, emailConfigured,
     isPremium: !!user && (user.role === 'admin' || user.plan === 'premium'),
-    login, register, logout, verifyEmail, resendVerification, requestPasswordReset, resetPassword,
+    login, register, confirmAge, logout, verifyEmail, resendVerification, requestPasswordReset, resetPassword,
     updateName, changePassword, deleteAccount, exportData, refreshUser, updateReminders,
     recordSession, recordFitSession, recordSkillAssessment, noteRecentItem, toggleFavorite, markLesson, markArticle, reviewCard, addCoach, addDeck, updateSettings,
     saveSetup, savePersonalize, setFocus, saveFitTest, saveFitBaseline, saveTest,
