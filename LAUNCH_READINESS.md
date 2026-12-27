@@ -16,7 +16,7 @@ The application code, automated tests, content audit and production controls are
 | Unit, API, content, browser and device-emulation tests | Passed (see section 5) |
 | Production deployment of safe changes | Deployed: Worker `e974e8e8-d2a0-400c-9976-bab191efc3ba` (declined-checkout fix `ef4fa3e`); Pages `e4480d98-c4de-4f19-a809-b7cd133cb920`; live health shows payments off |
 | Stripe test-mode matrix | **Passed in test mode (26 Dec 2026); regression rerun passed 27 Dec 2026**; declined-checkout defect fixed (`ef4fa3e`); payments off again |
-| Real-mailbox email acceptance | **Blocked:** needs an owner-controlled inbox |
+| Real-mailbox email acceptance | **Passed 27 Dec 2026 (Gate 2)** — 9 real messages delivered; links, expiry, recovery, unsubscribe, moderation and rate limiting checked; no defect. Evidence: `docs/phase11-evidence/email-matrix.md` |
 | Legal review and owner approval of policy wording | **Open** |
 | Professional educational/psychology review | **Open** |
 | External uptime monitor, alert destination and off-site backups | **Open** |
@@ -30,20 +30,20 @@ Do not announce a public launch, send marketing email, activate paid subscriptio
 
 ## Phase 11 — Owner-assisted launch readiness (26 December 2026)
 
-Phase 11 turns every open blocker above into one ordered owner checklist: `docs/PHASE11_OWNER_CHECKLIST.md`. No new features and no homepage changes are in scope. The NO-GO recommendation still stands; Gate 1 is complete for test mode only and Gates 2–8 remain open.
+Phase 11 turns every open blocker above into one ordered owner checklist: `docs/PHASE11_OWNER_CHECKLIST.md`. No new features and no homepage changes are in scope. The NO-GO recommendation still stands; Gate 1 is complete for test mode only, Gate 2 (real-mailbox email acceptance) is complete, and Gates 3–8 remain open.
 
 | Gate | Status | Next action |
 |---|---|---|
 | 1. Stripe test-mode matrix | **Done in test mode (27 Dec 2026 rerun)** | 20-row matrix passed twice; declined-checkout defect fixed in `ef4fa3e` and verified in the rerun; test secrets removed and payments off. Live payments still need Gate 8 approval. Evidence: `docs/phase11-evidence/stripe-test-matrix.md`. |
-| 2. Real-mailbox email acceptance | **Next step, blocked on owner** | Owner provides an inbox they control. |
-| 3. Monitoring and alerts | Blocked on owner | Owner creates free uptime monitors and an alert mailbox; Freebuff sets `OPS_ALERT_EMAIL`. |
+| 2. Real-mailbox email acceptance | **Done (27 Dec 2026)** | All 9 messages delivered to Inbox; links, expiry, recovery, unsubscribe, moderation and rate limiting passed; no defect. Evidence: `docs/phase11-evidence/email-matrix.md`. |
+| 3. Monitoring and alerts | **Next step, blocked on owner** | Owner creates free uptime monitors and an alert mailbox; Freebuff sets `OPS_ALERT_EMAIL`. |
 | 4. Off-site encrypted backups | Blocked on owner | Owner chooses encrypted storage and retention; Freebuff runs export and restore drill. |
 | 5. Age assurance and moderation | Blocked on owner | Owner records age-assurance decision and names a moderator account. |
 | 6. Legal and professional review | Blocked on owner | Owner engages lawyer and content reviewer; Freebuff prepares the reviewer pack. |
 | 7. Safari/Edge/physical-device/screen-reader testing | Blocked on owner | Owner supplies devices/testers; Freebuff prepares script and fixes defects. |
 | 8. Beta, launch approval and live-payment approval | Blocked on owner | Owner invites testers and gives separate written approvals. |
 
-Production snapshot checked read-only on 26 December 2026: production `/api/health` returns `paymentsConfigured:false`, `paymentsEnabled:false`, `paymentsMode:"off"`; Worker secrets are `RESEND_API_KEY` and `REMINDER_SIGNING_KEY` only; production D1 has 0 users, 0 admins, 0 billing events, 0 Stripe events, 0 reports. Live releases are Worker `4c471c1f-51b4-4a29-b4a9-a7b6fda39410` and Pages `de07cb2d-8960-4dc8-a7bd-a01255ab6256`. Work one external dependency at a time; Gate 1 is the only setup request sent to the owner now.
+Production snapshot checked read-only on 26 December 2026: production `/api/health` returns `paymentsConfigured:false`, `paymentsEnabled:false`, `paymentsMode:"off"`; Worker secrets are `RESEND_API_KEY` and `REMINDER_SIGNING_KEY` only; production D1 has 0 users, 0 admins, 0 billing events, 0 Stripe events, 0 reports. Live releases are Worker `4c471c1f-51b4-4a29-b4a9-a7b6fda39410` and Pages `de07cb2d-8960-4dc8-a7bd-a01255ab6256`. Work one external dependency at a time; Gate 3 is the next setup request for the owner. Gates 1 and 2 are complete.
 
 ## 1. Completed functionality and audit results
 
@@ -52,7 +52,7 @@ The whole app was reviewed against the Phase 10 checklist. The 126 exercises, 16
 | Area | Result | Evidence |
 |---|---|---|
 | Registration, login, password reset, change password | Working; rate limited; reset signs out all sessions | `worker/test/api.test.js`; `e2e/accounts.spec.js` |
-| Email verification and resend | Working with Resend in production (already configured); dev links work locally | `worker/test/api.test.js`; local E2E; real-mailbox check still open |
+| Email verification, reset, reminders, unsubscribe and moderation notices | Working with Resend in production; real-mailbox Gate 2 acceptance passed 27 Dec 2026 | `worker/test/api.test.js`; local E2E; `docs/phase11-evidence/email-matrix.md` |
 | Account deletion and data export | Deletion removes account, progress, sessions, profile, posts, comments, reactions, follows, blocks, reports, rankings and badges; export includes consent records, profile, own posts/comments/reports/reactions/following, blocks and ranked summary, with no password hash or other members' emails | `worker/test/api.test.js`, `worker/test/phase9.test.js` |
 | Age confirmation and policy acceptance | Registration requires 18+ confirmation and Terms/Privacy acceptance; stored as self-attestation with version and timestamp; existing accounts without current acceptance are gated at `/age-confirmation`; community APIs block them | `worker/test/phase9.test.js`; `e2e/phase9.spec.js` |
 | 126 exercises / 16 engines / 502 content items | Content audit 0 errors, 0 warnings; all 16 engines play to completion | `scripts/phase9-content-audit.mjs`; `e2e/games.spec.js` |
@@ -101,7 +101,7 @@ Implemented and verified in code/tests:
 - Data integrity: compare-and-set progress versions with 409 merge conflict handling, payload size cap, server-side premium program gate, ranked-session validation and deduplication, account export/deletion cascades.
 - Error reporting and logging: sanitized `ops_events` (no emails/tokens/IPs/user ids), Worker JSON logs, `GET /api/admin/ops` for admins, browser `POST /api/client-errors`, email failure tracking, billing audit rows. Optional daily error digest added in Phase 10.
 - Cloudflare recovery and rollback: documented Worker versions/rollback, Pages deployments/rollback, D1 Time Travel and SQL export/restore procedure in `DEPLOY.md` and `docs/RUNBOOK.md`. A Phase 7 restore drill is recorded in `docs/phase7-evidence/restore-drill.md`.
-- Real mailbox (Resend) already verified on production for verification and reset email in an earlier phase; a fresh Phase 10 real-mailbox matrix is still recommended for reminders, moderation notices, resend and deleted-account login.
+- Real mailbox (Resend) acceptance for the full Phase 10 email set was completed on 27 December 2026 (Gate 2): verification, resend, reset, reminders, unsubscribe, moderation notice, rate limiting and deleted-account login. All 9 test messages arrived in the owner's Inbox and showed delivered in Resend; evidence is in `docs/phase11-evidence/email-matrix.md`.
 
 Still missing and owned by the owner:
 - External uptime monitor for `/api/health` and `https://app.wiastro.com` with down/recovery alerts.
@@ -176,7 +176,7 @@ Test-run notes:
 ### Launch-blocking (must close before public launch)
 
 1. Stripe test-mode matrix: **passed 26 December 2026; regression rerun passed 27 December 2026 after the declined-checkout fix `ef4fa3e`** (`docs/phase11-evidence/stripe-test-matrix.md`). Remaining payment items before live payments: owner confirms the 30-day money-back support process; replace/remove the saved test secret and roll the accidentally saved live keys.
-2. Real-mailbox acceptance with the owner's inbox for verification, resend, reset, reminders, unsubscribe, moderation notice and deleted-account login.
+2. Real-mailbox acceptance with the owner's inbox for verification, resend, reset, reminders, unsubscribe, moderation notice and deleted-account login — **passed 27 December 2026 (Gate 2)**; no defect found. Evidence: `docs/phase11-evidence/email-matrix.md`.
 3. Legal review of all nine policies, including the Phase 10 wording changes and effective date `2026-12-26`.
 4. Independent educational/psychology review of the 126 exercises and 502 content items.
 5. External uptime monitor, error alert destination and scheduled encrypted off-site backups with a restore test.
@@ -205,7 +205,7 @@ Test-run notes:
    - `PAYMENTS_ENABLED=true` only during the test window, then set `false`/remove it
    - Customer portal enabled (cancel, update card, invoices; return URL handled by API)
    - Do **not** set `ALLOW_LIVE_PAYMENTS` or a live key without separate written approval.
-2. **Owner mailbox for email acceptance:** an inbox you control and permission to use it for the Phase 8/9/10 email matrix (no new secret needed; production Resend is already configured). Reply to the assistant when ready so the tests can run.
+2. **Owner mailbox for email acceptance:** completed on 27 December 2026 (Gate 2) using the owner's inbox; no further action is needed for this item.
 3. **`OPS_ALERT_EMAIL`** (optional Worker variable, owner mailbox) to turn on the daily error digest. Non-secret; set in Cloudflare dashboard → Worker → Variables and Secrets.
 4. **Uptime/alert account:** a free HTTP monitor or Cloudflare notification rules for `https://wiastro-api-prod.chasetomseth.workers.dev/api/health` (expect 200 + `"ok":true`) and `https://app.wiastro.com` (expect 200), alerts to an owner-checked mailbox. Do not add a paid plan without approval.
 5. **Cloudflare error notifications:** enable the available Workers error notification for `wiastro-api-prod`, same mailbox.
@@ -276,7 +276,7 @@ This addendum records later work on the same day. The NO-GO recommendation above
 | Can-wait item 2: opt-in `FULL_PROGRAM=1` test | Fixed to use the free Memory Foundations program instead of the Premium-gated Word Power program (test-only change). Local run: 1 passed (15.3 min). | `e2e/program-full.spec.js`; `DEPLOY.md` record |
 | Homepage guest game: no cap, no guest note, simplified 10-play prompt | Commit `30c84fe`; CI run `51997325881` success; Pages deployment `968544fa-6835-4842-ac9b-35714b086f4d`; Worker/D1 unchanged. Guests keep playing through levels inside one play and can replay without limit. The note under the game is removed for guests. After 10 completed plays a one-time prompt asks "Want to try more games?" with a free sign-up link (`/login?mode=register`) and Keep playing, which continues play. Live verification: 62 desktop + 71 mobile checks passed, 0 console/page errors. | `DEPLOY.md` record; `e2e/landing.spec.js` |
 
-Still open (owner action): Stripe test-mode matrix, real-mailbox acceptance, legal and professional review, external uptime/alerting and off-site backups, age assurance decision, named moderator/appeals process, Safari/Edge/physical-device/screen-reader testing, and explicit owner approval for launch and for live payments.
+Still open (owner action): legal and professional review, external uptime/alerting and off-site backups, age assurance decision, named moderator/appeals process, Safari/Edge/physical-device/screen-reader testing, and explicit owner approval for launch and for live payments. Stripe test-mode matrix and real-mailbox acceptance are complete.
 
 ### Phase 11 start — 26 December 2026
 
@@ -293,7 +293,7 @@ Still open (owner action): Stripe test-mode matrix, real-mailbox acceptance, leg
 - **Defect found in this first window (fixed 27 December 2026, see follow-up below):** after a declined Checkout, an `incomplete` Stripe subscription was stored as `past_due` while the account stayed free, and the Checkout Session remained open. A new checkout returned 409 and account deletion returned 502 until the Checkout Session expired. Fixed in `ef4fa3e`; see the follow-up section below.
 - **Cleanup:** all 5 test accounts deleted; Stripe test clock and all test customers deleted; D1 test rows removed (final counts: 0 users, 0 user_data, 0 sessions, 0 email_tokens, 0 billing_events, 0 stripe_events, 0 rate_limits; only older pre-window `ops_events` remain). Worker secrets `PAYMENTS_ENABLED`, `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `STRIPE_PRICE_MONTHLY`, `STRIPE_PRICE_YEARLY` deleted; remaining Worker secrets are `RESEND_API_KEY` and `REMINDER_SIGNING_KEY`.
 - **Final live state:** `/api/health` = `{"ok":true,"env":"production","emailConfigured":true,"paymentsConfigured":false,"paymentsEnabled":false,"paymentsMode":"off"}`; `/api/billing/config` = `configured:false`, `paymentsEnabled:false`, `mode:"off"`. Stripe test product, prices, webhook endpoint and portal configuration stay in **test mode only**; webhook endpoint is documented as test-only. No live Stripe resource was changed and no live payment was enabled.
-- **Still owner action:** roll the accidentally saved live keys; remove/replace the saved Freebuff test secret with a restricted `rk_test_...` key for future test windows; confirm the written 30-day money-back support process. Gate 1 is complete for test mode only; Gates 2–8 remain open. Next step: Gate 2 (real-mailbox email acceptance).
+- **Still owner action:** roll the accidentally saved live keys; remove/replace the saved Freebuff test secret with a restricted `rk_test_...` key for future test windows; confirm the written 30-day money-back support process. Gate 1 is complete for test mode only. Gate 2 was completed on 27 December 2026; the next open gate is Gate 3 (monitoring and alerts).
 
 ### Gate 1 follow-up — declined-checkout defect fixed and regression rerun (27 December 2026)
 
@@ -305,4 +305,14 @@ Still open (owner action): Stripe test-mode matrix, real-mailbox acceptance, leg
 - **Test-mode rerun:** the full 20-row matrix passed again on production with test keys only, including the fixed declined-retry, declined-deletion and abandoned double-checkout cases, plus forced cancel-failure deletion block. Evidence: `docs/phase11-evidence/stripe-test-matrix.md`.
 - **Test webhook replacement:** old test endpoint `we_1Ur4BaCn5wbftOmIfgCvpd0X` was deleted and replaced by `we_1Ur4rYCn5wbftOmIE0IN17Nv` at the same URL with the same 7 events (`livemode:false`) because the old signing secret was not stored; the new secret was written straight to the Worker. No live resource was touched.
 - **Cleanup and final state:** all 6 test accounts deleted; test clock and 5 test customers deleted; D1 final counts: `users` 0, `user_data` 0, `sessions` 0, `email_tokens` 0, `billing_events` 0, `stripe_events` 0, `rate_limits` 0 (only 46 older pre-window `ops_events` remain). Worker secrets `PAYMENTS_ENABLED`, `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `STRIPE_PRICE_MONTHLY`, `STRIPE_PRICE_YEARLY` deleted; remaining secrets are `RESEND_API_KEY` and `REMINDER_SIGNING_KEY`. Final `/api/health`: `{"ok":true,"env":"production","emailConfigured":true,"paymentsConfigured":false,"paymentsEnabled":false,"paymentsMode":"off"}`; `/api/billing/config`: `configured:false`, `paymentsEnabled:false`, `mode:"off"`.
-- **Not yet done:** live payments are not enabled and no live key was used. Owner actions still open: roll the accidentally saved live keys, replace/remove the saved test key, confirm the written 30-day money-back process. Next step: Gate 2 (real-mailbox email acceptance).
+- **Not yet done:** live payments are not enabled and no live key was used. Owner actions still open: roll the accidentally saved live keys, replace/remove the saved test key, confirm the written 30-day money-back process.
+
+### Gate 2 completed — real-mailbox email acceptance (27 December 2026)
+
+- **Owner inbox:** `wiastromindtrainer@gmail.com` (Gmail); throwaway test account `wiastromindtrainer+wiastro-test@gmail.com`; temporary admin `wiastromindtrainer+wiastro-admin@gmail.com` (promoted for the notice test only). Both accounts were deleted after the run.
+- **Delivery:** all 9 test messages arrived in the owner's Inbox from `WIASTRO <support@wiastro.com>` and showed **delivered** in the owner's Resend dashboard: 2 verification emails, 4 reset emails, 1 reminder, 1 moderation decision and 1 verification email for the temporary admin. The production Resend key is send-only, so delivery status was confirmed by the owner in the dashboard rather than through the API.
+- **Matrix:** `docs/PHASE8_OPERATIONS_AND_ACCEPTANCE.md` rows 1–13 plus the moderation notice and rate limiting passed. Verification, resend, expiry (simulated with an expired token in D1), used and superseded links, password reset and old-password rejection (401), reminder opt-in, one-off production reminder send (`candidates 1, sent 1, skipped 0, failed 0`), unsubscribe (`Reminders stopped`), moderation notice (reason and 30-day `support@wiastro.com` appeal address), account recovery/change password, deleted-account login (401) and old-session invalidation all behaved as specified.
+- **Method notes:** the owner reported the inbox placement and message contents and clicked the verification links. The owner did not complete the reset form, reminder checkbox or unsubscribe link in the UI; the assistant used the actual emailed reset link token and the actual emailed unsubscribe link against production, and enabled reminders through `PATCH /api/account`. The owner checked the Resend dashboard for delivery status.
+- **Defects:** none. No code, configuration or deployment change was made for Gate 2.
+- **Cleanup and final state:** both accounts deleted through `DELETE /api/account`; D1 final counts: `users` 0, `user_data` 0, `sessions` 0, `email_tokens` 0, `profiles` 0, `posts` 0, `comments` 0, `reports` 0, `moderation_actions` 0, `rate_limits` 0, `ops_events` 46 (pre-window baseline), `billing_events` 0, `stripe_events` 0. Final `/api/health`: `{"ok":true,"env":"production","emailConfigured":true,"paymentsConfigured":false,"paymentsEnabled":false,"paymentsMode":"off"}`. Live payments stayed off.
+- **Evidence:** `docs/phase11-evidence/email-matrix.md`. Next open gate: Gate 3 (monitoring and alerts), blocked on owner action.

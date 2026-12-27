@@ -29,7 +29,7 @@ Evidence from the production API on 25 December 2026:
 
 ## 2. Email validation (real mailbox)
 
-**Status: real-mailbox acceptance not run. Blocked on an authorized mailbox.** `RESEND_API_KEY` is set on production and `/api/health` reports `emailConfigured:true`. Automated tests cover token use, expiry, single use, resend limits, reminder consent and generic replies. Those tests do not prove real inbox delivery. No delivery claim is made.
+**Status: real-mailbox acceptance passed 27 December 2026 (Gate 2).** Using the owner-controlled inbox `wiastromindtrainer@gmail.com`, all 9 test messages arrived in Inbox from `WIASTRO <support@wiastro.com>` and showed **delivered** in the Resend dashboard: 2 verification emails, 4 reset emails, 1 reminder, 1 moderation decision and 1 verification email for the temporary admin. Verification, resend, expiry, used/older links, reset (old password 401, new password 200), reminder opt-in, unsubscribe ("Reminders stopped"), moderation notice (reason and 30-day appeal address), rate limiting, password recovery and deleted-account login (401) passed. No defect was found; no code or deployment change was needed. Test accounts and test data were removed. Full evidence: `docs/phase11-evidence/email-matrix.md`.
 
 ### Real-mailbox acceptance test (owner or approved tester)
 
@@ -37,25 +37,23 @@ Use a real mailbox you control; do not use `example.com` or a disposable address
 
 | # | Step | Expected result | Status |
 |---|---|---|---|
-| 1 | Register with the real address. | Account created; banner shows "Verify your email address." | Not run |
-| 2 | Check the inbox and spam folder. | Message from `WIASTRO <support@wiastro.com>` with a verify link arrives. Record delivery time and mail headers. | Not run |
-| 3 | Open the verify link. | Account shows **Verified**; banner disappears after reload. | Not run |
-| 4 | Open the same verify link again. | Rejected as used or not valid; no second verification change. | Not run |
-| 5 | Sign in, open Account and choose resend verification if shown, or request a new verification link in dev/test flow. | A new message arrives. Using the old verification link after a newer one was issued fails. | Not run |
-| 6 | Wait past the 24-hour verification link lifetime (or use a token older than 24 hours from the test setup). | Link is rejected as expired; account stays unverified. | Not run (time-dependent) |
-| 7 | Sign out and use **Forgotten your password?** with the real address. | Same generic success message appears; a reset message arrives. | Not run |
-| 8 | Open the reset link, set a new password. | Success message; old password fails (401); new password signs in. | Not run |
-| 9 | Repeat forgot-password with an unknown address and again with the real address while Resend is unavailable. | Same generic success message in all cases; no account-existence leak. Failures appear in `/api/admin/ops` and `ops_events`. | API tests pass; live real-mailbox check not run |
-| 10 | Repeat a reset link after it was used, and request a newer reset link before using the older one. | Used and older links are rejected. | Not run |
-| 11 | Sign in, turn on training reminders in Account, reload. | Setting persists. When the cron sends a reminder, the signed unsubscribe link opens without login and stops reminders. | Consent save covered by E2E; real delivery not run |
-| 12 | Account recovery path: sign in, change password, sign out, sign in with the new password; then delete the account and try to sign in again. | New password works; deleted account cannot sign in (401); old session has no user. | Recovery steps covered by E2E; real-mailbox portion not run |
-| 13 | Delete the test account and remove or archive test messages as needed. | Account deleted; no production test data remains. | Not run |
+| 1 | Register with the real address. | Account created; banner shows "Verify your email address." | **Passed** — 201, `emailVerified:false`, `emailSent:true`; email arrived in Inbox (banner not separately screenshotted). |
+| 2 | Check the inbox and spam folder. | Message from `WIASTRO <support@wiastro.com>` with a verify link arrives. Record delivery time and mail headers. | **Passed** — all 9 messages reported in Inbox from `WIASTRO <support@wiastro.com>`; Resend dashboard shows delivered. |
+| 3 | Open the verify link. | Account shows **Verified**; banner disappears after reload. | **Passed** — page showed "Your email address is verified."; `email_verified = 1`. |
+| 4 | Open the same verify link again. | Rejected as used or not valid; no second verification change. | **Passed** — reused and older verification links rejected with "That verification link is not valid or has expired." |
+| 5 | Sign in, open Account and choose resend verification if shown, or request a new verification link in dev/test flow. | A new message arrives. Using the old verification link after a newer one was issued fails. | **Passed** — resend returned 200; second verify email delivered; older link returned 400. |
+| 6 | Wait past the 24-hour verification link lifetime (or use a token older than 24 hours from the test setup). | Link is rejected as expired; account stays unverified. | **Passed** — a token with `expires_at` in the past returned 400; account stayed unverified. Expiry simulated in D1. |
+| 7 | Sign out and use **Forgotten your password?** with the real address. | Same generic success message appears; a reset message arrives. | **Passed** — 200 generic message; reset email delivered to Inbox. |
+| 8 | Open the reset link, set a new password. | Success message; old password fails (401); new password signs in. | **Passed** — actual emailed reset token returned 200; old password 401; new password 200. |
+| 9 | Repeat forgot-password with an unknown address and again with the real address while Resend is unavailable. | Same generic success message in all cases; no account-existence leak. Failures appear in `/api/admin/ops` and `ops_events`. | **Passed for enumeration/error check** — unknown address returned the same message; 0 email errors in the test window. Resend outage path covered by automated tests, not induced live. |
+| 10 | Repeat a reset link after it was used, and request a newer reset link before using the older one. | Used and older links are rejected. | **Passed** — used and superseded reset links both returned 400 "That reset link is not valid or has expired." |
+| 11 | Sign in, turn on training reminders in Account, reload. | Setting persists. When the cron sends a reminder, the signed unsubscribe link opens without login and stops reminders. | **Passed** — reminders persisted; one-off production cron sent 1 reminder; reminded arrived in Inbox; unsubscribe returned "Reminders stopped" and cleared `reminders_enabled`. |
+| 12 | Account recovery path: sign in, change password, sign out, sign in with the new password; then delete the account and try to sign in again. | New password works; deleted account cannot sign in (401); old session has no user. | **Passed** — password change 200, previous password 401, new password 200; deletion 200; deleted login 401; old session `user:null`. |
+| 13 | Delete the test account and remove or archive test messages as needed. | Account deleted; no production test data remains. | **Passed** — both test accounts deleted; D1 customer tables back to 0, `ops_events` back to 46 pre-window rows. |
 
 ### Owner actions required
 
-1. Provide access to a real mailbox or run rows 1–13 yourself and record the dates, inbox/spam result and any Resend dashboard errors.
-2. Confirm the Resend sending domain and `support@wiastro.com` sender are verified.
-3. If any message does not arrive, check Resend dashboard → Emails and `/api/admin/ops` (`email.failures24h`, `lastFailureAt`, `lastFailureRoute`).
+Completed on 27 December 2026: the owner supplied the test inbox, confirmed Inbox placement and message contents, and checked the Resend dashboard (all 9 test messages delivered). No further action is needed for this item. If a future message does not arrive, check Resend dashboard → Emails and `/api/admin/ops` (`email.failures24h`, `lastFailureAt`, `lastFailureRoute`).
 
 ## 3. Production monitoring and backups
 
@@ -84,7 +82,7 @@ Use a real mailbox you control; do not use `example.com` or a disposable address
 | Item | Needed from owner | Blocking what |
 |---|---|---|
 | Stripe test-mode prices, test key and webhook secret | Create in Stripe Test mode and save as Worker secrets/vars | Real payment matrix and Premium activation/removal through Stripe |
-| Real mailbox access | Run the 13-row email acceptance test or provide access | Email delivery claim |
+| Real mailbox access | Completed 27 December 2026 (Gate 2) | Email delivery claim closed; evidence `docs/phase11-evidence/email-matrix.md` |
 | Uptime monitor and alert destination | Create monitor/notification and provide destination | External downtime alerts |
 | Off-site backup destination | Choose storage and encryption | Scheduled off-site exports |
 | Written approval for live keys / `ALLOW_LIVE_PAYMENTS` | Explicit owner approval after test-mode validation | Any real payment |

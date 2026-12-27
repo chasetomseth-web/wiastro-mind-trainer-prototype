@@ -74,7 +74,7 @@ Source policies: `src/LegalPages.jsx` (nine published pages, effective 25 Decemb
 - [x] Moderation decision email when email sending is configured, with reason and 30-day appeal instructions.
 - [x] Community guidelines page is available to members.
 - [ ] Owner must name an admin, define response times and monitor appeals at support@wiastro.com.
-- [ ] Real mailbox acceptance for moderation emails is not complete.
+- [x] Real mailbox acceptance for moderation emails passed 27 December 2026 (Gate 2); evidence `docs/phase11-evidence/email-matrix.md`.
 
 ### Free, Premium and content ownership
 - [x] Free accounts can use community and leaderboard features.
@@ -263,7 +263,7 @@ If the owner or a lawyer decides that stronger age assurance is required, choose
 - No qualified lawyer has reviewed the policies, policies against state/provincial law, or this checklist.
 - No independent age or identity check exists.
 - Real Stripe test-mode checkout, portal and webhook flows are not validated. Live payments stay off.
-- Real-mailbox tests for verification, reset, reminders and moderation notices are not complete.
+- Real-mailbox tests for verification, reset, reminders and moderation notices passed 27 December 2026 (Gate 2); see `docs/phase11-evidence/email-matrix.md`.
 - External uptime monitoring, error alert destination and scheduled off-site backups are missing.
 - Manual screen-reader, physical iOS/Android and Safari/Edge testing are missing.
 - Automated moderation does not classify all text. Reports, rate limits and human review carry the policy rules.

@@ -4,7 +4,7 @@ Date: 26 December 2026
 Status: **NO-GO for public launch.** Live payments stay **off** (`paymentsEnabled:false`, `paymentsMode:"off"`).
 Companion report: `LAUNCH_READINESS.md`. No new features and no homepage redesign are in scope for Phase 11.
 
-This checklist turns the remaining launch blockers from `LAUNCH_READINESS.md` section 7 into one ordered list. Work one external dependency at a time. **Gate 1 (Stripe test mode) is complete for test mode only: matrix passed 26 December 2026, declined-checkout defect fixed in `ef4fa3e`, regression rerun passed 27 December 2026; live payments remain off.** Results: `docs/phase11-evidence/stripe-test-matrix.md`. The current step is **Gate 2 (real-mailbox email acceptance)**.
+This checklist turns the remaining launch blockers from `LAUNCH_READINESS.md` section 7 into one ordered list. Work one external dependency at a time. **Gate 1 (Stripe test mode) is complete for test mode only: matrix passed 26 December 2026, declined-checkout defect fixed in `ef4fa3e`, regression rerun passed 27 December 2026; live payments remain off.** Results: `docs/phase11-evidence/stripe-test-matrix.md`. **Gate 2 (real-mailbox email acceptance) is complete (27 December 2026): all 9 messages delivered to the owner's inbox, links and account-recovery checks passed, no code defect.** Results: `docs/phase11-evidence/email-matrix.md`. The current step is **Gate 3 (monitoring and alerts)**.
 
 Rules for every gate:
 - Never paste a secret API key, signing secret, password or token into chat, a code file or a document.
@@ -17,8 +17,8 @@ Rules for every gate:
 | # | Gate | Who can finish it | Status |
 |---|---|---|---|
 | 1 | Stripe test-mode integration and 20-row matrix | Owner creates Stripe test products, webhook, portal and saves 5 values; Freebuff runs the matrix and reports | **Done in test mode (27 Dec 2026 rerun)** — declined-checkout defect fixed (`ef4fa3e`) and rerun passed; payments off again |
-| 2 | Real-mailbox email acceptance | Owner provides an inbox they control; Freebuff runs the test account and records results | **Current step — blocked on owner** |
-| 3 | Monitoring and alerts (uptime, error digest, notifications) | Owner creates monitor/chooses mailbox; Freebuff configures `OPS_ALERT_EMAIL` and verifies | Blocked on owner |
+| 2 | Real-mailbox email acceptance | Owner provides an inbox they control; Freebuff runs the test account and records results | **Done (27 Dec 2026)** — 9 real messages delivered to Inbox; links, expiry, recovery, unsubscribe, moderation, rate limiting passed; no defect |
+| 3 | Monitoring and alerts (uptime, error digest, notifications) | Owner creates monitor/chooses mailbox; Freebuff configures `OPS_ALERT_EMAIL` and verifies | **Current step — blocked on owner** |
 | 4 | Off-site encrypted backups and restore test | Owner chooses storage/retention; Freebuff runs export and restore drill | Blocked on owner |
 | 5 | Age assurance decision and moderation staffing | Owner decides and names a moderator; Freebuff sets up the admin account and tests the flow | Blocked on owner |
 | 6 | Legal and professional review | Owner engages reviewers; Freebuff packages the review material and applies approved wording | Blocked on owner |
@@ -89,7 +89,9 @@ If you prefer not to use Stripe directly, this gate waits. No other gate is sent
 
 ---
 
-## Gate 2 — Real-mailbox email acceptance
+## Gate 2 — Real-mailbox email acceptance (completed 27 December 2026)
+
+**Status: completed 27 December 2026.** Real test mailbox `wiastromindtrainer@gmail.com` (plus-addresses for the throwaway test account and temporary admin). All 9 test messages — 2 verification, 4 reset, 1 reminder, 1 moderation decision and 1 admin verification — arrived in Inbox from `WIASTRO <support@wiastro.com>` and showed **delivered** in the owner's Resend dashboard. Verification, resend, expiry, used/older links, password reset and old-password rejection, reminder opt-in and unsubscribe, moderation notice (reason and 30-day appeal address), rate limiting, account recovery and deleted-account login all passed. No defect was found; no code change or deployment was needed. Test accounts and test data were removed; production is back to 0 users and payments remain off. Full evidence: `docs/phase11-evidence/email-matrix.md`.
 
 ### What is required
 An email inbox you control (not `example.com`) and your permission to use it for a test account and the email checks. No new secret: production Resend is configured and `emailConfigured:true`.
@@ -310,15 +312,15 @@ Triages and fixes defects with tests; runs the final production acceptance check
 
 ---
 
-## 9. Current production snapshot (26 December 2026, read-only checks)
+## 9. Current production snapshot (27 December 2026, after Gate 2)
 
 | Check | Result |
 |---|---|
 | Production `/api/health` | `{"ok":true,"env":"production","emailConfigured":true,"paymentsConfigured":false,"paymentsEnabled":false,"paymentsMode":"off"}` |
 | Dev `/api/health` | `{"ok":true,"env":"dev","emailConfigured":true,"paymentsConfigured":false,"paymentsEnabled":false,"paymentsMode":"off"}` |
 | Production Worker secrets | `RESEND_API_KEY`, `REMINDER_SIGNING_KEY` only. No Stripe secrets, no `OPS_ALERT_EMAIL`. |
-| Production D1 | 0 users, 0 admins, 0 billing events, 0 Stripe events, 0 reports, 46 sanitized ops events. |
-| Live releases | Worker `4c471c1f-51b4-4a29-b4a9-a7b6fda39410`; Pages `de07cb2d-8960-4dc8-a7bd-a01255ab6256`. |
+| Production D1 | 0 users, 0 admins, 0 sessions, 0 email tokens, 0 billing events, 0 Stripe events, 0 reports, 0 moderation actions, 0 rate limits, 46 pre-window sanitized ops events. |
+| Live releases | No deployment was made for Gate 2; Pages `968544fa-6835-4842-ac9b-35714b086f4d` (source `30c84fe`), Worker unchanged by Gate 2 (Gate 1 fix plus secret cleanup). |
 
 ## 10. Work the assistant continues without the owner
 
