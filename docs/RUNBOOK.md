@@ -104,8 +104,8 @@ strings from paths, then stores and logs the sanitized text. Client reports are 
 a user id or IP in storage. The endpoint returns `202 {ok:true}`; a failed report never breaks
 the app.
 
-**Optional error digest (Phase 10):** the daily cron can email a short error digest to the
-owner. Set the Worker variable `OPS_ALERT_EMAIL` to a mailbox the owner checks (production
+**Error digest (Phase 10 code; on since 27 December 2026):** the daily cron can email a short error digest to the
+owner. Production has `OPS_ALERT_EMAIL` set to `hello@wiastro.com` (Gate 3); the next 19:00 UTC cron run sends the first live digest. Set the Worker variable `OPS_ALERT_EMAIL` to a mailbox the owner checks (production
 already has `RESEND_API_KEY`). When set, the 19:00 UTC cron counts `level='error'` rows in
 `ops_events` newer than the last digest and sends one email with counts and sanitized routes
 (no emails, tokens or user data). It is gated to `ENVIRONMENT=production`; without the
@@ -115,10 +115,12 @@ cron retries. Set it from the Cloudflare dashboard (Worker → Settings → Vari
 or with `npx wrangler deploy -c worker/wrangler.toml --env production --var OPS_ALERT_EMAIL:owner@example.com`.
 The address is not a secret and is not stored in git.
 
-**Not configured:** no external error-tracking service (for example Sentry), no uptime pager
-and no `OPS_ALERT_EMAIL` on production as of 26 December 2026. Monitoring is Cloudflare
-Workers Logs plus the admin ops endpoint (and the digest if the variable is added). Add a
-pager or external synthetic check before relying on 24/7 alerting.
+**Monitoring and alerting (Gate 3, configured 27 December 2026):** external uptime monitoring
+runs on UptimeRobot (free plan) and Cloudflare Workers Observability Issues sends Worker error
+alerts. Both alert `hello@wiastro.com`, and `OPS_ALERT_EMAIL` is set to the same address on
+production. See “Phase 11 additions — monitoring and alerts” at the end of this file for monitor
+IDs, alert policy IDs and response steps. No external error-tracking service (for example
+Sentry) and no paid plan are in use.
 
 ## 4. Email delivery (Resend)
 
@@ -369,9 +371,11 @@ No paid service or external subscription was added in Phase 4. Use existing Clou
 - `GET https://wiastro-api-prod.chasetomseth.workers.dev/api/health` returns `ok`, `env`, `emailConfigured`, `paymentsConfigured`, `paymentsEnabled`, `paymentsMode`. Use it as the first check in any incident.
 - `GET https://app.wiastro.com` and `GET https://app.wiastro.com/privacy` should return 200 and the current asset hash in the HTML.
 
-### External uptime check (owner action, free tiers exist)
+### External uptime check (completed in Phase 11, 27 December 2026)
 
-No monitor is configured today. To add one without paid services, create a free uptime-monitor account (for example a free HTTP monitor plan) and watch:
+> **Completed (Gate 3):** UptimeRobot now monitors the API health endpoint, `https://app.wiastro.com` and `https://www.wiastro.com` every 5 minutes and alerts `hello@wiastro.com`. See “Phase 11 additions — monitoring and alerts” at the end of this file. The original Phase 4 instructions below are kept for history.
+
+No monitor was configured in Phase 4. To add one without paid services, create a free uptime-monitor account (for example a free HTTP monitor plan) and watch:
 
 1. `https://wiastro-api-prod.chasetomseth.workers.dev/api/health` expecting HTTP 200 and body containing `"ok":true`.
 2. `https://app.wiastro.com` expecting HTTP 200.
@@ -424,3 +428,38 @@ Point alerts at the support mailbox. Do not add a paid plan without owner approv
 - **Uptime and alerting:** still no external monitor or alert destination. Owner steps are in `docs/PHASE7_OPERATIONS_REVIEW.md` section 1.
 - **Email with a real mailbox:** completed 27 December 2026 (Gate 2) for verification, resend, reset, reminders, unsubscribe, moderation notice, rate limiting and deleted-account login. Results: `docs/phase11-evidence/email-matrix.md`.
 - **Resolved in Phase 8:** progress saves wait 400 ms after a change, but pending saves now flush with `keepalive` on `pagehide` and on `visibilitychange` when the tab becomes hidden. A fast reload or tab close no longer drops the newest change. Only one save request runs at a time, so saves cannot race each other with the same version number. See `docs/PHASE8_FINAL_RELEASE_REPORT.md`.
+
+## Phase 11 additions — monitoring and alerts (Gate 3, 27 December 2026)
+
+All alert mail goes to `hello@wiastro.com`. No paid plan or paid service was added. Live payments stay off.
+
+### What monitors and alerts exist
+
+| Service | Check | Interval | Alert to |
+|---|---|---|---|
+| UptimeRobot monitor `805174600` | `https://www.wiastro.com` HTTP 200 | 300 s | `hello@wiastro.com` (down and recovery) |
+| UptimeRobot monitor `805174609` | `https://wiastro-api-prod.chasetomseth.workers.dev/api/health` GET 200 | 300 s | `hello@wiastro.com` (down and recovery) |
+| UptimeRobot monitor `805174615` | `https://app.wiastro.com` HTTP 200 | 300 s | `hello@wiastro.com` (down and recovery) |
+| Cloudflare policy `3c0234d0203145f49d1fab10b8965345` | Workers Observability issue on `wiastro-api-prod` | first occurrence | `hello@wiastro.com` |
+| Daily digest (`OPS_ALERT_EMAIL`) | `ops_events` errors since last digest, 19:00 UTC cron | daily | `hello@wiastro.com` |
+
+- UptimeRobot account: `hello@wiastro.com`, plan FREE. Alert contact `9204254` is enabled for Up and Down on all monitors. The API health monitor must use `GET` (the Worker health route does not answer `HEAD`).
+- Cloudflare automation `8ae53b11-a14d-4566-876a-efa9f744746b` is scoped to service `wiastro-api-prod` and fires on the first occurrence. It is linked to policy `3c0234d0203145f49d1fab10b8965345` (type `workers_observability_real_time_issue`). Workers Observability Issues is enabled on the Worker (`observability.issues.enabled = true`), and `worker/wrangler.toml` now sets `[observability.issues] enabled = true` so future deploys keep it on.
+- The owner confirmed receipt of the UptimeRobot down and recovery emails and the Cloudflare monitoring alerts at `hello@wiastro.com`. Evidence: `docs/phase11-evidence/monitoring.md`.
+
+### When an alert email arrives
+
+1. **UptimeRobot down alert:** open `/api/health` (or `https://app.wiastro.com`). If the API fails, follow incident procedure 1 or 4 in section 9. If only the website fails, follow procedure 7. Check the Cloudflare dashboard status when the endpoint does not answer. After recovery, confirm the UptimeRobot recovery email arrives.
+2. **Cloudflare Worker error alert:** open Cloudflare dashboard → Workers & Pages → `wiastro-api-prod` → Observability → Issues. Read the issue title and first occurrence. A `client_error` issue is a browser error sent to `POST /api/client-errors`; check the affected route, the current Pages deployment and asset status. A server/API issue comes with 5xx or uncaught errors; check `/api/health`, `GET /api/admin/ops` and `wrangler tail` (section 2 and 3). After a fix and verification with no new occurrences, set the issue status to Resolved in Cloudflare; it reopens automatically if it happens again. If an issue is noisy and not actionable, use Ignored instead.
+3. **Daily error digest:** the email lists counts and sanitized routes only. Check `GET /api/admin/ops` or `ops_events` for the same window. A failed digest send is recorded as `email` / `ops_alert` in `ops_events` and the next cron retries. No digest is sent when there are no new errors.
+
+### How to test alert delivery without disrupting production
+
+- **UptimeRobot:** use Test Notification for the alert contact in the UptimeRobot dashboard. Do not pause a live monitor to test.
+- **Cloudflare:** send a test for the policy with `POST https://api.cloudflare.com/client/v4/accounts/<account_id>/alerting/v3/policies/3c0234d0203145f49d1fab10b8965345/test` using the API token (never print the token). The response is `{"result":true,"success":true}`.
+- **Digest:** covered by `npm run test:api -- worker/test/ops.test.js`; do not change production `OPS_ALERT_EMAIL` for a test.
+
+### Known lessons
+
+- On 27 December 2026 the API health monitor was set to `HEAD` and reported 404. Fixed to `GET` via the UptimeRobot API. If the API monitor shows 404, check `http_method` first.
+- The same day, Cloudflare Issues caught one browser-side error group: 4 `client_error` reports (`Unable to preload CSS for /assets/AppRoutes-Dsso_Hx9.css`) on `/terms`, `/contact`, `/privacy` and `/cookies` between 03:42 and 03:43 UTC. It was not an API error; all routes and the CSS file returned 200 and there was no recurrence. The issue was marked resolved in Cloudflare. Keep an eye on repeat `client_error` issues after deploys: they can come from stale cached pages.

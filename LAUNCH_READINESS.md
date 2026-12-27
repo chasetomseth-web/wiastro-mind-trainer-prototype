@@ -19,7 +19,8 @@ The application code, automated tests, content audit and production controls are
 | Real-mailbox email acceptance | **Passed 27 Dec 2026 (Gate 2)** — 9 real messages delivered; links, expiry, recovery, unsubscribe, moderation and rate limiting checked; no defect. Evidence: `docs/phase11-evidence/email-matrix.md` |
 | Legal review and owner approval of policy wording | **Open** |
 | Professional educational/psychology review | **Open** |
-| External uptime monitor, alert destination and off-site backups | **Open** |
+| External uptime monitor and alert destination | **Done 27 Dec 2026 (Gate 3)** — UptimeRobot monitors and Cloudflare Worker error alerts to `hello@wiastro.com`; owner confirmed delivery. Evidence: `docs/phase11-evidence/monitoring.md` |
+| Scheduled encrypted off-site backups with a restore test | **Open** |
 | Age assurance decision | **Open** (self-attestation only today) |
 | Named admin/moderator and appeals process | **Open** |
 | Manual screen-reader, Safari/Edge and physical-device tests | **Open** (automated Chromium/Firefox only; WebKit could not launch in the sandbox) |
@@ -30,20 +31,20 @@ Do not announce a public launch, send marketing email, activate paid subscriptio
 
 ## Phase 11 — Owner-assisted launch readiness (26 December 2026)
 
-Phase 11 turns every open blocker above into one ordered owner checklist: `docs/PHASE11_OWNER_CHECKLIST.md`. No new features and no homepage changes are in scope. The NO-GO recommendation still stands; Gate 1 is complete for test mode only, Gate 2 (real-mailbox email acceptance) is complete, and Gates 3–8 remain open.
+Phase 11 turns every open blocker above into one ordered owner checklist: `docs/PHASE11_OWNER_CHECKLIST.md`. No new features and no homepage changes are in scope. The NO-GO recommendation still stands; Gates 1–3 are complete (Gate 1 test mode only; Gate 2 real-mailbox email acceptance; Gate 3 monitoring and alerts), and Gates 4–8 remain open.
 
 | Gate | Status | Next action |
 |---|---|---|
 | 1. Stripe test-mode matrix | **Done in test mode (27 Dec 2026 rerun)** | 20-row matrix passed twice; declined-checkout defect fixed in `ef4fa3e` and verified in the rerun; test secrets removed and payments off. Live payments still need Gate 8 approval. Evidence: `docs/phase11-evidence/stripe-test-matrix.md`. |
 | 2. Real-mailbox email acceptance | **Done (27 Dec 2026)** | All 9 messages delivered to Inbox; links, expiry, recovery, unsubscribe, moderation and rate limiting passed; no defect. Evidence: `docs/phase11-evidence/email-matrix.md`. |
-| 3. Monitoring and alerts | **Next step, blocked on owner** | Owner creates free uptime monitors and an alert mailbox; Freebuff sets `OPS_ALERT_EMAIL`. |
-| 4. Off-site encrypted backups | Blocked on owner | Owner chooses encrypted storage and retention; Freebuff runs export and restore drill. |
+| 3. Monitoring and alerts | **Done (27 Dec 2026)** | UptimeRobot monitors for API health, app and www (5-min, down/recovery) and Cloudflare Worker error alert for `wiastro-api-prod`, all to `hello@wiastro.com`; `OPS_ALERT_EMAIL` set; owner confirmed delivery; no paid plan; payments off. Evidence: `docs/phase11-evidence/monitoring.md`. |
+| 4. Off-site encrypted backups | **Next step, blocked on owner** | Owner chooses encrypted storage and retention; Freebuff runs export and restore drill. |
 | 5. Age assurance and moderation | Blocked on owner | Owner records age-assurance decision and names a moderator account. |
 | 6. Legal and professional review | Blocked on owner | Owner engages lawyer and content reviewer; Freebuff prepares the reviewer pack. |
 | 7. Safari/Edge/physical-device/screen-reader testing | Blocked on owner | Owner supplies devices/testers; Freebuff prepares script and fixes defects. |
 | 8. Beta, launch approval and live-payment approval | Blocked on owner | Owner invites testers and gives separate written approvals. |
 
-Production snapshot checked read-only on 26 December 2026: production `/api/health` returns `paymentsConfigured:false`, `paymentsEnabled:false`, `paymentsMode:"off"`; Worker secrets are `RESEND_API_KEY` and `REMINDER_SIGNING_KEY` only; production D1 has 0 users, 0 admins, 0 billing events, 0 Stripe events, 0 reports. Live releases are Worker `4c471c1f-51b4-4a29-b4a9-a7b6fda39410` and Pages `de07cb2d-8960-4dc8-a7bd-a01255ab6256`. Work one external dependency at a time; Gate 3 is the next setup request for the owner. Gates 1 and 2 are complete.
+Production snapshot checked on 27 December 2026 after Gate 3: production `/api/health` returns `paymentsConfigured:false`, `paymentsEnabled:false`, `paymentsMode:"off"`; Worker secrets are `OPS_ALERT_EMAIL`, `REMINDER_SIGNING_KEY` and `RESEND_API_KEY` only; production D1 has 0 users, 0 sessions, 0 billing events, 0 Stripe events, 0 reports, 50 sanitized ops events (5 `client_error`, no `alert` rows). Pages deployment is `968544fa`; Worker code is unchanged. Gates 1–3 are complete. Work one external dependency at a time; Gate 4 (off-site encrypted backups and restore test) is the next setup request for the owner.
 
 ## 1. Completed functionality and audit results
 
@@ -74,7 +75,7 @@ The whole app was reviewed against the Phase 10 checklist. The 126 exercises, 16
 
 ## 2. Payment integration status
 
-Payments remain **closed**: `/api/health` reports `paymentsConfigured:false`, `paymentsEnabled:false`, `paymentsMode:"off"`. No Stripe secret exists on the production Worker (`RESEND_API_KEY` and `REMINDER_SIGNING_KEY` only).
+Payments remain **closed**: `/api/health` reports `paymentsConfigured:false`, `paymentsEnabled:false`, `paymentsMode:"off"`. No Stripe secret exists on the production Worker (`OPS_ALERT_EMAIL`, `REMINDER_SIGNING_KEY` and `RESEND_API_KEY` only).
 
 **Stripe test-mode integration (Gate 1) passed on 26 December 2026.** Real test-mode Checkout, portal, webhooks, test-clock renewal failure/recovery, refunds, deletion and duplicate/out-of-order/signature checks were run against production with test keys only; then all test accounts/customers were deleted and the Worker test secrets removed. Full results: `docs/phase11-evidence/stripe-test-matrix.md`. Test-mode objects kept in Stripe (all `livemode:false`): product `WIASTRO Premium` (`prod_VsprvpCP4HffnF`), monthly `price_1Ur4BaCn5wbftOmI46TW11EC` ($7.99/month), yearly `price_1Ur4BaCn5wbftOmIk08GX8JY` ($5900 USD/year), webhook endpoint `we_1Ur4rYCn5wbftOmIE0IN17Nv` (7 events; replaced `we_1Ur4BaCn5wbftOmIfgCvpd0X` on 27 Dec 2026 for the regression rerun), and the existing default portal configuration `bpc_1Upeq0Cn5wbftOmIdn6T9pMk` (cancel at period end, update card, invoices). The key used was a test secret key (`sk_test_...`), not a restricted `rk_test_...`; no live key was used. **Declined-checkout defect fixed in commit `ef4fa3e` (deployed 27 Dec 2026, Worker `e974e8e8-d2a0-400c-9976-bab191efc3ba`) and verified by the test-mode regression rerun:** a declined first payment is now stored as `subscription_status:incomplete` (not `past_due`); a free user can retry checkout or delete the account, with open Checkout Sessions expired and incomplete subscriptions ended first; active/grace Premium accounts stay protected; late events for older subscriptions are ignored.
 
@@ -103,9 +104,9 @@ Implemented and verified in code/tests:
 - Cloudflare recovery and rollback: documented Worker versions/rollback, Pages deployments/rollback, D1 Time Travel and SQL export/restore procedure in `DEPLOY.md` and `docs/RUNBOOK.md`. A Phase 7 restore drill is recorded in `docs/phase7-evidence/restore-drill.md`.
 - Real mailbox (Resend) acceptance for the full Phase 10 email set was completed on 27 December 2026 (Gate 2): verification, resend, reset, reminders, unsubscribe, moderation notice, rate limiting and deleted-account login. All 9 test messages arrived in the owner's Inbox and showed delivered in Resend; evidence is in `docs/phase11-evidence/email-matrix.md`.
 
+Monitoring and alerts are in place (Gate 3, 27 December 2026): UptimeRobot monitors for `/api/health`, `https://app.wiastro.com` and `https://www.wiastro.com`; Cloudflare Worker error notifications for `wiastro-api-prod`; `OPS_ALERT_EMAIL` set to `hello@wiastro.com`. Evidence: `docs/phase11-evidence/monitoring.md`.
+
 Still missing and owned by the owner:
-- External uptime monitor for `/api/health` and `https://app.wiastro.com` with down/recovery alerts.
-- Alert destination and Cloudflare error notifications (no paid plan without approval). The new optional digest is not configured because `OPS_ALERT_EMAIL` is unset.
 - Scheduled encrypted off-site D1 exports and retention confirmation (D1 Time Travel alone is not an off-site backup).
 - Workers plan / Time Travel retention confirmation (7 days Free vs 30 days Paid).
 
@@ -179,7 +180,7 @@ Test-run notes:
 2. Real-mailbox acceptance with the owner's inbox for verification, resend, reset, reminders, unsubscribe, moderation notice and deleted-account login — **passed 27 December 2026 (Gate 2)**; no defect found. Evidence: `docs/phase11-evidence/email-matrix.md`.
 3. Legal review of all nine policies, including the Phase 10 wording changes and effective date `2026-12-26`.
 4. Independent educational/psychology review of the 126 exercises and 502 content items.
-5. External uptime monitor, error alert destination and scheduled encrypted off-site backups with a restore test.
+5. Scheduled encrypted off-site backups with a restore test (uptime monitors, error alerts and `OPS_ALERT_EMAIL` are done — Gate 3).
 6. Age assurance decision: accept self-attestation in writing or approve a provider with privacy review.
 7. Named admin/moderator account, appeal/monitor process for `support@wiastro.com`, and response targets.
 8. Safari/WebKit, Edge, physical iOS/Android device and manual screen-reader testing.
@@ -187,7 +188,7 @@ Test-run notes:
 
 ### Can wait until after launch (not launch-blocking for a controlled free beta)
 
-1. Configure `OPS_ALERT_EMAIL` to turn on the new daily error digest; add external error tracking if desired.
+1. Add external error tracking if desired (the daily error digest is on: `OPS_ALERT_EMAIL` is set to `hello@wiastro.com`).
 2. Run the opt-in `FULL_PROGRAM=1` end-to-end test in CI or locally.
 3. Smaller hardening: `POST /api/community/reports` accepts a target id without checking that the reporter can view it (no data is returned; admin review still gates action).
 4. Remove/replace the test-runner trace artifact edge case (use `--trace=off` if it recurs).
@@ -206,10 +207,8 @@ Test-run notes:
    - Customer portal enabled (cancel, update card, invoices; return URL handled by API)
    - Do **not** set `ALLOW_LIVE_PAYMENTS` or a live key without separate written approval.
 2. **Owner mailbox for email acceptance:** completed on 27 December 2026 (Gate 2) using the owner's inbox; no further action is needed for this item.
-3. **`OPS_ALERT_EMAIL`** (optional Worker variable, owner mailbox) to turn on the daily error digest. Non-secret; set in Cloudflare dashboard → Worker → Variables and Secrets.
-4. **Uptime/alert account:** a free HTTP monitor or Cloudflare notification rules for `https://wiastro-api-prod.chasetomseth.workers.dev/api/health` (expect 200 + `"ok":true`) and `https://app.wiastro.com` (expect 200), alerts to an owner-checked mailbox. Do not add a paid plan without approval.
-5. **Cloudflare error notifications:** enable the available Workers error notification for `wiastro-api-prod`, same mailbox.
-6. **Off-site backup destination:** choose encrypted storage and retention (policy says backups up to 90 days), schedule D1 exports, test one restore into a non-production database, and confirm retention for ops/billing/moderation tables.
+3. **Monitoring and alerts:** completed 27 December 2026 (Gate 3) — `OPS_ALERT_EMAIL` is set to `hello@wiastro.com`; UptimeRobot monitors (5-minute interval, down/recovery) and the Cloudflare Worker error notification for `wiastro-api-prod` alert the same mailbox. No paid plan was added. Evidence: `docs/phase11-evidence/monitoring.md`.
+4. **Off-site backup destination:** choose encrypted storage and retention (policy says backups up to 90 days), schedule D1 exports, test one restore into a non-production database, and confirm retention for ops/billing/moderation tables.
 
 ### Decisions and people
 
@@ -315,4 +314,14 @@ Still open (owner action): legal and professional review, external uptime/alerti
 - **Method notes:** the owner reported the inbox placement and message contents and clicked the verification links. The owner did not complete the reset form, reminder checkbox or unsubscribe link in the UI; the assistant used the actual emailed reset link token and the actual emailed unsubscribe link against production, and enabled reminders through `PATCH /api/account`. The owner checked the Resend dashboard for delivery status.
 - **Defects:** none. No code, configuration or deployment change was made for Gate 2.
 - **Cleanup and final state:** both accounts deleted through `DELETE /api/account`; D1 final counts: `users` 0, `user_data` 0, `sessions` 0, `email_tokens` 0, `profiles` 0, `posts` 0, `comments` 0, `reports` 0, `moderation_actions` 0, `rate_limits` 0, `ops_events` 46 (pre-window baseline), `billing_events` 0, `stripe_events` 0. Final `/api/health`: `{"ok":true,"env":"production","emailConfigured":true,"paymentsConfigured":false,"paymentsEnabled":false,"paymentsMode":"off"}`. Live payments stayed off.
-- **Evidence:** `docs/phase11-evidence/email-matrix.md`. Next open gate: Gate 3 (monitoring and alerts), blocked on owner action.
+- **Evidence:** `docs/phase11-evidence/email-matrix.md`.
+
+### Gate 3 completed — monitoring and alerts (27 December 2026)
+
+- **Alert mailbox:** `hello@wiastro.com` (final address for all monitoring alerts and for `OPS_ALERT_EMAIL`). Owner confirmed on 27 December 2026 that the Cloudflare monitoring alerts and the UptimeRobot downtime and recovery emails arrived at this mailbox.
+- **UptimeRobot (free plan):** 3 monitors, all UP with 300 s (5-minute) intervals — `https://www.wiastro.com` (`805174600`), API health `https://wiastro-api-prod.chasetomseth.workers.dev/api/health` (`805174609`, `GET`), and `https://app.wiastro.com` (`805174615`). Alert contact `9204254` sends Up and Down email to `hello@wiastro.com`. The API monitor was fixed by API from `HEAD` to `GET` (the Worker health route only answers `GET`). Real incident `395409960202168874` started 02:58 UTC and resolved 03:15 UTC; UptimeRobot recorded both emails as `SUCCESS` (02:58:02 and 03:15:12). No paid upgrade.
+- **Daily digest:** `OPS_ALERT_EMAIL=hello@wiastro.com` is set as a Worker secret on `wiastro-api-prod`. Production secrets are now `OPS_ALERT_EMAIL`, `REMINDER_SIGNING_KEY` and `RESEND_API_KEY`. No `alert` row yet; the next 19:00 UTC cron sends the first live digest. Digest logic passed `worker/test/ops.test.js` (14/14).
+- **Cloudflare Worker error notification:** policy `3c0234d0203145f49d1fab10b8965345` (`workers_observability_real_time_issue`, enabled) plus automation `8ae53b11-a14d-4566-876a-efa9f744746b` (enabled, scope service `wiastro-api-prod`, first-occurrence threshold) send alerts to `hello@wiastro.com`. Workers Observability Issues is enabled on the Worker through the API; `[observability.issues] enabled = true` was added to `worker/wrangler.toml` and `wrangler deploy --dry-run` passed. API test notifications returned `success:true`. No code deploy and no paid service.
+- **Worker log events check:** the Cloudflare automation fired at 03:42:32 UTC for issue group `2c6bdca8-26e7-4f5d-8184-88903f87d277` — 4 browser `client_error` reports (`Unable to preload CSS for /assets/AppRoutes-Dsso_Hx9.css`) on `/terms`, `/contact`, `/privacy` and `/cookies` between 03:42:14 and 03:43:45 UTC. They were not generated test events. They were client-side CSS preload reports, not server or API errors: `/api/health` stayed OK, all five pages returned 200, the CSS file returned 200 `text/css`, there was no recurrence, and the issue was marked `resolved` in Cloudflare (it reopens automatically if it returns).
+- **Final state:** `/api/health` = `{"ok":true,"env":"production","emailConfigured":true,"paymentsConfigured":false,"paymentsEnabled":false,"paymentsMode":"off"}`. D1: 0 users, 0 sessions, 0 billing events, 0 Stripe events, 0 reports, 50 sanitized ops events (5 `client_error`), 0 `alert` rows. Pages `968544fa`, Worker code unchanged. Live payments stayed off; no Stripe settings were touched.
+- **Evidence:** `docs/phase11-evidence/monitoring.md`; `docs/RUNBOOK.md` monitoring section and Phase 11 additions; `docs/PHASE11_OWNER_CHECKLIST.md` Gate 3. Next open gate: Gate 4 (off-site encrypted backups and restore test), blocked on owner action.

@@ -37,6 +37,11 @@ binding = "DB"
 database_name = "wiastro-dev"
 database_id = "b5c0d8f8-1aed-47f6-8adb-082d53996761"
 
+# Workers Observability Issues (free during open beta) power the Cloudflare Worker error
+# notification for production. Keep this set so the next deploy does not turn Issues off.
+[observability.issues]
+enabled = true
+
 # Daily training reminder check at 19:00 UTC. The handler exits early in dev.
 [triggers]
 crons = ["0 19 * * *"]
@@ -53,3 +58,8 @@ database_id = "241bd772-62fc-4dff-9887-e315274d639b"
 # Daily training reminder email check at 19:00 UTC (production only).
 [env.production.triggers]
 crons = ["0 19 * * *"]
+
+# Cloudflare Workers Observability Issues: error notification to hello@wiastro.com
+# (policy "WiAstro API prod - Worker error notification", automation scoped to this Worker).
+[env.production.observability.issues]
+enabled = true
