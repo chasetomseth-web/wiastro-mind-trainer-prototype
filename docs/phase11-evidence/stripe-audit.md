@@ -101,4 +101,18 @@ All five setup steps are complete in **Stripe test mode only**:
 | Matrix | All 20 rows run against production in test mode; see `docs/phase11-evidence/stripe-test-matrix.md`. |
 | Cleanup | All test accounts deleted; test clock and test customers deleted; test D1 rows removed; Worker Stripe secrets and `PAYMENTS_ENABLED` removed; `/api/health` back to `paymentsMode:"off"`. Stripe test product, prices and webhook endpoint remain in test mode only. |
 
-Defect found (not fixed): a declined Checkout payment leaves an `incomplete` subscription stored as `past_due`; the free user gets 409 on a new checkout and 502 on account deletion while the Checkout Session stays open. Details and recommended fix are in `docs/phase11-evidence/stripe-test-matrix.md`. Fix before live payments. Gate 1 is complete for test mode only; live payments and all other gates remain open.
+Defect found in this first window (fixed 27 December 2026): a declined Checkout payment leaves an `incomplete` subscription stored as `past_due`; the free user gets 409 on a new checkout and 502 on account deletion while the Checkout Session stays open.
+
+## Status update — 27 December 2026: declined-checkout fix deployed and test matrix rerun
+
+| Item | Result |
+|---|---|
+| Fix commit | `ef4fa3e` (`Fix declined-checkout retry and account deletion`), pushed to `origin/main`; includes 8 new regression tests in `worker/test/stripe.test.js`. |
+| Local tests | `worker/test/stripe.test.js` 32/32 passed; full `npm run test:api` 92/92 passed. |
+| Production Worker | Deployed version `e974e8e8-d2a0-400c-9976-bab191efc3ba`. **Rollback target:** `5ee6f411-aaae-464d-a4cf-4b34db9412a4`. No D1 migration needed. |
+| Fix behaviour | Declined first payment stored as `incomplete`, not `past_due`; free users can retry checkout or delete the account with open Checkout Sessions expired and incomplete subscriptions ended first; active and past-due grace Premium accounts still blocked (409); stale old-subscription events ignored; active-subscription deletion still returns 502 on Stripe failure. |
+| Webhook | Old test endpoint `we_1Ur4BaCn5wbftOmIfgCvpd0X` deleted and replaced by `we_1Ur4rYCn5wbftOmIE0IN17Nv` at the same URL with 7 events (`livemode:false`), because the old signing secret was not stored; new secret written straight to the Worker. |
+| Test-mode rerun | All 20 matrix rows passed again on 27 December 2026, including declined retry, declined account deletion, abandoned double-checkout cleanup and forced cancel-failure deletion block. Evidence: `docs/phase11-evidence/stripe-test-matrix.md`. |
+| Cleanup and final state | All 6 test accounts, test clock, 5 test customers and D1 test rows deleted; Worker test secrets and `PAYMENTS_ENABLED` removed; remaining secrets `RESEND_API_KEY`, `REMINDER_SIGNING_KEY`; `/api/health`: `paymentsConfigured:false`, `paymentsEnabled:false`, `paymentsMode:"off"`; `/api/billing/config`: `mode:"off"`. Stripe test product, prices and new test webhook remain in test mode only. |
+
+Gate 1 is complete for test mode only, including the declined-checkout fix and regression rerun. Live payments and all other gates remain open. Owner actions still open: roll the accidentally saved live keys, replace/remove the saved Freebuff test key, confirm the written 30-day money-back process, then proceed to Gate 2 (real-mailbox email acceptance).
