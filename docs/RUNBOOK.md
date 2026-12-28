@@ -292,17 +292,47 @@ would conflict with existing tables. Instead:
    deploy the production Worker and check `/api/health`. Keep the old database until the recovery
    is confirmed.
 
-### Off-site encrypted backups (Gate 4 — proposed, not yet active)
+### Off-site encrypted backups (Gate 4 — workflow built, not yet active)
 
-**Status: setup in progress, 28 December 2026.** No backup workflow exists yet. No off-site
-backup has run and no restore test has run. Nothing below runs automatically.
+**Status: workflow built and gated, 28 December 2026.** The daily backup and monthly restore-test
+workflows exist in the private repo `chasetomseth-web/wiastro-backups`. Both jobs are stopped by
+the repository variable `BACKUP_ENABLED=false`. No production backup has run and no restore test
+has run. Do not set `BACKUP_ENABLED=true` or start a production export until the owner explicitly
+approves the export interruption window.
 
-- **Storage:** BorgBase free plan repo `wiastro-backups` (US region, `ssh://fa1lgzic@fa1lgzic.repo.borgbase.com/./repo`), client-side encrypted with Borg. One SSH key only, `wiastro-automated-backups` (id `252733`), with append-only access. No full-access key exists. Stale-backup alert is set to 2 days and was tested successfully to the owner's confirmed alert mailbox.
-- **Automation:** GitHub Actions workflow in the private repo `chasetomseth-web/wiastro-backups`. Secrets stored there (names only): `BORG_SSH_KEY`, `BORG_PASSPHRASE`. Plan: daily export of `wiastro-production`, encrypted before upload; monthly restore test into a temporary database (`wiastro-restore-test`, never production).
+- **Storage:** BorgBase free plan repo `wiastro-backups` (US region, `ssh://fa1lgzic@fa1lgzic.repo.borgbase.com/./repo`), client-side encrypted with Borg (`repokey-blake2`). One SSH key only, `wiastro-automated-backups` (id `252733`), with append-only access. No full-access key exists. Stale-backup alert is set to 2 days and was tested successfully to the owner's confirmed alert mailbox. The BorgBase ed25519 host key is pinned in both workflows.
+- **Automation:** GitHub Actions in the private repo `chasetomseth-web/wiastro-backups` — `backup.yml` (daily at 08:00 UTC and manual) and `restore-test.yml` (day 1 of each month at 09:00 UTC and manual). Secrets stored there (names only): `BORG_SSH_KEY`, `BORG_PASSPHRASE`; still required: `CLOUDFLARE_API_TOKEN` (Account → D1 → Edit) and `CLOUDFLARE_ACCOUNT_ID`. No secret values are printed or committed.
+- **Backup job:** exports `wiastro-production` with Wrangler `4.177.0` into the runner temporary folder, encrypts it into a Borg archive `wiastro-production-YYYYMMDDTHHMMSSZ`, deletes the plaintext in an always-run step, checks the archive listing, and audits the 90-day limit. It never prunes or deletes archives. A failed run sends the GitHub failed-workflow email.
+- **Restore test:** downloads and decrypts the newest archive into a temporary local SQLite database in the runner, checks `PRAGMA integrity_check`, 5 migrations, 20 required tables, foreign keys and row counts, then deletes the temporary files. It never contacts Cloudflare or production.
 - **Cloudflare plan:** Workers Free. D1 Time Travel window is 7 days. A separate off-site copy is still required.
-- **Alerts:** BorgBase stale-backup alert (2 days) plus a workflow failure alert to the owner. Failure-send method is not chosen yet.
-- **Local copy:** the owner keeps one independent encrypted copy on their own computer. The procedure is to be documented.
-- **Same-provider note:** production runs on Cloudflare; backups are on BorgBase with separate credentials. GitHub Actions runs the workflow and holds the secrets. Losing the GitHub or BorgBase account needs the passphrase from the owner's password manager.
+- **D1 export pause:** a D1 export blocks other database requests during the run. The dev test took 3.5 s warm (22.8 s cold including tool startup). Production export duration is not measured yet. The first production export waits for explicit owner approval.
+- **Alerts:** GitHub built-in failed-workflow email notification to the owner's GitHub account email, plus BorgBase stale-backup alert after 2 days. Before the first run, the owner must confirm the alert mailbox is the GitHub account primary email or has custom routing, and enable Settings → Notifications → System → Actions → Email → Only notify for failed workflows.
+- **Same-provider note:** production runs on Cloudflare; backups are on BorgBase with separate credentials. GitHub Actions runs the workflow and holds the secrets. Losing the GitHub or BorgBase account needs the passphrase from the owner's password manager and the local encrypted copy.
+
+#### Option A monthly maintenance (manual, not automated)
+
+The daily workflow never prunes. The owner does maintenance outside the workflow from a computer
+with a BorgBase key and the passphrase from the password manager:
+
+1. List archives: `borg list --short "$BORG_REPO"`. Delete any archive older than 90 days.
+2. Prune to the newest 30 daily copies: `borg prune --list --keep-daily 30 "$BORG_REPO"`.
+3. Compact to free space. With an append-only key, prune only marks archives; use BorgBase
+   **More → Compact repository** (or the **Compaction** tab), or `borg compact` with an offline
+   full-access key. No full-access key exists today; server-side compaction keeps it that way.
+4. Confirm the remaining archives are all within 90 days and record the maintenance date.
+
+The backup workflow also fails with a GitHub email if any archive is older than 90 days. It does
+not delete anything.
+
+#### Local independent encrypted copy (owner)
+
+Keep one current encrypted copy on the owner's computer, separate from GitHub and BorgBase:
+
+1. On the owner's computer, install Borg and add a BorgBase SSH key for that computer (append-only is enough) if none exists.
+2. Load the passphrase from the password manager into `BORG_PASSPHRASE` without echoing it.
+3. Extract the newest archive into a private temporary folder (`borg extract "$BORG_REPO::<archive>" wiastro-production.sql`).
+4. Put the file into the owner's encrypted storage (OS-encrypted drive, VeraCrypt or AES-256 archive), then delete the plaintext SQL and clear shell history.
+5. Keep only the current copy; delete local copies older than 90 days. Never commit or paste the file or passphrase.
 
 #### Approved retention periods (provisional, 28 December 2026)
 
@@ -321,8 +351,9 @@ approval after legal review.
 | Backups | Maximum 90 days |
 
 Rules:
-- **Backups stay within 90 days.** Keep 30 daily copies only. Do not keep monthly copies for
-  12 months. Delete any backup older than 90 days. This matches Privacy Policy section 2.9.
+- **Backups stay within 90 days.** Keep the newest 30 daily copies at each maintenance run; the
+  hard limit is 90 days. Do not keep monthly copies for 12 months. Delete any backup older than
+  90 days. This matches Privacy Policy section 2.9.
 - Keep all records tied to an open appeal, incident, legal claim or legal hold protected from
   deletion. Apply the period above only after it closes.
 - The moderation, report and financial periods need legal review before automatic deletion
