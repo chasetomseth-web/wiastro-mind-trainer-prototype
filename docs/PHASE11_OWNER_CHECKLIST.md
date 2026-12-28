@@ -168,8 +168,8 @@ D1 Time Travel is a fast in-place recovery tool, not an off-site backup. A bad d
 
 ### Setup status (28 December 2026)
 - BorgBase free plan repo `wiastro-backups` (US region) exists. One SSH key only, `wiastro-automated-backups` (id `252733`), has append-only access. No full-access key exists. Stale-backup alert is 2 days. Usage is 0. The alert test reached the owner's confirmed alert mailbox.
-- Private GitHub repo `chasetomseth-web/wiastro-backups` commit `5fa43e6` contains `backup.yml` (daily 08:00 UTC and manual) and `restore-test.yml` (monthly and manual), plus the minimal production D1 config. Both are active in GitHub.
-- Safety switch: repository variable `BACKUP_ENABLED=false`. Both jobs skip while it is false. No production backup has run and no restore test has run.
+- Private GitHub repo `chasetomseth-web/wiastro-backups` commit `26d88af` contains `backup.yml` (daily 08:00 UTC and manual) and `restore-test.yml` (monthly and manual), plus the minimal production D1 config. Both are active in GitHub.
+- Safety switch: repository variable `BACKUP_ENABLED=false`. Manual dispatch checks confirmed both jobs skip with zero steps while it is false. No production backup has run and no restore test has run.
 - Secrets stored (names only): `BORG_SSH_KEY`, `BORG_PASSPHRASE`. Still required (names only): `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`.
 - Cloudflare Workers is on the Free plan: D1 Time Travel window is 7 days.
 - GitHub Actions has a $0 budget with usage blocked.
