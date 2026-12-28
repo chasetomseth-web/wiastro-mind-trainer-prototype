@@ -168,13 +168,14 @@ D1 Time Travel is a fast in-place recovery tool, not an off-site backup. A bad d
 
 ### Setup status (28 December 2026)
 - BorgBase free plan repo `wiastro-backups` (US region) exists. One SSH key only, `wiastro-automated-backups` (id `252733`), has append-only access. No full-access key exists. Stale-backup alert is 2 days. Usage is 0. The alert test reached the owner's confirmed alert mailbox.
-- Private GitHub repo `chasetomseth-web/wiastro-backups` commit `26d88af` contains `backup.yml` (daily 08:00 UTC and manual) and `restore-test.yml` (monthly and manual), plus the minimal production D1 config. Both are active in GitHub.
-- Safety switch: repository variable `BACKUP_ENABLED=false`. Manual dispatch checks confirmed both jobs skip with zero steps while it is false. No production backup has run and no restore test has run.
+- BorgBase read-only API check: `format: borg1`, `borgVersion: LATEST`, usage 0.0, repository not initialized. Owner observed **Borg 1.4.x** on the BorgBase dashboard for `fa1lgzic` (owner-observed; recorded pending BorgBase support confirmation of the remaining repository and compatibility questions). `fa1lgzic` is the intended repository while support confirms.
+- Private GitHub repo `chasetomseth-web/wiastro-backups` commit `68f59e0` contains `backup.yml` (daily 08:00 UTC and manual) and `restore-test.yml` (monthly and manual), plus the minimal production D1 config. Both workflows check that the installed Borg client reports 1.x before they contact the repository. Both are active in GitHub.
+- Safety switch: repository variable `BACKUP_ENABLED=false`. Manual dispatch checks confirmed both jobs skip with zero steps while it is false. Backup setup is paused pending BorgBase support confirmation. No production backup has run and no restore test has run.
 - Secrets stored (names only): `BORG_SSH_KEY`, `BORG_PASSPHRASE`. Still required (names only): `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`.
 - Cloudflare Workers is on the Free plan: D1 Time Travel window is 7 days.
 - GitHub Actions has a $0 budget with usage blocked.
-- GitHub account check: the owner's alert mailbox is a verified secondary email, not the primary email. The Actions failed-workflow notification setting is not verified.
-- Open: Cloudflare D1 Edit token and account id in the backup repo, GitHub alert email routing and notification setting, explicit owner approval for the production export pause, first backup, first restore test and evidence file.
+- GitHub email check: owner confirmed the default GitHub notification email is configured and failed-workflow email notifications are enabled. This is the current record; the earlier API check showed the alert mailbox as a verified secondary address.
+- Open: BorgBase support confirmation of the remaining repository, initialization and compatibility questions; Cloudflare D1 Edit token and account id in the backup repo; explicit owner approval for the production export pause and for setting `BACKUP_ENABLED=true`; first backup, first restore test and evidence file.
 
 ### Retention decision (provisional, 28 December 2026)
 The owner provisionally approved these periods for documentation only. No automatic deletion is implemented for these tables (the daily cron cleans only `rate_limits` and `ops_events`). Moderation, report and financial periods need legal review before automatic deletion begins.
@@ -200,7 +201,7 @@ The owner provisionally approved these periods for documentation only. No automa
 2. Create the encryption passphrase and keep it in your password manager. Done: passphrase is in the owner's password manager and in the private repo secret `BORG_PASSPHRASE`.
 3. Confirm the Cloudflare Workers plan. Done: Free, 7-day Time Travel window.
 4. **Before the first backup — Cloudflare credentials:** create a Cloudflare API token with **Account → D1 → Edit** (not read-only D1 Read; export needs write). D1 permission applies to the whole account. Save these two values as GitHub Actions secrets in `chasetomseth-web/wiastro-backups` (Settings → Secrets and variables → Actions): `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`. Do not send the values in chat.
-5. **Before the first backup — GitHub failure alerts:** make your alert mailbox the GitHub account primary email or add custom routing to it, then enable Settings → Notifications → System → Actions → Email → Only notify for failed workflows.
+5. **Before the first backup — GitHub failure alerts:** Done. The owner confirmed the default GitHub notification email is configured and failed-workflow email notifications are enabled.
 6. **Before the first backup — approve the pause:** reply that you approve the production D1 export interruption window. D1 export blocks other database requests during the run. The first production run waits for this explicit approval.
 7. **After the first backup — local copy and maintenance:** add a BorgBase key for your own computer (or keep an offline maintenance key) so you can make the local encrypted copy and do the monthly prune/compact in `docs/RUNBOOK.md` section 7. No full-access key exists today; BorgBase server-side compaction can free space without one.
 

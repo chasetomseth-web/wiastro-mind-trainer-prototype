@@ -292,21 +292,23 @@ would conflict with existing tables. Instead:
    deploy the production Worker and check `/api/health`. Keep the old database until the recovery
    is confirmed.
 
-### Off-site encrypted backups (Gate 4 — workflow built, not yet active)
+### Off-site encrypted backups (Gate 4 — workflow built, paused, not yet active)
 
-**Status: workflow built and gated, 28 December 2026.** The daily backup and monthly restore-test
-workflows exist in the private repo `chasetomseth-web/wiastro-backups`. Both jobs are stopped by
-the repository variable `BACKUP_ENABLED=false`. No production backup has run and no restore test
-has run. Do not set `BACKUP_ENABLED=true` or start a production export until the owner explicitly
-approves the export interruption window.
+**Status: workflow built, gated and paused pending BorgBase support confirmation, 28 December 2026.**
+The daily backup and monthly restore-test workflows exist in the private repo
+`chasetomseth-web/wiastro-backups`. Both jobs are stopped by the repository variable
+`BACKUP_ENABLED=false`. No production backup has run and no restore test has run. Do not set
+`BACKUP_ENABLED=true` or start a production export until BorgBase support confirms the remaining
+repository questions and the owner explicitly approves the export interruption window.
 
 - **Storage:** BorgBase free plan repo `wiastro-backups` (US region, `ssh://fa1lgzic@fa1lgzic.repo.borgbase.com/./repo`), client-side encrypted with Borg (`repokey-blake2`). One SSH key only, `wiastro-automated-backups` (id `252733`), with append-only access. No full-access key exists. Stale-backup alert is set to 2 days and was tested successfully to the owner's confirmed alert mailbox. The BorgBase ed25519 host key is pinned in both workflows.
-- **Automation:** GitHub Actions in the private repo `chasetomseth-web/wiastro-backups` — `backup.yml` (daily at 08:00 UTC and manual) and `restore-test.yml` (day 1 of each month at 09:00 UTC and manual). Secrets stored there (names only): `BORG_SSH_KEY`, `BORG_PASSPHRASE`; still required: `CLOUDFLARE_API_TOKEN` (Account → D1 → Edit) and `CLOUDFLARE_ACCOUNT_ID`. No secret values are printed or committed.
+- **Format and version:** BorgBase read-only API shows `format: borg1`, `borgVersion: LATEST`, usage 0.0, and the repository is not initialized. The owner observed **Borg 1.4.x** on the BorgBase dashboard for `fa1lgzic` (owner-observed; recorded pending BorgBase support confirmation of the remaining repository and compatibility questions). `fa1lgzic` is the intended repository while support confirms.
+- **Automation:** GitHub Actions in the private repo `chasetomseth-web/wiastro-backups` — `backup.yml` (daily at 08:00 UTC and manual) and `restore-test.yml` (day 1 of each month at 09:00 UTC and manual). Both workflows require a Borg 1.x client and fail before any repository access if `borg --version` is not 1.x. Secrets stored there (names only): `BORG_SSH_KEY`, `BORG_PASSPHRASE`; still required: `CLOUDFLARE_API_TOKEN` (Account → D1 → Edit) and `CLOUDFLARE_ACCOUNT_ID`. No secret values are printed or committed.
 - **Backup job:** exports `wiastro-production` with Wrangler `4.177.0` into the runner temporary folder, encrypts it into a Borg archive `wiastro-production-YYYYMMDDTHHMMSSZ`, deletes the plaintext in an always-run step, checks the archive listing, and audits the 90-day limit. It never prunes or deletes archives. A failed run sends the GitHub failed-workflow email.
 - **Restore test:** downloads and decrypts the newest archive into a temporary local SQLite database in the runner, checks `PRAGMA integrity_check`, 5 migrations, 20 required tables, foreign keys and row counts, then deletes the temporary files. It never contacts Cloudflare or production.
 - **Cloudflare plan:** Workers Free. D1 Time Travel window is 7 days. A separate off-site copy is still required.
 - **D1 export pause:** a D1 export blocks other database requests during the run. The dev test took 3.5 s warm (22.8 s cold including tool startup). Production export duration is not measured yet. The first production export waits for explicit owner approval.
-- **Alerts:** GitHub built-in failed-workflow email notification to the owner's GitHub account email, plus BorgBase stale-backup alert after 2 days. Before the first run, the owner must confirm the alert mailbox is the GitHub account primary email or has custom routing, and enable Settings → Notifications → System → Actions → Email → Only notify for failed workflows.
+- **Alerts:** GitHub built-in failed-workflow email notification is configured by the owner on the default GitHub notification email; BorgBase sends a stale-backup alert after 2 days.
 - **Same-provider note:** production runs on Cloudflare; backups are on BorgBase with separate credentials. GitHub Actions runs the workflow and holds the secrets. Losing the GitHub or BorgBase account needs the passphrase from the owner's password manager and the local encrypted copy.
 
 #### Option A monthly maintenance (manual, not automated)
