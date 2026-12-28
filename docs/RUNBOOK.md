@@ -294,15 +294,17 @@ would conflict with existing tables. Instead:
 
 ### Off-site encrypted backups (Gate 4 — workflow built, paused, not yet active)
 
-**Status: workflow built, gated and paused pending BorgBase support confirmation, 28 December 2026.**
+**Status: workflow built, gated and paused; BorgBase support contact deferred, 28 December 2026.**
 The daily backup and monthly restore-test workflows exist in the private repo
 `chasetomseth-web/wiastro-backups`. Both jobs are stopped by the repository variable
 `BACKUP_ENABLED=false`. No production backup has run and no restore test has run. Do not set
-`BACKUP_ENABLED=true` or start a production export until BorgBase support confirms the remaining
-repository questions and the owner explicitly approves the export interruption window.
+`BACKUP_ENABLED=true` or start a production export until the owner explicitly approves the export
+interruption window. Remaining blockers before the first backup are the Cloudflare D1 Edit token
+and account id in the backup repo and that explicit owner approval. BorgBase support contact is
+deferred and is not an active task. Remaining compatibility questions are unverified, not confirmed.
 
 - **Storage:** BorgBase free plan repo `wiastro-backups` (US region, `ssh://fa1lgzic@fa1lgzic.repo.borgbase.com/./repo`), client-side encrypted with Borg (`repokey-blake2`). One SSH key only, `wiastro-automated-backups` (id `252733`), with append-only access. No full-access key exists. Stale-backup alert is set to 2 days and was tested successfully to the owner's confirmed alert mailbox. The BorgBase ed25519 host key is pinned in both workflows.
-- **Format and version:** BorgBase read-only API shows `format: borg1`, `borgVersion: LATEST`, usage 0.0, and the repository is not initialized. The owner observed **Borg 1.4.x** on the BorgBase dashboard for `fa1lgzic` (owner-observed; recorded pending BorgBase support confirmation of the remaining repository and compatibility questions). `fa1lgzic` is the intended repository while support confirms.
+- **Format and version:** BorgBase read-only API shows `format: borg1`, `borgVersion: LATEST`, usage 0.0, and the repository is not initialized. The owner observed **Borg 1.4.x** on the BorgBase dashboard for `fa1lgzic` (owner-observed). `fa1lgzic` is the intended repository. Remaining compatibility questions are unverified, not confirmed. BorgBase support contact is deferred and is not an active task.
 - **Automation:** GitHub Actions in the private repo `chasetomseth-web/wiastro-backups` — `backup.yml` (daily at 08:00 UTC and manual) and `restore-test.yml` (day 1 of each month at 09:00 UTC and manual). Both workflows require a Borg 1.x client and fail before any repository access if `borg --version` is not 1.x. Secrets stored there (names only): `BORG_SSH_KEY`, `BORG_PASSPHRASE`; still required: `CLOUDFLARE_API_TOKEN` (Account → D1 → Edit) and `CLOUDFLARE_ACCOUNT_ID`. No secret values are printed or committed.
 - **Backup job:** exports `wiastro-production` with Wrangler `4.177.0` into the runner temporary folder, encrypts it into a Borg archive `wiastro-production-YYYYMMDDTHHMMSSZ`, deletes the plaintext in an always-run step, checks the archive listing, and audits the 90-day limit. It never prunes or deletes archives. A failed run sends the GitHub failed-workflow email.
 - **Restore test:** downloads and decrypts the newest archive into a temporary local SQLite database in the runner, checks `PRAGMA integrity_check`, 5 migrations, 20 required tables, foreign keys and row counts, then deletes the temporary files. It never contacts Cloudflare or production.

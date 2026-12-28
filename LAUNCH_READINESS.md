@@ -38,13 +38,13 @@ Phase 11 turns every open blocker above into one ordered owner checklist: `docs/
 | 1. Stripe test-mode matrix | **Done in test mode (27 Dec 2026 rerun)** | 20-row matrix passed twice; declined-checkout defect fixed in `ef4fa3e` and verified in the rerun; test secrets removed and payments off. Live payments still need Gate 8 approval. Evidence: `docs/phase11-evidence/stripe-test-matrix.md`. |
 | 2. Real-mailbox email acceptance | **Done (27 Dec 2026)** | All 9 messages delivered to Inbox; links, expiry, recovery, unsubscribe, moderation and rate limiting passed; no defect. Evidence: `docs/phase11-evidence/email-matrix.md`. |
 | 3. Monitoring and alerts | **Done (27 Dec 2026)** | UptimeRobot monitors for API health, app and www (5-min, down/recovery) and Cloudflare Worker error alert for `wiastro-api-prod`, all to `hello@wiastro.com`; `OPS_ALERT_EMAIL` set; owner confirmed delivery; no paid plan; payments off. Evidence: `docs/phase11-evidence/monitoring.md`. |
-| 4. Off-site encrypted backups | **Setup paused (28 Dec 2026), blocked on BorgBase support and owner** | BorgBase repo `fa1lgzic`, append-only key, encryption secrets, Borg 1.x workflow check and Option A plan are ready. Backup and restore workflows are built and gated off by `BACKUP_ENABLED=false`. GitHub failure email is configured. Owner observed Borg 1.4.x on the BorgBase dashboard; remaining repository and compatibility questions wait for BorgBase support confirmation. Also waiting for Cloudflare D1 Edit token + account id in the backup repo and explicit owner approval for the production export pause. Then run the first backup, restore test and evidence file. |
+| 4. Off-site encrypted backups | **Paused (28 Dec 2026), BorgBase support contact deferred** | `fa1lgzic` is the intended repo, format `borg1` is recorded, and Borg 1.4.x was owner-observed; remaining compatibility questions are unverified, not confirmed. Append-only key, encryption secrets, Borg 1.x workflow check and Option A plan are ready. Backup and restore workflows are built and gated off by `BACKUP_ENABLED=false`; GitHub failure email is configured. Waiting for Cloudflare D1 Edit token + account id in the backup repo and explicit owner approval for the production export pause. Then run the first backup, restore test and evidence file. |
 | 5. Age assurance and moderation | Blocked on owner | Owner records age-assurance decision and names a moderator account. |
 | 6. Legal and professional review | Blocked on owner | Owner engages lawyer and content reviewer; Freebuff prepares the reviewer pack. |
 | 7. Safari/Edge/physical-device/screen-reader testing | Blocked on owner | Owner supplies devices/testers; Freebuff prepares script and fixes defects. |
 | 8. Beta, launch approval and live-payment approval | Blocked on owner | Owner invites testers and gives separate written approvals. |
 
-Production snapshot checked on 27 December 2026 after Gate 3: production `/api/health` returns `paymentsConfigured:false`, `paymentsEnabled:false`, `paymentsMode:"off"`; Worker secrets are `OPS_ALERT_EMAIL`, `REMINDER_SIGNING_KEY` and `RESEND_API_KEY` only; production D1 has 0 users, 0 sessions, 0 billing events, 0 Stripe events, 0 reports, 50 sanitized ops events (5 `client_error`, no `alert` rows). Pages deployment is `968544fa`; Worker code is unchanged. Gates 1–3 are complete. Gate 4 setup is in progress on 28 December 2026: the backup and restore workflows are built and gated off, and no production backup or restore test has run. Work one external dependency at a time; Gate 4 is paused pending BorgBase support confirmation, owner credentials and explicit export-window approval.
+Production snapshot checked on 27 December 2026 after Gate 3: production `/api/health` returns `paymentsConfigured:false`, `paymentsEnabled:false`, `paymentsMode:"off"`; Worker secrets are `OPS_ALERT_EMAIL`, `REMINDER_SIGNING_KEY` and `RESEND_API_KEY` only; production D1 has 0 users, 0 sessions, 0 billing events, 0 Stripe events, 0 reports, 50 sanitized ops events (5 `client_error`, no `alert` rows). Pages deployment is `968544fa`; Worker code is unchanged. Gates 1–3 are complete. Gate 4 setup is in progress on 28 December 2026: the backup and restore workflows are built and gated off, and no production backup or restore test has run. Work one external dependency at a time; Gate 4 is paused; BorgBase support contact is deferred, and remaining compatibility questions are unverified, not confirmed. It awaits owner credentials and explicit export-window approval.
 
 ## 1. Completed functionality and audit results
 
@@ -106,9 +106,9 @@ Implemented and verified in code/tests:
 
 Monitoring and alerts are in place (Gate 3, 27 December 2026): UptimeRobot monitors for `/api/health`, `https://app.wiastro.com` and `https://www.wiastro.com`; Cloudflare Worker error notifications for `wiastro-api-prod`; `OPS_ALERT_EMAIL` set to `hello@wiastro.com`. Evidence: `docs/phase11-evidence/monitoring.md`.
 
-Still missing and owned by the owner:
-- Scheduled encrypted off-site D1 exports and retention confirmation (D1 Time Travel alone is not an off-site backup).
-- Workers plan / Time Travel retention confirmation (7 days Free vs 30 days Paid).
+Still missing or paused:
+- Scheduled encrypted off-site D1 exports and restore test: Gate 4 is paused. `fa1lgzic` is the intended BorgBase repo, format `borg1` is recorded, and Borg 1.4.x was owner-observed; remaining compatibility questions are unverified, not confirmed. BorgBase support contact is deferred. Cloudflare D1 Edit token/account id in the backup repo and explicit owner approval for the production export pause are still needed before the first backup and restore test.
+- Workers plan: confirmed Free. D1 Time Travel window is 7 days.
 
 ## 4. Cross-browser, device and accessibility results
 
@@ -180,7 +180,7 @@ Test-run notes:
 2. Real-mailbox acceptance with the owner's inbox for verification, resend, reset, reminders, unsubscribe, moderation notice and deleted-account login — **passed 27 December 2026 (Gate 2)**; no defect found. Evidence: `docs/phase11-evidence/email-matrix.md`.
 3. Legal review of all nine policies, including the Phase 10 wording changes and effective date `2026-12-26`.
 4. Independent educational/psychology review of the 126 exercises and 502 content items.
-5. Scheduled encrypted off-site backups with a restore test (uptime monitors, error alerts and `OPS_ALERT_EMAIL` are done — Gate 3).
+5. Scheduled encrypted off-site backups with a restore test — Gate 4 is paused. Workflows are built and gated off by `BACKUP_ENABLED=false`; Cloudflare secrets and explicit owner approval are pending; remaining compatibility questions are unverified, not confirmed; BorgBase support contact is deferred.
 6. Age assurance decision: accept self-attestation in writing or approve a provider with privacy review.
 7. Named admin/moderator account, appeal/monitor process for `support@wiastro.com`, and response targets.
 8. Safari/WebKit, Edge, physical iOS/Android device and manual screen-reader testing.
@@ -208,7 +208,7 @@ Test-run notes:
    - Do **not** set `ALLOW_LIVE_PAYMENTS` or a live key without separate written approval.
 2. **Owner mailbox for email acceptance:** completed on 27 December 2026 (Gate 2) using the owner's inbox; no further action is needed for this item.
 3. **Monitoring and alerts:** completed 27 December 2026 (Gate 3) — `OPS_ALERT_EMAIL` is set to `hello@wiastro.com`; UptimeRobot monitors (5-minute interval, down/recovery) and the Cloudflare Worker error notification for `wiastro-api-prod` alert the same mailbox. No paid plan was added. Evidence: `docs/phase11-evidence/monitoring.md`.
-4. **Off-site backup destination:** setup in progress. BorgBase `wiastro-backups` (free, append-only key, Option A maximum 90 days) and gated GitHub workflows exist. Owner must save `CLOUDFLARE_API_TOKEN` (Account → D1 → Edit) and `CLOUDFLARE_ACCOUNT_ID` in the private backup repo, set GitHub failed-workflow email routing to the confirmed alert mailbox, and approve the production export pause before the first run. Then Freebuff runs the backup, restore test into a temporary local database, and records evidence. Retention for ops/billing/moderation tables is documented only; automatic deletion stays off.
+4. **Off-site backup destination:** paused. BorgBase `wiastro-backups` (`fa1lgzic`, free, append-only key, Option A maximum 90 days), format `borg1`, and owner-observed Borg 1.4.x are recorded. Remaining compatibility questions are unverified, not confirmed; BorgBase support contact is deferred. Workflows are built and gated off by `BACKUP_ENABLED=false`; GitHub failure email is configured. Owner must save `CLOUDFLARE_API_TOKEN` (Account → D1 → Edit) and `CLOUDFLARE_ACCOUNT_ID` in the private backup repo and approve the production export pause before the first run. Then Freebuff runs the backup, restore test into a temporary local database, and records evidence. Retention for ops/billing/moderation tables is documented only; automatic deletion stays off.
 
 ### Decisions and people
 
