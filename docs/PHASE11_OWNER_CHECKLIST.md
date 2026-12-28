@@ -19,7 +19,7 @@ Rules for every gate:
 | 1 | Stripe test-mode integration and 20-row matrix | Owner creates Stripe test products, webhook, portal and saves 5 values; Freebuff runs the matrix and reports | **Done in test mode (27 Dec 2026 rerun)** — declined-checkout defect fixed (`ef4fa3e`) and rerun passed; payments off again |
 | 2 | Real-mailbox email acceptance | Owner provides an inbox they control; Freebuff runs the test account and records results | **Done (27 Dec 2026)** — 9 real messages delivered to Inbox; links, expiry, recovery, unsubscribe, moderation, rate limiting passed; no defect |
 | 3 | Monitoring and alerts (uptime, error digest, notifications) | Owner creates monitor/chooses mailbox; Freebuff configures `OPS_ALERT_EMAIL` and verifies | **Done (27 Dec 2026)** — UptimeRobot monitors (5 min, down/recovery) and Cloudflare Worker error alerts for `wiastro-api-prod` to `hello@wiastro.com`; owner confirmed delivery; no paid plan; payments off. Evidence: `docs/phase11-evidence/monitoring.md` |
-| 4 | Off-site encrypted backups and restore test | Owner chooses storage/retention; Freebuff runs export and restore drill | **Next step — blocked on owner** |
+| 4 | Off-site encrypted backups and restore test | Owner chooses storage/retention; Freebuff runs export and restore drill | **Setup in progress (28 Dec 2026)** — BorgBase repo, append-only key, secrets, $0 Actions budget and retention plan done; backup workflow, restore test and evidence still open |
 | 5 | Age assurance decision and moderation staffing | Owner decides and names a moderator; Freebuff sets up the admin account and tests the flow | Blocked on owner |
 | 6 | Legal and professional review | Owner engages reviewers; Freebuff packages the review material and applies approved wording | Blocked on owner |
 | 7 | Safari, Edge, physical-device and screen-reader testing | Owner supplies devices/testers or access; Freebuff prepares scripts and fixes defects | Blocked on owner |
@@ -166,14 +166,39 @@ Sets `OPS_ALERT_EMAIL` on the production Worker (via `wrangler secret put` or da
 ### Why it is required
 D1 Time Travel is a fast in-place recovery tool, not an off-site backup. A bad deploy, account compromise or Cloudflare region issue needs an independent encrypted copy and a proven restore. The Privacy Policy promises backups up to 90 days.
 
+### Setup status (28 December 2026)
+- BorgBase free plan repo `wiastro-backups` (US region) exists. One SSH key only, `wiastro-automated-backups` (id `252733`), has append-only access. No full-access key exists. Stale-backup alert is 2 days. Usage is 0. The alert test reached the owner's confirmed alert mailbox.
+- Private GitHub repo `chasetomseth-web/wiastro-backups` exists. Secrets stored (names only): `BORG_SSH_KEY`, `BORG_PASSPHRASE`.
+- Cloudflare Workers is on the Free plan: D1 Time Travel window is 7 days.
+- GitHub Actions has a $0 budget with usage blocked.
+- No workflow exists yet. No off-site backup has run. No restore test has run.
+- Open: Cloudflare read token for the backup repo, failure-alert send method, and owner approval to implement.
+
+### Retention decision (provisional, 28 December 2026)
+The owner provisionally approved these periods for documentation only. No automatic deletion is implemented for these tables (the daily cron cleans only `rate_limits` and `ops_events`). Moderation, report and financial periods need legal review before automatic deletion begins.
+
+| Data | Retention |
+|---|---|
+| Moderation actions | 24 months |
+| Resolved reports | 24 months after resolution |
+| Billing events | 7 years |
+| Stripe events | 90 days |
+| Operations events | 90 days |
+| Backups | Maximum 90 days |
+
+- **Backups stay within 90 days.** Keep 30 daily copies only. Do not keep monthly copies for 12 months. Delete archives older than 90 days. This matches the Privacy Policy.
+- Keep all records tied to an open appeal, incident, legal claim or legal hold protected from deletion. Apply the period only after it closes.
+- Automatic deletion needs separate explicit owner approval.
+
 ### Can Freebuff complete it alone?
 **Partly.** Freebuff can run the export, encrypt it with a key you hold, run a restore drill into a temporary recovery database and clean up. Choosing the destination, holding the encryption secret and approving any paid storage are owner actions.
 
 ### What you need to do
-1. Choose the encrypted destination and retention (suggested: a password-protected archive in your own cloud storage, kept 90 days, one copy off Cloudflare).
-2. Create an encryption passphrase/recipient key if the destination needs one. Store it in your password manager, not in chat or the repo.
-3. Tell the assistant the destination type and that you are ready for a restore drill. Do not send the passphrase here; the assistant can produce an encrypted file for you to upload, or run the export with your own storage tool.
-4. Confirm the Cloudflare Workers plan on the account (Free or Paid) so the Time Travel window is known.
+1. Choose the encrypted destination and retention (suggested: a password-protected archive in your own cloud storage, kept 90 days, one copy off Cloudflare). Done: BorgBase `wiastro-backups`, maximum 90 days.
+2. Create an encryption passphrase/recipient key if the destination needs one. Store it in your password manager, not in chat or the repo. Done: passphrase is in the owner's password manager and in the private repo secret `BORG_PASSPHRASE`.
+3. Tell the assistant the destination type and that you are ready for a restore drill. Do not send the passphrase here; the assistant can produce an encrypted file for you to upload, or run the export with your own storage tool. Done for setup; implementation approval still open.
+4. Confirm the Cloudflare Workers plan on the account (Free or Paid) so the Time Travel window is known. Done: Free, 7-day window.
+5. Create a Cloudflare read-only D1 token for the backup repo, choose the failure-alert send method, and approve implementation.
 
 ### What Freebuff does after you finish
 Runs `wrangler d1 export wiastro-production ... --output <encrypted temp>`, encrypts with a strong passphrase supplied through the command environment (never printed), hands the encrypted file to you or uploads it with your tool, then runs a restore into a temporary `wiastro-recovery` database as in `docs/RUNBOOK.md` section 7. Verifies table and migration counts, then deletes the temporary database and local plaintext. Records the drill in `docs/phase11-evidence/backup-restore-drill.md` and updates `docs/RUNBOOK.md` retention text.
@@ -181,7 +206,7 @@ Runs `wrangler d1 export wiastro-production ... --output <encrypted temp>`, encr
 ### How we verify it is resolved
 - An encrypted off-site copy exists with a dated filename; the plaintext is not kept in the workspace or repo.
 - Restore drill proves the export imports into a clean database with matching migration count and row counts, and a test account can log in against the recovery copy.
-- Retention: destination retention matches "up to 90 days"; owner confirms Time Travel window; cleanup SQL/plan for moderation and billing tables is agreed.
+- Retention: backups are deleted after 90 days (30 daily copies only, no archive older than 90 days); Workers plan confirmed (Free, 7-day Time Travel window); cleanup plan for moderation, report, billing, Stripe and ops tables is documented and owner-approved for documentation only. Automatic cleanup is not active and needs separate owner approval after legal review.
 - Evidence file records date, file size, encryption method, restore result and deletion of temporary data.
 
 ---

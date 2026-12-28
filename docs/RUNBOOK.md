@@ -292,6 +292,42 @@ would conflict with existing tables. Instead:
    deploy the production Worker and check `/api/health`. Keep the old database until the recovery
    is confirmed.
 
+### Off-site encrypted backups (Gate 4 — proposed, not yet active)
+
+**Status: setup in progress, 28 December 2026.** No backup workflow exists yet. No off-site
+backup has run and no restore test has run. Nothing below runs automatically.
+
+- **Storage:** BorgBase free plan repo `wiastro-backups` (US region, `ssh://fa1lgzic@fa1lgzic.repo.borgbase.com/./repo`), client-side encrypted with Borg. One SSH key only, `wiastro-automated-backups` (id `252733`), with append-only access. No full-access key exists. Stale-backup alert is set to 2 days and was tested successfully to the owner's confirmed alert mailbox.
+- **Automation:** GitHub Actions workflow in the private repo `chasetomseth-web/wiastro-backups`. Secrets stored there (names only): `BORG_SSH_KEY`, `BORG_PASSPHRASE`. Plan: daily export of `wiastro-production`, encrypted before upload; monthly restore test into a temporary database (`wiastro-restore-test`, never production).
+- **Cloudflare plan:** Workers Free. D1 Time Travel window is 7 days. A separate off-site copy is still required.
+- **Alerts:** BorgBase stale-backup alert (2 days) plus a workflow failure alert to the owner. Failure-send method is not chosen yet.
+- **Local copy:** the owner keeps one independent encrypted copy on their own computer. The procedure is to be documented.
+- **Same-provider note:** production runs on Cloudflare; backups are on BorgBase with separate credentials. GitHub Actions runs the workflow and holds the secrets. Losing the GitHub or BorgBase account needs the passphrase from the owner's password manager.
+
+#### Approved retention periods (provisional, 28 December 2026)
+
+The owner provisionally approved these periods for documentation only. No automatic deletion is
+implemented for these tables. The daily cron deletes only expired `rate_limits` rows and
+`ops_events` older than 90 days. Do not add deletion for other tables without explicit owner
+approval after legal review.
+
+| Data | Retention |
+|---|---|
+| `moderation_actions` | 24 months |
+| Resolved `reports` | 24 months after resolution |
+| `billing_events` | 7 years |
+| `stripe_events` | 90 days |
+| `ops_events` | 90 days (already cleaned daily) |
+| Backups | Maximum 90 days |
+
+Rules:
+- **Backups stay within 90 days.** Keep 30 daily copies only. Do not keep monthly copies for
+  12 months. Delete any backup older than 90 days. This matches Privacy Policy section 2.9.
+- Keep all records tied to an open appeal, incident, legal claim or legal hold protected from
+  deletion. Apply the period above only after it closes.
+- The moderation, report and financial periods need legal review before automatic deletion
+  begins.
+
 ## 8. Rollback
 
 - **Worker:** list versions and roll back to a previous version id:
