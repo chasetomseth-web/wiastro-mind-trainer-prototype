@@ -10,7 +10,7 @@ test.describe('public landing page', () => {
     await expect(page.getByRole('heading', { level: 1 })).toContainText('Train your brain.');
     await expect(page.getByRole('heading', { level: 2, name: 'Try it right now.' })).toBeVisible();
     await expect(page.getByText('Free core training', { exact: false }).first()).toBeVisible();
-    await expect(page.getByText('126 exercises across 16 game types', { exact: false })).toBeVisible();
+    await expect(page.getByText('126 exercises across 16 game types', { exact: false }).first()).toBeVisible();
     await expect(page.getByText('12 cognitive skills', { exact: false }).first()).toBeVisible();
 
     const register = page.locator('.lp-hero-copy a.cta-primary');

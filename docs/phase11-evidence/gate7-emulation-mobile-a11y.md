@@ -1,6 +1,6 @@
 # Gate 7 — mobile and accessibility testing (emulation) for the new dashboard, navigation and guided tour
 
-Date: 1 January 2027 (updated after the follow-up test pass). Status: **Gate 7 stays open.** This record covers automated browser emulation on the local preview build (source not yet deployed), cross-browser runs in Microsoft Edge and Firefox, a production-build slow-network check and one owner-reported physical-device check. Safari, physical iOS/Android flows and manual screen-reader testing for the remaining Gate 7 scope are still open. See section 6 for the follow-up evidence.
+Date: 1 January 2027 (updated after the follow-up test pass and the owner decision). Status: **Gate 7 partly tested; manual TalkBack and physical-device tests are deferred by owner decision (1 January 2027) and are not recorded as passed.** Safari and Edge on Windows/macOS are still untested. This record covers automated browser emulation, cross-browser runs in Microsoft Edge and Firefox, a production-build slow-network check and one owner-reported physical-device check. See section 6 for the follow-up evidence and section 8 for the owner decision.
 
 ## 1. What was tested and how
 
@@ -36,14 +36,13 @@ Date: 1 January 2027 (updated after the follow-up test pass). Status: **Gate 7 s
 
 ## 3. Physical-device testing (reported by the owner)
 
-- Owner used a physical Samsung Galaxy with TalkBack on the **production** dashboard and reported that TalkBack reads the dashboard clearly. This is manual physical-device screen-reader feedback from the owner. It is not a full Gate 7 screen-reader pass and it did not cover the new (undeployed) dashboard, tour or the other Gate 7 flows.
+- Owner used a physical Samsung Galaxy with TalkBack on the **production** dashboard and reported that TalkBack reads the dashboard clearly. This is manual physical-device screen-reader feedback from the owner. It is not a full Gate 7 screen-reader pass and it did not cover the new (deployed on 1 January 2027) dashboard, tour or the other Gate 7 flows.
 
 ## 4. Open Gate 7 items
 
-- Safari on macOS/iOS and Microsoft Edge.
-- Physical iPhone and physical Android run of the full Gate 7 script, including the new dashboard, navigation and guided tour after deploy or on preview.
-- Manual screen-reader pass (TalkBack, VoiceOver, NVDA as available) on Community, Leaderboards, profiles, composer, comments, settings, moderation, age confirmation, tour and main training flows.
-- Local Playwright e2e run where browser shared libraries are available.
+- **Deferred by owner decision (1 January 2027), not passed:** physical iPhone and physical Android run of the full Gate 7 script, and the full manual TalkBack/screen-reader pass (including the new dashboard, navigation and guided tour). These tests will not be run before launch. The residual risk is accepted by the owner.
+- Still untested (not deferred): Safari on macOS/iOS and Microsoft Edge on Windows/macOS.
+- Local Playwright e2e run where browser shared libraries are available. **Done 1 January 2027** (see section 6.1).
 
 ## 5. Checks run after the fixes
 
@@ -77,11 +76,10 @@ Date: 1 January 2027 (updated after the follow-up test pass). Status: **Gate 7 s
 - The preview stays up while this workspace runs. The preview hostname is private to the signed-in project owner.
 
 ### 6.5 Still open for Gate 7
-- Safari (macOS/iOS) and Microsoft Edge on Windows/macOS.
-- Physical iPhone and physical Android run of the full Gate 7 script, including the new dashboard, navigation and guided tour.
-- Full manual screen-reader pass (TalkBack, VoiceOver, NVDA). The only physical-device result is the owner's report that TalkBack reads the production dashboard clearly on a Samsung Galaxy.
+- Safari (macOS/iOS) and Microsoft Edge on Windows/macOS: untested.
+- **Deferred by owner decision (1 January 2027), not passed:** physical iPhone and physical Android run of the full Gate 7 script, including the new dashboard, navigation and guided tour; full manual screen-reader pass (TalkBack, VoiceOver, NVDA). The only physical-device result is the owner's report that TalkBack reads the production dashboard clearly on a Samsung Galaxy. No further manual TalkBack or physical-device testing will be run before launch.
 
-## 7. Source changes from this pass (not committed, not deployed)
+## 7. Source changes from this pass (deployed 1 January 2027 in source `502931b`; CI test fix pending push)
 
 - `src/GuidedTour.jsx`: simplified context (only `startTour` is shared), shared `goTo` helper, one blocker element instead of blocker plus backdrop, centered card without spotlight when the viewport is shorter than 460 px or neither side has room, removed the unused nav `data-tour` attributes.
 - `src/onboarding.css`: removed duplicate rules; 44 px tour launch buttons on mobile.
@@ -90,3 +88,10 @@ Date: 1 January 2027 (updated after the follow-up test pass). Status: **Gate 7 s
 - `index.html`: removed the unconditional landing hero image preload.
 - `e2e/accessibility.spec.js`: added the guided tour accessibility test.
 - `scripts/gate7-cross-browser.mjs`: Edge and Firefox cross-browser check.
+
+## 8. Owner decision — 1 January 2027
+
+- The owner directed that the remaining manual TalkBack and physical-device testing be skipped.
+- These tests are recorded as **deferred by owner decision**, not as passed. No pass result is claimed for them.
+- The owner accepts the residual risk of launching without those tests.
+- Safari and Edge on Windows/macOS are not covered by this decision and remain untested.

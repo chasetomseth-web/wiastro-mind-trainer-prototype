@@ -50,7 +50,7 @@ async function runShortCheck(page) {
     };
     await player(page, stopCheck);
   }
-  await expect(page.getByRole('heading', { level: 1, name: 'Your 12-skill check' })).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByRole('heading', { level: 1, name: 'Your 12-skill practice result' })).toBeVisible({ timeout: 20_000 });
 }
 
 test.describe('12-skill assessment', () => {
@@ -61,7 +61,7 @@ test.describe('12-skill assessment', () => {
     const user = await createReadyUser(request, page, { email: uniqueEmail('e2e.assessment') });
 
     await page.goto('/app/assessment');
-    await expect(page.getByRole('heading', { level: 1, name: '12-skill check' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: '12-skill practice check' })).toBeVisible();
     await expect(page.getByText('They are not a clinical test, an IQ test, a diagnosis or a brain-age measure.', { exact: false })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Start short check' })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Start extended check' })).toBeVisible();
@@ -80,7 +80,7 @@ test.describe('12-skill assessment', () => {
     await expect(page.locator('.assessrow:not(.assesshead)')).toHaveCount(12);
     await expect(page.getByText('OVERALL ACCURACY', { exact: true })).toBeVisible();
     await expect(page.getByText('RESPONSE TIME', { exact: true })).toBeVisible();
-    await expect(page.getByText('Your starting training profile')).toBeVisible();
+    await expect(page.getByText('Your starting in-app practice profile')).toBeVisible();
     await expect(page.getByText('First result').first()).toBeVisible();
 
     // Focus areas from the weakest two skills are saved to the profile.
@@ -104,7 +104,7 @@ test.describe('12-skill assessment', () => {
 
     // Reload: the saved result and all 12 skills come back from the cloud.
     await page.reload();
-    await expect(page.getByRole('heading', { level: 1, name: 'Your 12-skill check' })).toBeVisible({ timeout: 20_000 });
+    await expect(page.getByRole('heading', { level: 1, name: 'Your 12-skill practice result' })).toBeVisible({ timeout: 20_000 });
     await expect(page.locator('.assessrow:not(.assesshead)')).toHaveCount(12);
     await expect(page.getByText('First result').first()).toBeVisible();
 
@@ -144,7 +144,7 @@ test.describe('12-skill assessment on a phone', () => {
     const errors = trackPageErrors(page);
     await createReadyUser(request, page, { email: uniqueEmail('e2e.assessment.m') });
     await page.goto('/app/assessment');
-    await expect(page.getByRole('heading', { level: 1, name: '12-skill check' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: '12-skill practice check' })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Start short check' })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Start extended check' })).toBeVisible();
     await page.getByRole('button', { name: 'Start short check' }).click();
@@ -153,7 +153,7 @@ test.describe('12-skill assessment on a phone', () => {
     const width = await page.evaluate(() => ({ scroll: document.documentElement.scrollWidth, inner: window.innerWidth }));
     expect(width.scroll).toBeLessThanOrEqual(width.inner + 1);
     await page.getByRole('button', { name: 'Exit check' }).click();
-    await expect(page.getByRole('heading', { level: 1, name: '12-skill check' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: '12-skill practice check' })).toBeVisible();
     errors.assertClean();
   });
 });

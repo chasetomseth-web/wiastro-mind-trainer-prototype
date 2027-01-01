@@ -22,8 +22,8 @@ Rules for every gate:
 | 4 | Off-site encrypted backups and restore test | Owner chooses storage/retention; Freebuff runs export and restore drill | **Done (31 Dec 2026)** — first production backup (`wiastro-production-20261231T043508Z`) and restore test passed; daily backups active; Option A 90-day limit. Evidence: `docs/phase11-evidence/backup-restore-drill.md` |
 | 5 | Age assurance decision and moderation staffing | Owner decides and names a moderator; Freebuff sets up the admin account and tests the flow | **Done (31 Dec 2026):** owner account is `admin`, owner is initial moderator; 18+ self-attestation accepted; contact `support@wiastro.com`; reports acknowledged within 2 business days; underage process documented; live moderation test 28/28 checks passed; throwaway accounts deleted; payments off. Evidence: `docs/phase11-evidence/gate5-moderation.md` |
 | 6 | Legal and professional review | Owner engages reviewers; Freebuff packages the review material and applies approved wording | **Closed by owner risk acceptance (31 Dec 2026) — not professionally cleared.** Internal corrections applied in source and tested; not deployed. Evidence: `docs/phase11-evidence/gate6-owner-risk-acceptance.md` |
-| 7 | Safari, Edge, physical-device and screen-reader testing | Owner supplies devices/testers or access; Freebuff prepares scripts and fixes defects | Blocked on owner |
-| 8 | Controlled beta, then launch approval | Owner invites testers and gives approvals; Freebuff supports beta and runs final acceptance | Blocked on owner |
+| 7 | Safari, Edge, physical-device and screen-reader testing | Owner supplies devices/testers or access; Freebuff prepares scripts and fixes defects | Emulation passed 1 Jan 2027; manual TalkBack and physical-device tests **deferred by owner decision (1 Jan 2027), not passed**; Safari (macOS/iOS) and Edge on Windows/macOS untested |
+| 8 | Controlled beta, then launch approval | Owner invites testers and gives approvals; Freebuff supports beta and runs final acceptance | Final launch-readiness review done 1 Jan 2027; controlled beta and explicit launch approval still required; live payments need separate approval. Evidence: `docs/phase11-evidence/gate8-launch-readiness.md` |
 
 What the assistant can do alone is listed at the end (section 10). It is already done as far as the current environment allows.
 
@@ -305,12 +305,19 @@ Prepares `docs/phase11-evidence/reviewer-pack.md` (policy text locations, produc
 
 ## Gate 7 — Safari, Edge, physical devices and manual screen reader
 
-### Progress (1 January 2027) — still open
+### Owner decision (1 January 2027)
+- The owner directed that the remaining manual TalkBack and physical-device testing be skipped.
+- These tests are recorded as **deferred by owner decision, not passed**. No pass result is claimed for them.
+- The owner accepts the residual risk of launching without those tests.
+- Safari (macOS/iOS) and Edge on Windows/macOS were not part of that decision and remain untested.
+
+### Progress (1 January 2027) — emulation passed; open items listed below
 - Chrome DevTools-style device emulation on the local preview build passed for the new mobile dashboard, navigation and guided onboarding: Samsung Galaxy, small and large Android, iPhone, tablet, desktop, portrait and landscape, horizontal overflow, touch targets, text readability, tour positioning and buttons, reduced motion, keyboard, accessibility labels, axe scans, console errors and throttled network. Evidence: `docs/phase11-evidence/gate7-emulation-mobile-a11y.md`.
 - Two defects were found and fixed in source: the tour card covered the target on short landscape screens, and the guided-tour launch buttons and footer links were smaller than 44 px on mobile.
 - Follow-up pass (1 Jan 2027): Playwright e2e ran locally after unpacking browser libraries (onboarding 8/8, accessibility 12/12 including a new tour test). Edge 143 and Firefox 162 passed the new-feature script. A production-build slow-network check found and removed an unused landing-hero preload (48 KB) that loaded on every page; Slow 3G first heading dropped from 14.3 s to 12.0 s, Fast 3G is 4.1 s. Evidence: `docs/phase11-evidence/gate7-emulation-mobile-a11y.md`, `gate7-cross-browser.json`, `gate7-prod-performance.json`.
 - Owner reported that TalkBack reads the production dashboard clearly on a physical Samsung Galaxy. That is one manual physical-device check; it did not cover the new (undeployed) screens or the rest of the Gate 7 flows.
-- Still open: Safari (no macOS/iOS here; WebKit fails with an EGL display error), Edge on Windows/macOS, full physical iPhone/Android flows and the full manual screen-reader pass.
+- Still untested: Safari (no macOS/iOS here; WebKit fails with an EGL display error) and Edge on Windows/macOS.
+- Deferred by owner decision (1 January 2027), not passed: full physical iPhone/Android flows and the full manual screen-reader pass.
 - Temporary owner preview of the updated dashboard and tour: `https://pv-3a6c3c20b790-agent37-ede27243-976c-459e-85fe-3a3980d608ee.freebuff.site` (production build from this workspace with local test Worker; not production).
 
 ### What is required
@@ -343,6 +350,12 @@ Fixes any defects found using the normal test-and-deploy routine, reruns affecte
 ---
 
 ## Gate 8 — Controlled beta, launch approval and live-payments approval
+
+### Final launch-readiness review (1 January 2027)
+- Report: `docs/phase11-evidence/gate8-launch-readiness.md`.
+- Production at source `502931b` (Worker `7baecc2c`, Pages `f01cd537`) is healthy and payments are off (`paymentsMode:"off"`). Read-only production checks passed; no production data was changed during the review.
+- Automated unit tests passed inside CI (API 92, web 199). The workflow failed at the end-to-end step on 6 stale test expectations (assessment wording, landing copy duplicate, Community moved to the Account menu). The test-only fix is committed locally and needs an owner-approved push; the GitHub Pages mirror deploy was skipped until then.
+- **Still required for launch:** the fix push and a green CI run; owner sign-off on the remaining untested Safari/Edge items or their deferral; explicit written owner approval for public launch; controlled beta. Live payments need separate written approval and accountant/tax advice.
 
 ### What is required
 1. A small invited beta (10–20 adults) run per `docs/BETA_PLAN.md`, with no paid features open.

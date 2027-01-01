@@ -253,8 +253,14 @@ test.describe('Phase 9 community', () => {
       const overflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1);
       expect(overflow, `horizontal overflow on ${path}`).toBe(false);
     }
-    // Main nav still wraps or scrolls without hiding links.
-    await expect(page.getByRole('navigation').getByRole('link', { name: 'Community' })).toBeVisible();
+    // Main nav keeps five links on one row; Community is in the Account menu.
+    const nav = page.locator('.mainnav a');
+    await expect(nav).toHaveCount(5);
+    for (const label of ['Home', 'Train', 'Discover', 'Coach', 'Progress']) {
+      await expect(nav.filter({ hasText: label })).toBeVisible();
+    }
+    await page.getByRole('button', { name: /Account/ }).click();
+    await expect(page.locator('.dropdown').getByRole('link', { name: 'Community', exact: true })).toBeVisible();
   });
 });
 
