@@ -86,12 +86,12 @@ npx wrangler pages deploy dist --project-name wiastro-mind-trainer --branch main
 
 Then check the live site (see "Verify a deployment").
 
-## Current live releases (26 December 2026)
+## Current live releases (1 January 2027)
 
 | Piece | Live value |
 |---|---|
-| Production Worker | `wiastro-api-prod`: version `4c471c1f-51b4-4a29-b4a9-a7b6fda39410` (report visibility check, source `332d74f`). Health: `emailConfigured: true`, `paymentsConfigured: false`, `paymentsEnabled: false`, `paymentsMode: off`. Cron `0 19 * * *` (reminders plus daily ops cleanup). **Rollback target:** `7bc09efc-8527-4467-95fa-f0950433285f` (Phase 10) or `81f4725a-27fb-4e74-812e-2c59c9f54350` (Phase 9). See the deployment records below. |
-| Production Pages | `app.wiastro.com`, deployment `968544fa-6835-4842-ac9b-35714b086f4d` (branch `main`, source `30c84fe`, guest game keeps playing through levels and the simplified 10-play prompt). **Rollback target:** `de07cb2d-8960-4dc8-a7bd-a01255ab6256` (figures row and 10 free rounds) or `e4480d98-c4de-4f19-a809-b7cd133cb920` (Phase 10). See the deployment records below. |
+| Production Worker | `wiastro-api-prod`: version `7baecc2c-313a-4658-82ac-b4ceb029f28b` (source `502931b`: guided onboarding and Gate 4–6 corrections, policy version `2026-12-31`). Health: `emailConfigured: true`, `paymentsConfigured: false`, `paymentsEnabled: false`, `paymentsMode: off`. Cron `0 19 * * *` (reminders plus daily ops cleanup). **Rollback target:** `e974e8e8-d2a0-400c-9976-bab191efc3ba` (declined-checkout fix `ef4fa3e`). |
+| Production Pages | `app.wiastro.com`, deployment `f01cd537-f49a-41cb-8791-67c05e8126e1` (branch `main`, source `502931b`: guided onboarding, five-link mobile nav, admin-only moderation, production build with the landing-hero preload removed). **Rollback target:** `968544fa-6835-4842-ac9b-35714b086f4d` (previous production, source `30c84fe`). |
 | Dev Worker | `wiastro-api` version `599e5b10-d944-4424-b2fb-287b9a52b770` (Phase 3, commit `a203c78`). **Rollback target:** `f5425c20-0ea3-4d56-a73a-207eeeeee3e0`. |
 | Preview Pages | `preview.wiastro-mind-trainer.pages.dev`, deployment `de6eacd9-0ecc-4bb0-9074-e491de0185a4` (branch `preview`, source `a203c78`). **Rollback target:** `44f603ea-2a39-44d4-a475-c9b8597404cf`. |
 | Production D1 | `0001_init.sql` through `0005_phase9.sql` applied; 0 users after Phase 9 acceptance cleanup (deleted). Pre-Phase 9 Time Travel bookmark recorded in the Phase 9 deployment record below. No production data was changed by the homepage rollout. |

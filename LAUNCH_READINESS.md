@@ -14,7 +14,7 @@ The application code, automated tests, content audit and production controls are
 |---|---|
 | Application audit and code fixes | Done in Phase 10 |
 | Unit, API, content, browser and device-emulation tests | Passed (see section 5) |
-| Production deployment of safe changes | Deployed: Worker `e974e8e8-d2a0-400c-9976-bab191efc3ba` (declined-checkout fix `ef4fa3e`); Pages `e4480d98-c4de-4f19-a809-b7cd133cb920`; live health shows payments off |
+| Production deployment of safe changes | Deployed 1 Jan 2027 (source `502931b`): Worker `7baecc2c-313a-4658-82ac-b4ceb029f28b`; Pages `f01cd537-f49a-41cb-8791-67c05e8126e1`. This release includes the guided onboarding, simpler mobile dashboard, admin-only moderation and the Gate 4–6 internal corrections (policy version `2026-12-31`). Live health shows payments off. |
 | Stripe test-mode matrix | **Passed in test mode (26 Dec 2026); regression rerun passed 27 Dec 2026**; declined-checkout defect fixed (`ef4fa3e`); payments off again |
 | Real-mailbox email acceptance | **Passed 27 Dec 2026 (Gate 2)** — 9 real messages delivered; links, expiry, recovery, unsubscribe, moderation and rate limiting checked; no defect. Evidence: `docs/phase11-evidence/email-matrix.md` |
 | Legal review and owner approval of policy wording | **Closed by owner risk acceptance 31 Dec 2026 (Gate 6) — not lawyer-reviewed or legally cleared.** Evidence: `docs/phase11-evidence/gate6-owner-risk-acceptance.md` |
@@ -40,7 +40,7 @@ Phase 11 turns every open blocker above into one ordered owner checklist: `docs/
 | 3. Monitoring and alerts | **Done (27 Dec 2026)** | UptimeRobot monitors for API health, app and www (5-min, down/recovery) and Cloudflare Worker error alert for `wiastro-api-prod`, all to `hello@wiastro.com`; `OPS_ALERT_EMAIL` set; owner confirmed delivery; no paid plan; payments off. Evidence: `docs/phase11-evidence/monitoring.md`. |
 | 4. Off-site encrypted backups | **Done (31 Dec 2026)** | First production backup (`wiastro-production-20261231T043508Z`) and restore test passed; Borg 1.4.4 client, integrity check, 5 migrations, 20 tables and foreign keys ok. Daily backup 08:00 UTC and monthly restore test active (`BACKUP_ENABLED=true`); Option A 90-day limit. Evidence: `docs/phase11-evidence/backup-restore-drill.md`. |
 | 5. Age assurance and moderation | **Done (31 Dec 2026)** | 18+ self-attestation accepted; owner account is `admin` and owner is initial moderator; `support@wiastro.com` is the moderation contact; reports acknowledged within 2 business days; underage-account process documented; no additional moderator hiring is authorized; live moderation test 28/28 checks passed and throwaway accounts deleted; payments off. Evidence: `docs/phase11-evidence/gate5-moderation.md`. |
-| 6. Legal and professional review | **Closed by owner risk acceptance (31 Dec 2026) — not professionally cleared** | Gate 6 internal Batches 1–6 applied in source and tested; not deployed. Owner accepted the documented legal and content risks in writing. No lawyer or content reviewer approved the policies or content. Evidence: `docs/phase11-evidence/gate6-owner-risk-acceptance.md`. |
+| 6. Legal and professional review | **Closed by owner risk acceptance (31 Dec 2026) — not professionally cleared** | Gate 6 internal Batches 1–6 were deployed on 1 Jan 2027 (source `502931b`); policy version is `2026-12-31`. Owner accepted the documented legal and content risks in writing. No lawyer or content reviewer approved the policies or content. Evidence: `docs/phase11-evidence/gate6-owner-risk-acceptance.md`. |
 | 7. Safari/Edge/physical-device/screen-reader testing | Partly tested; blocked on owner | Emulation for the new dashboard, navigation and tour passed on 1 Jan 2027 (Chromium, Edge 143, Firefox 162; axe, keyboard, reduced motion, landscape, slow network fixed). Owner reported a clear TalkBack read of the production dashboard on a Samsung Galaxy. Safari (no macOS/iOS; WebKit fails with EGL display error), physical iOS/Android full flows and the full manual screen-reader pass remain open. |
 | 8. Beta, launch approval and live-payment approval | Blocked on owner | Owner invites testers and gives separate written approvals. |
 
@@ -134,8 +134,9 @@ Automated emulation only — **not** physical-device testing:
 
 | Check | Command | Result |
 |---|---|---|
-| API/Worker tests | `npm run test:api` | **82 passed** (4 files), 0 failed |
-| Frontend/unit tests | `npm run test:web` | **193 passed** (18 files), 0 failed |
+| API/Worker tests | `npm run test:api` | **92 passed** (4 files), 0 failed |
+| Frontend/unit tests | `npm run test:web` | **199 passed** (20 files), 0 failed |
+| Gate 7 release tests (1 Jan 2027) | `e2e/onboarding.spec.js`, `e2e/accessibility.spec.js`, `e2e/layout.spec.js`; `scripts/gate7-cross-browser.mjs` | **24 passed** on desktop and mobile Chromium against the production build; Edge 143 and Firefox 162 checks passed |
 | Content audit | `node scripts/phase9-content-audit.mjs` | **0 errors, 0 warnings**; 126 exercises, 16 engines, 12 skills; 9,160 generated questions checked, 0 failures |
 | Production build | `VITE_API_URL=https://wiastro-api-prod.chasetomseth.workers.dev npm run build` | Passed |
 | Playwright Chromium default suite | `node e2e/run.mjs ... --workers=4` (run in spec groups) | **84 passed, 12 skipped by design, 0 failed** |
