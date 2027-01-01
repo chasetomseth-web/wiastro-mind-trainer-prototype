@@ -132,13 +132,17 @@ Then deploy the Worker as usual (`npm run api:deploy:dev` / `npm run api:deploy:
 
 ## Going live (only after explicit approval)
 
-1. Complete live-mode Stripe onboarding and create live prices for $7.99/month and $59/year.
-2. Create a live webhook endpoint for `https://wiastro-api-prod.chasetomseth.workers.dev/api/billing/webhook` with the same six events; copy its live `whsec_...`.
-3. Replace the four production secrets with the live values (repeat the `wrangler secret put` commands above).
-4. Add `ALLOW_LIVE_PAYMENTS = "true"` and `PAYMENTS_ENABLED = "true"` to `[env.production].vars` (or set them as secrets) and redeploy.
-5. Run a real low-value checkout and refund, check the portal, then confirm `/api/billing/config` shows `mode: "live"`, `paymentsEnabled: true`.
+Preparation status (1 January 2027): production payments are **OFF** (`mode: "off"`, `paymentsConfigured: false`, `paymentsEnabled: false`). No live Stripe key is saved in this workspace, so the live catalog and portal have not been checked yet. Required live-mode configuration:
 
-Until step 4 the live key stays `live-blocked` even if it is pasted into a secret.
+1. **Live catalog:** product `WIASTRO Premium`, active **in live mode**, with two recurring prices in USD: **$7.99 per month** and **$59 per year**. The amounts must match the page display.
+2. **Live API key:** live secret key (`sk_live_...`) or restricted live key (`rk_live_...`). Set as Worker secret `STRIPE_SECRET_KEY`.
+3. **Live prices:** live price ids (`price_...`) go in Worker secrets `STRIPE_PRICE_MONTHLY` and `STRIPE_PRICE_YEARLY`.
+4. **Live webhook endpoint:** `https://wiastro-api-prod.chasetomseth.workers.dev/api/billing/webhook`, **in live mode**, enabled for the seven events: `checkout.session.completed`, `customer.subscription.created`, `customer.subscription.updated`, `customer.subscription.deleted`, `invoice.paid`, `invoice.payment_failed`, `charge.refunded`. Copy its live signing secret (`whsec_...`) to Worker secret `STRIPE_WEBHOOK_SECRET`.
+5. **Live customer portal:** activate and configure the live-mode customer portal (cancel at period end, update payment method, invoice history). The Worker creates portal sessions with the account default configuration and return URL `${APP_URL}/account`.
+6. **Activation (separate written approval):** replace the four production secrets with the live values, add `ALLOW_LIVE_PAYMENTS = "true"` and `PAYMENTS_ENABLED = "true"` (vars or secrets), and redeploy. Without `ALLOW_LIVE_PAYMENTS=true`, a live key gives `mode: "live-blocked"` and checkout stays closed.
+7. **After activation:** run a real low-value checkout and refund, check the portal, then confirm `/api/billing/config` shows `mode: "live"`, `paymentsEnabled: true`.
+
+Until step 6, keep production payments OFF. Leave `ALLOW_LIVE_PAYMENTS` and `PAYMENTS_ENABLED` unset.
 
 ## Rolling back
 
@@ -148,13 +152,9 @@ Until step 4 the live key stays `live-blocked` even if it is pasted into a secre
 - If webhooks fail, the user stays on their previous plan; fix the endpoint/secret and use **Resend** in the Stripe dashboard for the failed events (the backend removes the idempotency row when processing fails, so retries are safe).
 - Manual safety valve: an admin can set `plan` with `PATCH /api/admin/users/:id` (`{ "plan": "premium" }` or `"free"`). This does not cancel the Stripe subscription, so cancel it in Stripe too.
 
-## What was not tested here
+## Test-mode status
 
-No real Stripe test-mode call was made because no Stripe keys exist in this workspace.
-The Stripe API calls, signature verification, webhook state changes, checkout/portal
-gating and entitlement enforcement are covered by `worker/test/stripe.test.js` with a
-mocked Stripe API. A real test-mode checkout and webhook delivery still need to be run
-after the keys above are set.
+Real Stripe test-mode calls have been run on the production Worker (26–27 December 2026 and 1 January 2027), including the 20-row matrix, the declined-checkout fix, and a hosted Checkout form payment. See `docs/phase11-evidence/stripe-test-matrix.md` for the evidence. Payments are off again, and live mode has not been run.
 
 
 ## Account deletion with an active subscription (Phase 4)
