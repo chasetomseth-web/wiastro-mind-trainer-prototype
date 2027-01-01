@@ -23,7 +23,7 @@ Rules for every gate:
 | 5 | Age assurance decision and moderation staffing | Owner decides and names a moderator; Freebuff sets up the admin account and tests the flow | **Done (31 Dec 2026):** owner account is `admin`, owner is initial moderator; 18+ self-attestation accepted; contact `support@wiastro.com`; reports acknowledged within 2 business days; underage process documented; live moderation test 28/28 checks passed; throwaway accounts deleted; payments off. Evidence: `docs/phase11-evidence/gate5-moderation.md` |
 | 6 | Legal and professional review | Owner engages reviewers; Freebuff packages the review material and applies approved wording | **Closed by owner risk acceptance (31 Dec 2026) — not professionally cleared.** Internal corrections applied in source and tested; not deployed. Evidence: `docs/phase11-evidence/gate6-owner-risk-acceptance.md` |
 | 7 | Safari, Edge, physical-device and screen-reader testing | Owner supplies devices/testers or access; Freebuff prepares scripts and fixes defects | Emulation passed 1 Jan 2027; manual TalkBack and physical-device tests **deferred by owner decision (1 Jan 2027), not passed**; Safari (macOS/iOS) and Edge on Windows/macOS untested |
-| 8 | Controlled beta, then launch approval | Owner invites testers and gives approvals; Freebuff supports beta and runs final acceptance | Final launch-readiness review done 1 Jan 2027; controlled beta and explicit launch approval still required; live payments need separate approval. Evidence: `docs/phase11-evidence/gate8-launch-readiness.md` |
+| 8 | Controlled beta, then launch approval | Owner invites testers and gives approvals; Freebuff supports beta and runs final acceptance | CI green and beta plan ready (`docs/BETA_PLAN.md`); owner must approve beta start and tester list; public launch and live payments still need separate approval. Evidence: `docs/phase11-evidence/gate8-launch-readiness.md` |
 
 What the assistant can do alone is listed at the end (section 10). It is already done as far as the current environment allows.
 
@@ -354,8 +354,10 @@ Fixes any defects found using the normal test-and-deploy routine, reruns affecte
 ### Final launch-readiness review (1 January 2027)
 - Report: `docs/phase11-evidence/gate8-launch-readiness.md`.
 - Production at source `502931b` (Worker `7baecc2c`, Pages `f01cd537`) is healthy and payments are off (`paymentsMode:"off"`). Read-only production checks passed; no production data was changed during the review.
-- Automated unit tests passed inside CI (API 92, web 199). The workflow failed at the end-to-end step on 6 stale test expectations (assessment wording, landing copy duplicate, Community moved to the Account menu). The test-only fix is committed locally and needs an owner-approved push; the GitHub Pages mirror deploy was skipped until then.
-- **Still required for launch:** the fix push and a green CI run; owner sign-off on the remaining untested Safari/Edge items or their deferral; explicit written owner approval for public launch; controlled beta. Live payments need separate written approval and accountant/tax advice.
+- Automated tests passed: API 92, web 199, e2e 95 passed (13 skipped, 0 failed). Workflow run `53079804829` for `56d1e49` passed all three jobs and the GitHub Pages mirror deployed. Cloudflare production was not changed.
+- Safari/Edge on Windows/macOS: free options tried; local WebKit cannot launch without missing libraries and root, and no macOS/Windows devices exist in this VM. No paid service was bought. Risks and controls are recorded in `docs/phase11-evidence/safari-edge-risk-review.md`.
+- Controlled beta plan ready: `docs/BETA_PLAN.md` (invites, feedback, usability and engagement measures, exit criteria, privacy, US$0 tool rule). No testers invited yet.
+- **Still required for launch:** owner approval for beta start and tester list; owner decision to accept the Safari/Edge risks or supply free device access; controlled beta and beta report; explicit written owner approval for public launch. Live payments need separate written approval and accountant/tax advice.
 
 ### What is required
 1. A small invited beta (10–20 adults) run per `docs/BETA_PLAN.md`, with no paid features open.

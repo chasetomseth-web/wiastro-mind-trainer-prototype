@@ -5,7 +5,7 @@ Reviewer: Freebuff
 Production source: `502931b` (Worker `7baecc2c-313a-4658-82ac-b4ceb029f28b`, Pages `f01cd537-f49a-41cb-8791-67c05e8126e1`)
 Payments: **off** (`paymentsMode:"off"`)
 
-**Recommendation: NO-GO for public launch today. Ready for a controlled invited beta once CI is green and the owner gives written approval.** Live payments stay off.
+**Recommendation: NO-GO for public launch today. CI is green and the app is ready for a controlled invited beta once the owner approves the beta start.** Live payments stay off.
 
 ## 1. Scope and limits
 
@@ -17,9 +17,10 @@ Payments: **off** (`paymentsMode:"off"`)
 
 | Check | Result |
 |---|---|
-| GitHub Actions `Test and deploy to GitHub Pages`, run `53073406489` (`08ccde3`) | **Failure** at the end-to-end step. API tests 92 passed, web tests 199 passed, frontend build passed, e2e 89 passed, 13 skipped by design, **6 failed**. `Build GitHub Pages site` and `Deploy GitHub Pages mirror` were skipped. |
+| GitHub Actions `Test and deploy to GitHub Pages`, run `53073406489` (`08ccde3`) | **Failure** (fixed by `56d1e49`) at the end-to-end step. API tests 92 passed, web tests 199 passed, frontend build passed, e2e 89 passed, 13 skipped by design, **6 failed**. `Build GitHub Pages site` and `Deploy GitHub Pages mirror` were skipped. |
 | GitHub Actions `Test and deploy to GitHub Pages`, run `53073133452` (`502931b`) | **Failure**, same 6 end-to-end failures; mirror jobs skipped. |
-| Last green workflow | Run `52286288508` for `652f87e` (before `502931b`). |
+| GitHub Actions run `53079804829` for `56d1e49` (pushed 1 January 2027) | **Success.** All three jobs passed: `Unit, API and end-to-end tests` (API 92, web 199, e2e **95 passed, 13 skipped, 0 failed**, 11.7 min), `Build GitHub Pages site`, and `Deploy GitHub Pages mirror`. |
+| GitHub Pages mirror | Updated by run `53079804829`; root returns 200 and serves the new build (`assets/index-BFadwjIl.js`). |
 | Cloudflare production deploy (manual, 1 January 2027) | Succeeded: Worker `7baecc2c`, Pages `f01cd537` from `502931b`; no database migrations pending. |
 | Local tests on the current code | API 92 passed; web 199 passed; production build passed; Gate 7 release tests 24 passed; onboarding 8 passed; accessibility 12 passed. |
 
@@ -44,7 +45,7 @@ All 6 failed because the tests still expected old wording or the old menu. They 
   - `e2e/landing.spec.js` + `e2e/phase9.spec.js`: **26 passed, 8 skipped, 0 failed**.
   - `e2e/assessment.spec.js`: **2 passed, 2 skipped, 0 failed** (6.9 min).
   - Core flows (`accounts`, `progress`, `training`, `onboarding`, `layout`, `accessibility`, `phase3`): **50 passed, 0 failed** (3.3 min).
-- The fix is committed locally and needs an owner-approved push. The push triggers the workflow and the GitHub Pages mirror deploy; Cloudflare production is not changed by it.
+- The fix was pushed to `main` as `56d1e49` with owner approval on 1 January 2027. Workflow run `53079804829` passed completely and the GitHub Pages mirror deployed. Cloudflare production was not changed.
 
 ## 3. Production verification (read-only, 1 January 2027)
 
@@ -72,21 +73,23 @@ All 6 failed because the tests still expected old wording or the old menu. They 
 
 ## 5. Findings
 
-1. **CI was red for both recent pushes** because of 6 stale end-to-end tests. Test-only fix is ready locally; the GitHub Pages mirror was not updated by the failed runs.
+1. **CI is green.** The 6 stale end-to-end tests were fixed in `56d1e49`; workflow run `53079804829` passed all jobs and deployed the GitHub Pages mirror. No app code changed in that fix.
 2. **Minor copy inconsistency (not a blocker):** dashboard buttons still say "Take the 12-skill check" while the page heading says "12-skill practice check". Align the wording in a later change if wanted.
 3. **Existing accounts need policy re-acceptance:** policy version is `2026-12-31`; the owner account will be asked to accept the updated Terms and Privacy Policy at next sign-in.
-4. **Safari and Edge on Windows/macOS are untested.** The owner has not deferred these.
+4. **Safari and Edge on Windows/macOS are untested.** Free options were tried on 1 January 2027: local WebKit cannot launch without missing graphics/GStreamer libraries and root access, no macOS/Windows devices exist in this VM, and free remote-device tiers need an account or paid plan, so none was used. Risks and controls are documented in `docs/phase11-evidence/safari-edge-risk-review.md`.
 5. **Manual TalkBack and physical-device testing are deferred by owner decision (1 January 2027), not passed.** The owner accepts the residual risk.
-6. No functional defect was found in registration, onboarding, training, progress tracking or account flows.
+6. **Beta plan is ready:** `docs/BETA_PLAN.md` covers invites, feedback, usability and engagement measures, exit criteria, privacy and a US$0 tool rule. No testers have been invited.
+7. No functional defect was found in registration, onboarding, training, progress tracking or account flows.
 
 ## 6. Remaining launch blockers
 
-| Blocker | Owner action needed |
+| Blocker / decision | Owner action needed |
 |---|---|
-| Public launch approval (Gate 8) | Explicit written approval; no approval exists yet. |
-| Controlled beta | Invite 10–20 adults and review feedback per `docs/BETA_PLAN.md`; no beta has run. |
-| CI workflow and GitHub Pages mirror | Approve the push of the test-only fix; confirm the full workflow and mirror deploy pass. |
-| Safari and Edge (Windows/macOS) | Decide to test them or accept and record the residual risk. Manual TalkBack and physical-device tests are already deferred by owner decision. |
+| Controlled beta start | Approve the beta start and the tester list, and send the invites per `docs/BETA_PLAN.md`. No beta has run. |
+| Safari and Edge on Windows/macOS | Decide to accept the documented risks and start the beta with tester device reports, or supply free access to a Mac/iPhone/Windows PC for a manual check. No paid service was bought. |
+| Public launch approval (Gate 8) | Explicit written approval after the beta; no approval exists yet. |
+| Live payments (separate) | Separate explicit written approval plus accountant/tax advice and the refund workflow; payments stay off. |
+| CI and mirror | **Closed 1 January 2027:** run `53079804829` for `56d1e49` passed all jobs and the GitHub Pages mirror deployed. |
 
 Not a blocker while payments stay off: live Stripe keys, tax/accountant advice and the live refund process. These are required before any live payment approval, which stays separate and not granted.
 
@@ -94,9 +97,9 @@ Closed or accepted by owner decision: Stripe test-mode matrix, real-mailbox emai
 
 ## 7. Recommendation
 
-1. Approve and push the test-only fix; confirm CI and the GitHub Pages mirror deploy pass.
-2. Keep the app in controlled invited beta with payments off.
-3. Ask the owner for a written launch decision after beta, and for a decision on Safari/Edge on Windows/macOS.
+1. CI and the mirror are green. Start the controlled invited beta from `docs/BETA_PLAN.md` after the owner approves the tester list and the Safari/Edge risk decision.
+2. Run the two-week beta with payments off and no paid tools.
+3. Ask the owner for a written public-launch decision after the beta report.
 4. Keep payments disabled until separate written approval and the tax, accountant and refund checks are complete.
 
 ## 8. Production state and no-change statement
