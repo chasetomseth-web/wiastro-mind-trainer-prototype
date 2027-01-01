@@ -174,7 +174,7 @@ export function AgeConfirmationPage() {
               </label>
               <label className="checkfield">
                 <input type="checkbox" checked={termsOk} onChange={(e) => setTermsOk(e.target.checked)} />
-                <span>I have read and accept the <Link to="/terms">Terms of Service</Link> and the <Link to="/privacy">Privacy Policy</Link> (version dated 25 December 2026).</span>
+                <span>I have read and accept the <Link to="/terms">Terms of Service</Link> and the <Link to="/privacy">Privacy Policy</Link> (version dated 31 December 2026).</span>
               </label>
             </fieldset>
             {error && <div className="error" role="alert">{error}</div>}
