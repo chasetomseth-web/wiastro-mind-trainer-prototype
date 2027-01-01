@@ -371,14 +371,14 @@ describe('Phase 4 shared-template differentiation', () => {
     expect(instructionFor(sample('cube-rotation'))).toMatch(/NOT a rotation/i);
     expect(instructionFor(sample('divided-attention'))).toMatch(/two dots/i);
     expect(instructionFor(sample('multi-task-challenge'))).toMatch(/decoy/i);
-    expect(instructionFor(sample('peripheral-vision'))).toMatch(/same colour/i);
+    expect(instructionFor(sample('peripheral-vision'))).toMatch(/same color/i);
     expect(instructionFor(sample('object-tracking'))).toMatch(/hold still/i);
     expect(instructionFor(sample('distraction-control'))).toMatch(/ignore/i);
     expect(instructionFor(sample('auditory-attention'))).toMatch(/reversed/i);
     expect(instructionFor(sample('auditory-attention'))).toMatch(/no audio/i);
     expect(instructionFor(sample('visual-detection'))).toMatch(/half a second/i);
     expect(instructionFor(sample('dual-memory'))).toMatch(/BOTH/i);
-    expect(instructionFor(sample('cognitive-load'))).toMatch(/COLOUR/i);
+    expect(instructionFor(sample('cognitive-load'))).toMatch(/COLOR/i);
     expect(instructionFor(sample('rule-inhibition'))).toMatch(/choose the word/i);
     expect(gameCardText(sample('rule-inhibition'))).toMatch(/not the ink/i);
     expect(scoringForEngine('n-back')).toMatch(/points shown on screen/i);
@@ -456,7 +456,7 @@ describe('Phase 4 shared-template differentiation', () => {
     }
   });
 
-  it('Stroop tasks ask for the ink colour or the word as their copy says', () => {
+  it('Stroop tasks ask for the ink color or the word as their copy says', () => {
     expect(STROOP_TASK_FOR['impulse-control']).toBe('ink');
     expect(STROOP_TASK_FOR['rule-inhibition']).toBe('word');
     for (let i = 0; i < 40; i++) {

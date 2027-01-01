@@ -54,7 +54,7 @@ export const ANALOGY_BANK = [
   A(40, 4, 'ANCHOR', 'DRIFT', 'BRAKE', 'ROLL', ['CAR', 'WHEEL', 'ROAD'], 'An anchor prevents a ship from drifting; a brake prevents a vehicle from rolling.'),
   A(41, 4, 'COMPASS', 'DIRECTION', 'METRONOME', 'TEMPO', ['PIANO', 'RHYTHM', 'MUSIC'], 'A compass keeps direction; a metronome keeps tempo.'),
   A(42, 4, 'DILUTE', 'STRENGTH', 'DIM', 'BRIGHTNESS', ['LIGHT', 'LAMP', 'SHADE'], 'To dilute reduces strength; to dim reduces brightness.'),
-  A(43, 4, 'CATALYST', 'REACTION', 'CATALOGUE', 'ITEMS', ['STORE', 'PRICE', 'ORDER'], 'A catalyst speeds a reaction; a catalogue lists items.'),
+  A(43, 4, 'CATALYST', 'REACTION', 'CATALOG', 'ITEMS', ['STORE', 'PRICE', 'ORDER'], 'A catalyst speeds a reaction; a catalog lists items.'),
   A(44, 4, 'EPHEMERAL', 'MOMENT', 'ENDURING', 'ERA', ['YEAR', 'CHANGE', 'MEMORY'], 'Ephemeral describes a single moment; enduring describes a long era.'),
   A(45, 4, 'PRELUDE', 'SYMPHONY', 'PROLOGUE', 'PLAY', ['ACTOR', 'STAGE', 'EPILOGUE'], 'A prelude introduces a symphony; a prologue introduces a play.'),
   A(46, 4, 'CARTOGRAPHER', 'MAP', 'CHOREOGRAPHER', 'DANCE', ['DANCER', 'STAGE', 'MUSIC'], 'A cartographer designs a map; a choreographer designs a dance.'),

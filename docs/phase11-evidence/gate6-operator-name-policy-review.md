@@ -1,7 +1,7 @@
 # WiAstro MindTrainer — Gate 6 operator-name policy review
 
-Prepared: 28 December 2026  
-Status: **Proposed policy edits for owner review. Not applied and not published.**  
+Prepared: 28 December 2026 · Updated: 30 December 2026  
+Status: **Patch applied in source on 30 December 2026 as part of Batch 1. Not deployed and not legally reviewed.**  
 Companion files: `reviewer-pack.md`, `gate6-owner-decision-review.md`, `gate6-reviewer-outreach.md`, `gate6-operator-name-policy.patch`.  
 Scope limit: The live app, public policies, production, payments and backups were not changed. No lawyer has reviewed this wording.
 
@@ -46,6 +46,42 @@ These are the only live policy strings that use the former operator wording. The
 
 **Note:** contact-block sections are line 728 (Disclaimer 3.8), 827 (Subscription & Billing 4.10), 906 (Cookie 5.9), 946 (Children's Privacy 6.5) and 1032 (Account Deletion 7.9). Confirm labels at apply time if lines shift.
 
+## 2a. Patch verification (internal review, 30 December 2026)
+
+This check was done by the build team. It is an internal engineering review, not legal review and not professional approval.
+
+| Check | Result |
+|---|---|
+| Former operator references in `src/LegalPages.jsx` | 20. All 20 are covered by the patch. |
+| New wording | All 20 replacements use **Fitness Boise LLC d/b/a Wiastro**. |
+| Clean apply | `git apply --check` passes. 20 insertions and 20 deletions in one file. |
+| Other code files | No former operator reference outside `src/LegalPages.jsx`, tests and documentation. |
+| Existing test | `src/legal.test.js` line 63 still passes because the new text contains `Fitness Boise`. |
+| Product names and website | Unchanged. `WiAstro Mind Trainer` and `WiAstro` stay as product names. `https://wiastro.com/` is unchanged. |
+| Address and email | Unchanged. 9169 W State St, Garden City, ID 83714, United States, and support@wiastro.com. |
+
+**Finding:** The patch is accurate and complete for the O2 name change.
+
+**Gaps to close when the patch is applied (not in the patch):**
+
+- `UPDATED` at line 8 stays `December 26, 2026`. Set the publication date at apply time.
+- Decide whether users must re-accept the Terms and Privacy Policy after the change.
+- Change `src/legal.test.js` line 63 to `Fitness Boise LLC d/b/a Wiastro`.
+- Update `LEGAL_REVIEW.md` lines 7 and 63 and add a note to `docs/PHASE9_POLICY_COMPLIANCE.md` line 84.
+- The patch does not change Terms 1.7 ownership wording, Privacy 2.6 or retention wording. Those stay in the O4/O5 batches in `gate6-defaults-implementation-plan.md`.
+
+## 2b. Patch applied in source (30 December 2026)
+
+The owner approved D1 Option B. The patch was applied to `src/LegalPages.jsx` on 30 December 2026 as part of Batch 1. It is not deployed.
+
+| Gap from section 2a | Status |
+|---|---|
+| Policy date | `UPDATED` set to `December 30, 2026`. Stored policy versions in `worker/src/phase9.js` set to `2026-12-30`; existing users must re-accept after deploy. Production had 0 accounts at the last check. |
+| Legal test | `src/legal.test.js` now checks for `Fitness Boise LLC d/b/a Wiastro` and the new date. |
+| Internal records | `LEGAL_REVIEW.md` and `docs/PHASE9_POLICY_COMPLIANCE.md` updated. |
+| Other code files | No other live operator reference found. |
+| Substantive terms | Terms 1.7 ownership and Privacy 2.6 wording remain unchanged. They stay in Batch 6 (O4). |
+
 ## 3. Other references found in the repository
 
 | File | Line(s) | Reference | Disposition |
@@ -72,8 +108,8 @@ No other file in the repository contains the former operator name. Product-name 
 
 ## 5. Not done
 
-- No change to `src/LegalPages.jsx`, the live app or production.
-- No change to payment settings or backup settings (`BACKUP_ENABLED` remains `false`).
+- Nothing was deployed. The live app and production were not changed.
+- No change to payment settings or backup settings (`BACKUP_ENABLED` remains `false`, `paymentsMode` remains `off`).
 - No legal approval exists for this or any policy wording.
 
 **End of operator-name policy review.**

@@ -60,9 +60,9 @@ describe('legal and support pages', () => {
       const html = render(Page);
       expect(html.length, `${name} renders`).toBeGreaterThan(1200);
       expect(html, `${name} contact`).toContain('support@wiastro.com');
-      expect(html, `${name} operator`).toContain('Fitness Boise');
+      expect(html, `${name} operator`).toContain('Fitness Boise LLC d/b/a Wiastro');
       expect(html, `${name} address`).toContain('9169 W State St');
-      expect(html, `${name} date`).toContain('December 26, 2026');
+      expect(html, `${name} date`).toContain('December 31, 2026');
       expect(html, `${name} legal links`).toContain('href="/privacy"');
       expect(html, `${name} terms link`).toContain('href="/terms"');
     }
@@ -71,7 +71,7 @@ describe('legal and support pages', () => {
       expect(terms, `terms mentions ${fact}`).toContain(fact);
     }
     const privacy = render(PrivacyPolicyPage);
-    for (const fact of ['18 and older', 'password', 'Cookie Policy', '30 days', '90 days', 'seven years', 'Canada', 'Account Deletion Policy']) {
+    for (const fact of ['18 and older', 'password', 'Cookie Policy', '30 days', 'operational events older than 90 days', 'seven years', 'Canada', 'Account Deletion Policy']) {
       expect(privacy, `privacy mentions ${fact}`).toContain(fact);
     }
     const disclaimer = render(DisclaimerPage);
@@ -91,7 +91,7 @@ describe('legal and support pages', () => {
       expect(children.toLowerCase(), `children's privacy mentions ${fact}`).toContain(fact.toLowerCase());
     }
     const data = render(DataRequestsPage);
-    for (const fact of ['How to Delete Your Account', '30 days', '90 days', 'seven years']) {
+    for (const fact of ['How to Delete Your Account', '30 days', 'Backup copies are limited and time-bound', 'seven years']) {
       expect(data, `account deletion mentions ${fact}`).toContain(fact);
     }
     const a11y = render(AccessibilityPage);

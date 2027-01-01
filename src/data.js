@@ -4,14 +4,14 @@ export const SKILLS = [
   { id: 'working-memory', name: 'Working Memory', blurb: 'Hold information in mind while you work with it.' },
   { id: 'long-term-memory', name: 'Long-Term Memory', blurb: 'Store what you learn and find it again later.' },
   { id: 'attention', name: 'Attention', blurb: 'Filter what matters and keep focus on it.' },
-  { id: 'thinking-speed', name: 'Thinking Speed', blurb: 'Recognise patterns and answer without delay.' },
+  { id: 'thinking-speed', name: 'Thinking Speed', blurb: 'Recognize patterns and answer without delay.' },
   { id: 'mental-flexibility', name: 'Mental Flexibility', blurb: 'Switch rules without losing the thread.' },
   { id: 'logical-reasoning', name: 'Logical Reasoning', blurb: 'Draw sound conclusions from what you are given.' },
   { id: 'problem-solving', name: 'Problem-Solving', blurb: 'Plan steps and reach a goal under limits.' },
   { id: 'spatial-reasoning', name: 'Spatial Reasoning', blurb: 'Picture shapes, positions and movement in your mind.' },
   { id: 'verbal-intelligence', name: 'Verbal Intelligence', blurb: 'Use words, meaning and verbal links with precision.' },
   { id: 'number-skills', name: 'Number Skills', blurb: 'Work with quantities, sums and proportion.' },
-  { id: 'self-control', name: 'Self-Control & Planning', blurb: 'Stop, choose and organise your actions.' },
+  { id: 'self-control', name: 'Self-Control & Planning', blurb: 'Stop, choose and organize your actions.' },
   { id: 'social-cognition', name: 'Social Cognition', blurb: 'Read people, situations and intentions.' },
 ];
 
@@ -65,7 +65,7 @@ export const GAMES = [
   g('flash-glance', 'Flash Glance', 'thinking-speed', 'search', 'Spot the one symbol that differs before the time runs out.'),
   g('visual-sweeps', 'Visual Sweeps', 'thinking-speed', 'search', 'Sweep the grid and tap the odd symbol as fast as you can.'),
   g('sound-sweeps', 'Symbol Sweeps', 'thinking-speed', 'speed', 'Compare two symbols side by side and tap Same or Different as fast as you can.'),
-  g('rapid-recognition', 'Rapid Recognition', 'thinking-speed', 'search', 'Recognise the single different symbol in a busy grid.'),
+  g('rapid-recognition', 'Rapid Recognition', 'thinking-speed', 'search', 'Recognize the single different symbol in a busy grid.'),
   g('symbol-search', 'Symbol Search', 'thinking-speed', 'search', 'Find the target symbol among many look-alikes.'),
   g('math-blitz', 'Math Blitz', 'thinking-speed', 'speed', 'Solve quick sums against the clock.'),
   g('quick-compare', 'Quick Compare', 'thinking-speed', 'speed', 'Choose the larger number before the timer runs out.'),
@@ -75,7 +75,7 @@ export const GAMES = [
   // Mental Flexibility (10)
   g('brain-shift', 'Brain Shift', 'mental-flexibility', 'switch', 'Sort items by one rule, then by another when it changes.'),
   g('rule-switch', 'Rule Switch', 'mental-flexibility', 'switch', 'The matching rule switches between rounds — keep up.'),
-  g('color-and-shape', 'Color and Shape', 'mental-flexibility', 'switch', 'Match by colour, then by shape, as the rule changes.'),
+  g('color-and-shape', 'Color and Shape', 'mental-flexibility', 'switch', 'Match by color, then by shape, as the rule changes.'),
   g('reverse-rules', 'Reverse Rules', 'mental-flexibility', 'switch', 'Follow the current rule — and its opposite when asked.'),
   g('category-switch', 'Category Switch', 'mental-flexibility', 'switch', 'Switch between sorting by category and by feature.'),
   g('dual-rule', 'Dual Rule', 'mental-flexibility', 'switch', 'Hold two rules in mind and apply the one on screen.'),
@@ -221,11 +221,12 @@ export const COLLECTIONS = [
   { id: 'quick', name: 'Quick workouts', tag: '3 min or less', desc: 'Everything that takes three minutes or less, for a gap in the day.', filter: (game) => game.minutes <= 3 },
 ];
 
+// General education summaries only. They are not medical advice and cite no specific study.
 export const BRAIN_NOTES = [
-  { tag: 'Lifestyle', title: 'Stress narrows attention', body: 'Under high stress it becomes harder to hold information in mind and switch between tasks. Short sessions and a few slow breaths before you start genuinely help.', source: 'Stress and working memory research' },
-  { tag: 'Memory', title: 'Sleep is when memory consolidates', body: 'The day\'s experiences are replayed and moved into longer-term storage while you sleep. A short night shows up as a slow recall day.', source: 'Sleep and memory consolidation research' },
-  { tag: 'Attention', title: 'Focus is a place, not a feeling', body: 'You cannot feel your way into focus. Set the conditions once — one task, no alerts, a clear desk — and let them carry you.', source: 'Attention and habit research' },
-  { tag: 'Lifestyle', title: 'Novelty, not comfort', body: 'Doing what you are already good at is pleasant and changes very little. New and slightly hard is what counts.', source: 'Learning and plasticity research' },
+  { tag: 'Lifestyle', title: 'Stress and attention', body: 'High stress can make it harder to hold information in mind and switch between tasks. A short break and slow breathing may help you settle before a task. The effect differs from person to person.', source: 'General summary, not medical advice' },
+  { tag: 'Memory', title: 'Sleep and memory', body: 'Sleep appears to play a role in how new memories settle. One short night may show up as slower recall the next day. This is a general summary, not a diagnosis.', source: 'General summary, not medical advice' },
+  { tag: 'Attention', title: 'Set up your focus', body: 'Focus can be easier when the setting supports it. Try one task, no alerts and a clear desk. This is a practical habit idea, not a scientific finding about willpower.', source: 'Practical tip, not medical advice' },
+  { tag: 'Lifestyle', title: 'New and slightly hard', body: 'Practice that feels new and slightly hard may help you learn more than repeating what you already know well. The right challenge level differs for each person.', source: 'General summary, not medical advice' },
 ];
 
 export const TODAY_PLAN = [
@@ -510,7 +511,7 @@ Set the conditions once:
 Then start badly. The first two minutes are the price of entry, not evidence that it is not working.
 
 When you notice your attention has gone, do not review the failure. Note where it went, return to the line you were on, and continue. The return is the skill; the wandering is normal.`), live: true },
-  { ...a('brain-basics-plasticity', 'Brain basics', 'Your brain rewires itself, but only with effort', 'Plasticity is real, and it is also stingy: it follows effort and attention, not repetition alone.', `The brain is not fixed, but it is not endlessly flexible either. Change follows effort and attention: a task you have to concentrate on rewires more than a task you can do on autopilot.
+  { ...a('brain-basics-plasticity', 'Brain basics', 'Your brain adapts with practice', 'The brain can adapt with practice. Effort and attention appear to matter. This is general education, not medical advice.', `The brain can adapt with practice, but the change is slow and differs by task and person. Practice that needs effort and attention may support more learning than repeating a task on autopilot.
 
 Three conditions do most of the work:
 
@@ -531,18 +532,16 @@ Two consequences worth knowing:
 It also explains why the brain prefers the cheap option: habits and pattern-matching are metabolically friendly. Deliberate thought is the expensive mode, which is why it needs protecting.
 
 If you want better thinking in the afternoon, look at lunch, hydration and sleep before you look at willpower.`), live: true },
-  { ...a('what-moves-the-needle', 'Brain health', 'What actually moves the needle', 'The evidence is strongest for a short list: movement, sleep, blood pressure, company and challenge.', `Brain health advice is often a long list of small things. The evidence is strongest for a short list.
+  { ...a('what-moves-the-needle', 'Brain health', 'Habits linked to thinking over time', 'General education about habits linked to thinking over time. This is not medical advice.', `This article is general education, not medical advice. Research summaries often mention a short list of habits linked to thinking over time.
 
-- Move: regular aerobic activity has the most consistent effect on cognition
-- Sleep: seven to nine hours, with a regular wake time
-- Blood pressure and blood sugar: what is good for the heart is good for the brain
-- Connect: regular contact with other people
-- Challenge: learn things hard enough to require effort
+- Move: regular physical activity is linked to thinking and health outcomes in many studies
+- Sleep: a regular sleep schedule and enough sleep are linked to day-to-day attention
+- Blood pressure and blood sugar: these are health measures to discuss with a doctor
+- Connect: regular contact with other people is linked to well-being
+- Challenge: learning new and demanding things may support engagement
 
-None of these is a supplement, and none works in isolation. The pattern across studies is that variety and consistency matter more than intensity.
-
-If you want one change this month, pick sleep timing. It improves nearly everything else on the list.`, '4 min read'), live: true },
-  { ...a('novelty-not-comfort', 'Brain health', 'Novelty, not comfort', 'Doing what you are already good at is pleasant and changes very little. New and slightly hard is what counts.', `The brain responds to difficulty, not to repetition of things it has already mastered. Comfortable practice maintains a skill; novel practice builds one.
+These links come from group studies. They do not predict what will happen for one person, and no single habit guarantees a result. Talk to a doctor before changing health habits or if you have health concerns.`, '4 min read'), live: true },
+  { ...a('novelty-not-comfort', 'Brain health', 'New and slightly hard practice', 'Comfortable practice helps keep a skill. New and slightly hard practice may help you learn more. This is general education, not medical advice.', `Practice that feels new and slightly hard may help you learn more than repeating something you already do well. Comfortable practice still has value: it helps keep a skill.
 
 That does not mean constant struggle. The useful zone is where you can succeed about three times in four: enough failure to signal a gap, enough success to keep going.
 
@@ -576,28 +575,25 @@ Better trade-offs:
 A useful test: can you say what the piece argued, not just what it was about? If not, the pace was borrowed, not earned.
 
 Reading well and reading quickly are different skills. Practice both, but do not confuse them.`), live: true },
-  { ...a('lifespan-across-the-years', 'Lifespan', 'How thinking changes across the decades', 'Different abilities peak at different ages. Knowing which is which stops you misreading your own results.', `Cognitive abilities do not rise and fall together.
+  { ...a('lifespan-across-the-years', 'Lifespan', 'How thinking may change across the decades', 'Group averages for different abilities differ by age. These averages do not predict one person. General education only.', `Research on aging and thinking reports group averages, not a fixed path for one person.
 
-- Processing speed peaks in the twenties and declines steadily after
-- Working memory follows a similar curve, a little later
-- Vocabulary and general knowledge keep improving into the sixties and beyond
-- Judgment and emotional regulation often improve with age, because they depend on experience
+- Some timed tasks tend to be slower, on average, in older groups
+- Memory scores vary widely between people of the same age
+- Vocabulary and general knowledge often stay stable or grow with age
+- Judgment and emotional regulation may improve with experience
 
-This is why a forty-year-old can be slower than a twenty-year-old on a reaction task and better at almost every decision that depends on context.
+These patterns come from studies of groups. They do not describe every individual and they are not a prediction of your own future. This is general education, not medical advice.
 
-When you compare your own results over the years, compare like with like: speed with speed, knowledge with knowledge. A mixed comparison mostly measures which test you happened to take.`), live: true },
-  { ...a('lifespan-staying-sharp', 'Lifespan', 'Staying sharp after sixty', 'The habits that protect thinking in later life are ordinary, and they start working earlier than most people expect.', `The strongest predictors of thinking well in later life are not exotic: blood pressure, blood sugar, physical activity, sleep, social contact and continued learning.
+When you compare your own practice results over time, compare the same task with the same task. Results from different tasks are not directly comparable.`), live: true },
+  { ...a('lifespan-staying-sharp', 'Lifespan', 'Thinking and aging: general education', 'Group studies link several everyday factors with thinking in later life. This article gives general education and is not medical advice or a prevention plan.', `Group studies often report links between thinking in later life and factors such as physical activity, sleep, social contact and continued learning. These are group averages, not a promise for any one person.
 
-What the evidence supports:
+What this article does not do:
 
-- Keep moving. Aerobic activity has the most consistent cognitive effect at any age
-- Keep learning things that are genuinely new, not just familiar hobbies repeated
-- Keep people close. Isolation is a risk factor in its own right
-- Manage vascular risk early. What happens in your forties and fifties shows up later
+- It does not say that any habit prevents memory loss, dementia or cognitive decline
+- It does not recommend a supplement, a single game or a treatment
+- It does not replace advice from a doctor
 
-What it does not support: single supplements, or one game played daily for years.
-
-Start with the ordinary things. They are boring, and they are the ones that show up in the data.`), live: true },
+If you have concerns about memory or thinking, speak with a qualified health professional. For general well-being, choose habits you can keep and discuss health changes with your doctor.`), live: true },
   { ...a('memory-likes-struggle', 'Memory', 'Why your memory likes a little struggle', 'Re-reading feels productive but leaves a light trace. Recalling before you check is what actually makes a memory stay.', `Retrieving something is not the same as re-reading it. When you force yourself to recall a name, a route or a list before checking, you strengthen the path back to it. Re-reading feels easier but leaves a much lighter trace.
 
 The practical version is simple. After reading something you want to keep, close it and write down what you remember. The gaps are the useful part: they tell you exactly what to revisit.
@@ -661,7 +657,7 @@ What the research suggests:
 The useful framing is not smarter or not. It is: what specifically am I practicing, and where would I notice it?
 
 A speed drill may make you quicker at spotting a change on a screen. Whether that helps you drive in traffic is a different claim, and it needs different evidence.`), live: true },
-  { ...a('real-life-notes', 'Real life', 'Remembering what you read at work', 'Most work reading is forgotten within a day, unless you turn it into something you will use.', `Reports, specs and long emails are read once and rarely revisited. The fix is not to read more slowly; it is to leave a trace you will meet again.
+  { ...a('real-life-notes', 'Real life', 'Remembering what you read at work', 'Work reading is easier to recall when you turn it into something you will use again.', `Reports, specs and long emails are often read once and rarely revisited. One practical approach is to leave a short trace you will meet again.
 
 A three-minute routine after reading anything that matters:
 
@@ -672,7 +668,7 @@ A three-minute routine after reading anything that matters:
 The trace matters more than the summary. A line in your own words is far easier to find later than the original paragraph.
 
 If you want to remember it for longer than a week, put the line somewhere you will see it again. Retrieval works; storage without retrieval quietly rots.`), live: true },
-  { ...a('real-life-names', 'Real life', 'Why names escape you at the worst moment', 'Names fail because they are arbitrary labels with no hooks. Give them one and they stay.', `A name is the hardest kind of thing to remember: it is an arbitrary label attached to a person, with no logic to hold on to. That is why it fails under pressure, when attention is already split.
+  { ...a('real-life-names', 'Real life', 'Why names escape you at the worst moment', 'Names are arbitrary labels, so they are easy to lose under pressure. A hook may help you recall them.', `A name is an arbitrary label attached to a person, with little logic to hold on to. That makes names easy to lose under pressure, when attention is already split.
 
 What helps:
 
@@ -693,7 +689,7 @@ A short routine:
 
 This is the same move as a logic puzzle: you hold the constraints and test a candidate against all of them, not just the one that fits.
 
-Practice on small things: a news headline, a work decision, a number in a report. The habit transfers, and it is far more useful than being quick.`), live: true },
+Practice on small things: a news headline, a work decision, a number in a report. You may find the habit useful beyond these exercises. It is a practice skill, not a guarantee of better decisions.`), live: true },
   { ...a('numbers-are-arguments', 'Reasoning', 'Numbers are arguments too', 'A statistic is a claim with assumptions attached. Find the assumptions and you have found the argument.', `A number in a headline is usually doing more work than it admits. Every statistic rests on assumptions: what was counted, who was left out, and what the comparison is.
 
 Three questions worth asking:
@@ -715,9 +711,9 @@ The habit pays off in small places: a report at work, a supplement claim, a trai
 A study can be perfectly good and still not support the sentence in the headline.
 
 When you read one, write down the comparison and the outcome measure before you read the conclusion. It is a fast habit and it rarely fails.`), live: true },
-  { ...a('research-sleep-studies', 'Research', 'What sleep studies actually measure', 'Sleep research is mostly about memory consolidation, and the findings are unusually consistent.', `The most robust finding in sleep and cognition research is that sleep after learning improves retention. Participants who sleep between learning and testing remember more than those who stay awake the same length of time.
+  { ...a('research-sleep-studies', 'Research', 'What sleep studies actually measure', 'Many sleep studies look at memory. Results vary by study, and this summary is general education only.', `Many studies report that sleep after learning is linked to better retention. In some controlled studies, participants who slept between learning and testing remembered more than those who stayed awake the same length of time. Results differ by task, timing and person.
 
-Deep sleep appears to replay and stabilise new memories. REM sleep seems to help with patterns and emotional processing.
+Research suggests that sleep stages may play different roles in memory and emotional processing, but the details are still studied.
 
 What that means practically:
 
@@ -831,7 +827,7 @@ export const ACHIEVEMENTS = [
 // hyphens (items - usually about four -) are as handed over.
 export const PROFILE_CARDS = [
   { cat: 'Across the Lifespan', title: 'Childhood: a sponge for language', body: 'Young brains specialise fast for the sounds and grammar they hear most. The window narrows with age but never closes.' },
-  { cat: 'Across the Lifespan', title: 'Adolescence: the pruning years', body: 'The brain trims unused connections and strengthens used ones. What a teenager practises now gets a lasting advantage.' },
+  { cat: 'Across the Lifespan', title: 'Adolescence: the pruning years', body: 'The brain trims unused connections and strengthens used ones. What a teenager practices now gets a lasting advantage.' },
   { cat: 'Across the Lifespan', title: 'Adulthood: habits compound', body: 'With a stable routine, small daily training adds up to hundreds of sessions a year. Consistency beats intensity.' },
   { cat: 'Across the Lifespan', title: 'Later life: wisdom and plasticity', body: 'Experience gives pattern recognition that youth cannot match, and demanding new learning still builds new connections at any age.' },
   { cat: 'Brain Basics', title: 'Neurons that fire together, wire together', body: 'Repeated co-activation strengthens a connection, which is why practice feels clumsy and then suddenly easy. The wiring follows the repetition.' },
@@ -852,7 +848,7 @@ export const PROFILE_CARDS = [
   { cat: 'In Real Life', title: 'Reading a map without a phone', body: 'Mental rotation is trainable: turn the map in your head rather than in your hand. It is the same operation as comparing two shapes.' },
   { cat: 'Myths & Facts', title: 'Myth: we only use 10% of our brain', body: 'Imaging shows activity across the whole brain over a day; the 10% figure has no basis. Different tasks recruit different networks, but nothing sits idle.' },
   { cat: 'Myths & Facts', title: 'Myth: brain training makes you a genius', body: 'Training reliably improves the tasks you train and the skills closest to them. The honest promise is sharper specific skills, not a higher IQ.' },
-  { cat: 'Myths & Facts', title: 'Fact: the brain keeps changing at any age', body: 'Plasticity slows but never stops: new connections form whenever you practise something demanding, at 20 and at 80.' },
+  { cat: 'Myths & Facts', title: 'Fact: the brain keeps changing at any age', body: 'Plasticity slows but never stops: new connections form whenever you practice something demanding, at 20 and at 80.' },
   { cat: 'Myths & Facts', title: 'Myth: memory loss is inevitable', body: 'Some slowing is normal with age. Sleep, movement, social contact and learning new skills are linked to better cognitive health, but no single habit guarantees how memory changes.' },
 ];
 
@@ -959,7 +955,7 @@ export const QUIZ_BANK = {
     { q: 'A cube is painted red on top and blue on the bottom. You turn it upside down. The top is now:', options: ['red', 'blue', 'green', 'white'], answer: 1 },
     { q: 'You walk 2 steps east, 3 steps north, then 2 steps west. Where are you from the start?', options: ['3 steps north', '2 steps east', '1 step north', '3 steps south'], answer: 0 },
     { q: 'Which shape has 6 square faces?', options: ['pyramid', 'cube', 'cylinder', 'cone'], answer: 1 },
-    { q: 'A triangle is rotated 180°. What changes?', options: ['Its number of sides', 'Its orientation', 'Its area', 'Its colour'], answer: 1 },
+    { q: 'A triangle is rotated 180°. What changes?', options: ['Its number of sides', 'Its orientation', 'Its area', 'Its color'], answer: 1 },
     { q: 'Looking at a cube straight on, how many faces can you usually see at once?', options: ['1', '2', '3', '6'], answer: 2 },
     { q: 'A net of four equal squares in a row folds into:', options: ['a cube with open ends', 'a flat square', 'a triangle', 'a pyramid'], answer: 0 },
     { q: 'If a map has north at the top, a point at the lower right is to the:', options: ['north-east', 'south-east', 'south-west', 'north-west'], answer: 1 },

@@ -133,3 +133,11 @@ Status after main-agent fixes (24 December 2026): **10 of 10 project cases pass*
 - **Screen reader / live feedback:** tracker still mode adds an `aria-live` status. Other engines still rely mostly on visible button text and feedback; a manual screen-reader pass has not been done.
 - **Small screens and touch:** Playwright runs 390×844 and 1440×900; analytics calendar scrolls horizontally inside its card, trend rows stack under 640 px, and the 44 px mobile target rules are unchanged.
 - **Still not done:** manual screen-reader testing, physical iOS/Android device testing, and an accessibility audit by a specialist. Do not claim these as done. See `docs/EXERCISE_QUALITY.md` for the browser coverage that actually ran.
+
+## Phase 11 Gate 7 update (1 January 2027)
+
+- Automated emulation on the local preview build (not deployed) covered the new mobile dashboard, five-link navigation, admin-only moderation entry and guided onboarding tour: 320 px to 1920 px widths, portrait and landscape phones, tablets and desktop, reduced motion, keyboard order, focus trap in the tour dialog, axe WCAG A/AA scans (0 serious/critical), unnamed controls and throttled network. Full results: `docs/phase11-evidence/gate7-emulation-mobile-a11y.md`.
+- Fixed from this pass: short landscape screens now show the tour card centered without a spotlight (the card used to cover the target); mobile tour launch buttons are 44 px high; footer legal links and card header links are at least 32 px high; small uppercase labels on mobile are slightly larger.
+- Physical device: the owner reported that TalkBack reads the production dashboard clearly on a physical Samsung Galaxy. This is a manual check of the production dashboard only; it does not cover the new (undeployed) tour or the remaining Gate 7 pages and flows.
+- Follow-up (1 Jan 2027): the guided tour accessibility test now runs in Playwright (`e2e/accessibility.spec.js`) on desktop and mobile Chromium, and the new-feature script passed in Microsoft Edge 143 and Firefox 162 with 0 serious/critical axe findings. See `docs/phase11-evidence/gate7-cross-browser.json`.
+- Still open: Safari (no macOS/iOS here; WebKit fails with an EGL display error), Edge on Windows/macOS, full physical iOS/Android flows and the full manual screen-reader pass (TalkBack, VoiceOver, NVDA).

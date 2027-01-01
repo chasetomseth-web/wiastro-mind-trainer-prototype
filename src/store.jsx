@@ -187,6 +187,7 @@ const emptyData = () => ({
   workouts: [],
   activeWorkout: null,
   programs: {},
+  onboarding: { completed: false, seen: {} },
 });
 
 
@@ -200,6 +201,11 @@ function normalizeData(raw) {
   d.programs = raw && raw.programs && typeof raw.programs === 'object' && !Array.isArray(raw.programs) ? raw.programs : {};
   d.skillAssessments = Array.isArray(raw && raw.skillAssessments) ? raw.skillAssessments : [];
   d.antiRepetition = raw && raw.antiRepetition && typeof raw.antiRepetition === 'object' && !Array.isArray(raw.antiRepetition) ? raw.antiRepetition : {};
+  const ob = raw && raw.onboarding && typeof raw.onboarding === 'object' && !Array.isArray(raw.onboarding) ? raw.onboarding : {};
+  d.onboarding = {
+    completed: !!ob.completed,
+    seen: ob.seen && typeof ob.seen === 'object' && !Array.isArray(ob.seen) ? ob.seen : {},
+  };
   return d;
 }
 
@@ -1002,6 +1008,22 @@ export function AppProvider({ children }) {
     });
   };
 
+  const saveOnboarding = (patch) => {
+    saveData((d) => {
+      const cur = d.onboarding && typeof d.onboarding === 'object' ? d.onboarding : { completed: false, seen: {} };
+      const p = patch && typeof patch === 'object' ? patch : {};
+      return {
+        ...d,
+        onboarding: {
+          ...cur,
+          ...p,
+          completed: !!(p.completed || cur.completed),
+          seen: { ...(cur.seen || {}), ...(p.seen || {}) },
+        },
+      };
+    });
+  };
+
   const addCoach = (msg) => saveData((d) => ({ ...d, coach: [...d.coach, msg] }));
 
   const saveSetup = (patch) => {
@@ -1337,7 +1359,7 @@ export function AppProvider({ children }) {
     isPremium: !!user && (user.role === 'admin' || user.plan === 'premium'),
     login, register, confirmAge, logout, verifyEmail, resendVerification, requestPasswordReset, resetPassword,
     updateName, changePassword, deleteAccount, exportData, refreshUser, updateReminders,
-    recordSession, recordFitSession, recordSkillAssessment, noteRecentItem, toggleFavorite, markLesson, markArticle, reviewCard, addCoach, addDeck, updateSettings,
+    recordSession, recordFitSession, recordSkillAssessment, noteRecentItem, toggleFavorite, markLesson, markArticle, reviewCard, addCoach, addDeck, updateSettings, saveOnboarding,
     saveSetup, savePersonalize, setFocus, saveFitTest, saveFitBaseline, saveTest,
     startWorkout, startDailyWorkout, startPlanWorkout, completeWorkoutStep, skipWorkoutStep, discardWorkout, repeatWorkout,
     enrollProgram, setProgramDifficulty, resetProgram, startProgramSession, startProgramAssessment,

@@ -292,24 +292,26 @@ would conflict with existing tables. Instead:
    deploy the production Worker and check `/api/health`. Keep the old database until the recovery
    is confirmed.
 
-### Off-site encrypted backups (Gate 4 — workflow built, paused, not yet active)
+### Off-site encrypted backups (Gate 4 — complete, 31 December 2026)
 
-**Status: workflow built, gated and paused; BorgBase support contact deferred, 28 December 2026.**
+**Status: complete, 31 December 2026. First production backup and restore test both passed; daily backups are active.**
 The daily backup and monthly restore-test workflows exist in the private repo
-`chasetomseth-web/wiastro-backups`. Both jobs are stopped by the repository variable
-`BACKUP_ENABLED=false`. No production backup has run and no restore test has run. Do not set
-`BACKUP_ENABLED=true` or start a production export until the owner explicitly approves the export
-interruption window. Remaining blockers before the first backup are the Cloudflare D1 Edit token
-and account id in the backup repo and that explicit owner approval. BorgBase support contact is
-deferred and is not an active task. Remaining compatibility questions are unverified, not confirmed.
+`chasetomseth-web/wiastro-backups`. Repository variable `BACKUP_ENABLED=true`: the daily backup at
+08:00 UTC and the monthly restore test on day 1 at 09:00 UTC are active. Evidence:
+`docs/phase11-evidence/backup-restore-drill.md`. Gate 4 is complete. BorgBase support contact is
+deferred and is not an active task.
 
 - **Storage:** BorgBase free plan repo `wiastro-backups` (US region, `ssh://fa1lgzic@fa1lgzic.repo.borgbase.com/./repo`), client-side encrypted with Borg (`repokey-blake2`). One SSH key only, `wiastro-automated-backups` (id `252733`), with append-only access. No full-access key exists. Stale-backup alert is set to 2 days and was tested successfully to the owner's confirmed alert mailbox. The BorgBase ed25519 host key is pinned in both workflows.
-- **Format and version:** BorgBase read-only API shows `format: borg1`, `borgVersion: LATEST`, usage 0.0, and the repository is not initialized. The owner observed **Borg 1.4.x** on the BorgBase dashboard for `fa1lgzic` (owner-observed). `fa1lgzic` is the intended repository. Remaining compatibility questions are unverified, not confirmed. BorgBase support contact is deferred and is not an active task.
-- **Automation:** GitHub Actions in the private repo `chasetomseth-web/wiastro-backups` — `backup.yml` (daily at 08:00 UTC and manual) and `restore-test.yml` (day 1 of each month at 09:00 UTC and manual). Both workflows require a Borg 1.x client and fail before any repository access if `borg --version` is not 1.x. Secrets stored there (names only): `BORG_SSH_KEY`, `BORG_PASSPHRASE`; still required: `CLOUDFLARE_API_TOKEN` (Account → D1 → Edit) and `CLOUDFLARE_ACCOUNT_ID`. No secret values are printed or committed.
+- **Format and version:** `format: borg1`, `borgVersion: LATEST`. The repo is now initialized. Borg 1.4.4 client worked with it in both runs. Two archives exist: `wiastro-production-20261231T042302Z` (first run) and `wiastro-production-20261231T043508Z` (rerun).
+- **Read-only API check (31 December 2026):** the BorgBase GraphQL API returned one repository: id `fa1lgzic`, name `wiastro-backups`, region `us`, path `ssh://fa1lgzic@fa1lgzic.repo.borgbase.com/./repo`, host `box-us13.borgbase.com`, format `borg1`, `borgVersion: LATEST`, `quotaEnabled: false`, usage `0.0`, `lastModified: null` (empty, not initialized, no backup yet). Append-only keys: `252733` only. Full-access keys: none. SSH keys: one key, id `252733`, name `wiastro-automated-backups`, SHA-256 fingerprint `AlmeaY4pIaXunU15Ny6Y6paqk15DCQ4ZAu94JeCHxXo`. This matches the expected configuration. This was the state before the first run. The API token was kept out of files, docs and chat.
+- **Automation:** GitHub Actions in the private repo `chasetomseth-web/wiastro-backups` — `backup.yml` (daily at 08:00 UTC and manual) and `restore-test.yml` (day 1 of each month at 09:00 UTC and manual). Both workflows require a Borg 1.x client and fail before any repository access if `borg --version` is not 1.x. Secrets stored there (names only as of 31 December 2026): `BORG_SSH_KEY`, `BORG_PASSPHRASE`, `CLOUDFLARE_API_TOKEN` (Account → D1 → Edit) and `CLOUDFLARE_ACCOUNT_ID`. The two Cloudflare values came from the approved environment and were saved with the GitHub API without printing them. No secret values are printed or committed. GitHub check on 31 December 2026: repository variable `BACKUP_ENABLED` is `true` after the successful rerun. The Cloudflare token was checked the same day: active, and it lists D1 databases including `wiastro-production`. The first export confirmed the D1 Edit scope.
 - **Backup job:** exports `wiastro-production` with Wrangler `4.177.0` into the runner temporary folder, encrypts it into a Borg archive `wiastro-production-YYYYMMDDTHHMMSSZ`, deletes the plaintext in an always-run step, checks the archive listing, and audits the 90-day limit. It never prunes or deletes archives. A failed run sends the GitHub failed-workflow email.
 - **Restore test:** downloads and decrypts the newest archive into a temporary local SQLite database in the runner, checks `PRAGMA integrity_check`, 5 migrations, 20 required tables, foreign keys and row counts, then deletes the temporary files. It never contacts Cloudflare or production.
 - **Cloudflare plan:** Workers Free. D1 Time Travel window is 7 days. A separate off-site copy is still required.
-- **D1 export pause:** a D1 export blocks other database requests during the run. The dev test took 3.5 s warm (22.8 s cold including tool startup). Production export duration is not measured yet. The first production export waits for explicit owner approval.
+- **D1 export pause:** a D1 export blocks other database requests during the run. The dev test took 3.5 s warm (22.8 s cold including tool startup). The two production exports on 31 December 2026 each took about 17 s.
+- **First backup attempt (31 December 2026, run `52900766703`):** owner approval was given and `BACKUP_ENABLED` was set to `true`. Steps 1–9 passed: Borg 1.4.4 client check, SSH setup, first-time repo init, D1 export (20,620 bytes, 295 lines, about 17.8 s of export time), encrypted upload and plaintext deletion. Archive `wiastro-production-20261231T042302Z` exists in BorgBase (20.62 kB original, 3.25 kB compressed; repo usage 0.1024 MB, lastModified `2026-12-31T04:23:21Z`). Step 10 "Verify uploaded archive listing" failed: the always-run cleanup step "Delete temporary plaintext files and SSH key" ran before it and removed the SSH key and known_hosts, so `borg list` could not connect. Step 11 (90-day retention audit) was skipped. The restore test did not run. Fix applied: the cleanup step was moved to the end of the job (commit `271e4c5b7c19`), and `BACKUP_ENABLED` was set back to `false` until the fixed rerun passed.
+- **Successful rerun (31 December 2026, run `52902278507`):** `backup.yml` passed all steps. D1 export: 20,620 bytes, 295 lines, about 17 s. Archive `wiastro-production-20261231T043508Z` uploaded (20.62 kB original, 3.25 kB compressed, 0 B new deduplication). Archive listing verified, 90-day retention audit passed, plaintext and SSH key deleted. The cleanup step was moved to the end of the job in commit `271e4c5b7c19` before this run.
+- **Restore test (31 December 2026, run `52902418290`):** `restore-test.yml` passed all steps. Newest archive `wiastro-production-20261231T043508Z` decrypted (20,620 bytes) into a temporary local SQLite database: `PRAGMA integrity_check` ok, 5 migrations (expected 5), 20 required tables present, foreign key check ok, `ops_events` 59 rows, `d1_migrations` 5 rows, all other tables 0. Temporary database and SSH key deleted.
 - **Alerts:** GitHub built-in failed-workflow email notification is configured by the owner on the default GitHub notification email; BorgBase sends a stale-backup alert after 2 days.
 - **Same-provider note:** production runs on Cloudflare; backups are on BorgBase with separate credentials. GitHub Actions runs the workflow and holds the secrets. Losing the GitHub or BorgBase account needs the passphrase from the owner's password manager and the local encrypted copy.
 
@@ -499,6 +501,34 @@ Point alerts at the support mailbox. Do not add a paid plan without owner approv
 - **Uptime and alerting:** still no external monitor or alert destination. Owner steps are in `docs/PHASE7_OPERATIONS_REVIEW.md` section 1.
 - **Email with a real mailbox:** completed 27 December 2026 (Gate 2) for verification, resend, reset, reminders, unsubscribe, moderation notice, rate limiting and deleted-account login. Results: `docs/phase11-evidence/email-matrix.md`.
 - **Resolved in Phase 8:** progress saves wait 400 ms after a change, but pending saves now flush with `keepalive` on `pagehide` and on `visibilitychange` when the tab becomes hidden. A fast reload or tab close no longer drops the newest change. Only one save request runs at a time, so saves cannot race each other with the same version number. See `docs/PHASE8_FINAL_RELEASE_REPORT.md`.
+
+## Phase 11 additions — moderation, age assurance and underage reports (Gate 5, 31 December 2026)
+
+### Roles and contact
+
+- **Initial administrator:** the owner-approved WiAstro account (email in owner records only, not written in this public repo).
+- **Initial moderator:** the owner of WiAstro. No other moderator is named. No additional moderator hiring is authorized.
+- **Moderation contact:** `support@wiastro.com`. Reports, moderation notices and appeals point here.
+- **Target:** acknowledge moderation reports within **2 business days**. The policy appeal reply aim stays 30 days.
+- **Age assurance:** 18+ self-attestation with clear disclosure. The UI says age is self-reported and not an identity check. No ID, date of birth or selfie is collected.
+- Evidence: `docs/phase11-evidence/gate5-moderation.md`.
+
+### Production admin promotion (done 31 December 2026)
+
+The owner account `wiastromindtrainer@gmail.com` was registered and set to `admin` with the SQL in the Admin access section above and in `DEPLOY.md`, with owner approval. `GET /api/admin/ops` and `GET /api/admin/users` returned 200. The live moderation test passed (28/28 checks) and all 4 throwaway accounts were deleted. Payments stayed off and no deploy was made. Full record: `docs/phase11-evidence/gate5-moderation.md`.
+
+Owner login: verify the email from the verification message, then use **Forgot password** on `https://app.wiastro.com` to set a password you control. After the next deploy updates policy versions to `2026-12-31`, accept the current policies when asked.
+
+### Underage-account report process
+
+1. Receive the report at `support@wiastro.com` or through an in-app report. Treat it as urgent.
+2. Reply within 2 business days to confirm receipt. Do not ask a minor for a government ID or photo.
+3. Review the account with the admin tools (`GET /api/admin/users`, `/app/moderation`). Use only the information needed for the decision.
+4. If credible, restrict community posting or suspend the account. Suspension blocks login, revokes sessions and hides public content. Remove content that breaks the Community Standards.
+5. Tell the account holder (or a parent or guardian who contacts support) that the service is for adults aged 18 and older. Explain the account deletion route (`/data-requests` or account settings). Delete the account when the report is confirmed or when deletion is requested.
+6. Log the decision and reason in `moderation_actions` with opaque identifiers only. Do not copy report details or emails into public docs.
+7. If the report involves a child under 13, a legal request or unclear facts, pause and get legal advice before deleting or sharing data.
+8. Tell the person how to appeal to `support@wiastro.com`. The policy appeal window is 30 days.
 
 ## Phase 11 additions — monitoring and alerts (Gate 3, 27 December 2026)
 

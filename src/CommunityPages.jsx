@@ -3,6 +3,7 @@ import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { useApp } from './store.jsx';
 import { api } from './api.js';
 import Icon from './Icon.jsx';
+import { canAccessModeration } from './roles.js';
 import { SKILLS, GAMES } from './data.js';
 import './community.css';
 
@@ -1708,7 +1709,7 @@ const ADMIN_ACTION_LABEL = {
 
 export function ModerationPage() {
   const { user } = useApp();
-  const isAdmin = !!user && user.role === 'admin';
+  const isAdmin = canAccessModeration(user);
   const [tab, setTab] = useState('reports');
   const [filter, setFilter] = useState('open');
   const [page, setPage] = useState(1);

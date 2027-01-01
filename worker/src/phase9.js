@@ -6,7 +6,7 @@
 import { GAME_CATALOG, SKILLS, SKILL_MAP } from './catalog.js';
 import { moderationMessage } from './email.js';
 
-export const LEGAL_VERSIONS = { terms: '2026-12-26', privacy: '2026-12-26' };
+export const LEGAL_VERSIONS = { terms: '2026-12-31', privacy: '2026-12-31' };
 export const AGE_METHOD = 'self_attestation';
 
 const AVATARS = ['spark', 'brain', 'target', 'star', 'flame', 'leaf', 'mountain', 'wave', 'shield', 'heart'];

@@ -21,8 +21,8 @@ function Head({ kicker, title, sub }) {
 }
 const pct = (x) => Math.round((x || 0) * 100) + '%';
 
-/* ================= /welcome — 4-step setup ================= */
-const SETUP_STEPS = 4;
+/* ================= /welcome — 3-step setup ================= */
+const SETUP_STEPS = 3;
 const GOALS = [
   'Keep my mind active and challenged',
   'Improve reasoning',
@@ -69,76 +69,39 @@ function detectTimezone() {
   return 'UTC';
 }
 const TZ_DETECTED = detectTimezone();
-const FREQ_ANSWERS = ['Never', '1-2 times during the month', '1-2 times per week', 'Several times per week', 'Almost every day'];
-const AGREE_ANSWERS = ['Strongly disagree', 'Disagree', 'Neither agree nor disagree', 'Agree', 'Strongly agree'];
-const ASSESSMENT = [
-  { key: 'q1', text: 'I misplace items (keys, glasses, wallet, etc.) around the house.', options: FREQ_ANSWERS },
-  { key: 'q2', text: 'I lose track of details while reading and need to go back and reread sections.', options: FREQ_ANSWERS },
-  { key: 'q3', text: 'I find myself losing concentration during a conversation.', options: FREQ_ANSWERS },
-  { key: 'q4', text: 'Some days my thinking feels foggy or sluggish for no clear reason.', options: FREQ_ANSWERS },
-  { key: 'q5', text: 'In the last week, my ability to concentrate was good.', options: AGREE_ANSWERS },
-];
-const GENDER_OPTIONS = ['Male', 'Female', 'Non-binary', 'Prefer not to say'];
-const EDUCATION_OPTIONS = ['Some high school', 'High school', 'Some college', 'Associate degree', 'College degree (BA/BS)', "Master's degree", 'Professional degree', 'PhD', 'Other', 'Prefer not to say'];
-const SOURCE_OPTIONS = ['Doctor or Healthcare Provider', 'Friend or Family', 'App Store', 'Play Store', 'Social media', 'Search engine', 'Other'];
 const START_CHOICES = [
   { id: 'new', label: 'New', level: 1 },
   { id: 'occasional', label: 'Occasional', level: 3 },
   { id: 'regular', label: 'Regular', level: 5 },
   { id: 'challenge', label: 'Challenge', level: 8 },
 ];
-function ageFromBirthdate(value) {
-  if (!value) return null;
-  const b = new Date(value + 'T00:00:00');
-  if (Number.isNaN(b.getTime())) return null;
-  const now = new Date();
-  let age = now.getFullYear() - b.getFullYear();
-  const m = now.getMonth() - b.getMonth();
-  if (m < 0 || (m === 0 && now.getDate() < b.getDate())) age -= 1;
-  return age >= 0 && age < 130 ? age : null;
-}
-
 export function WelcomePage() {
   const { user, data, updateSettings, setFocus, saveSetup } = useApp();
   const nav = useNavigate();
   const [step, setStep] = useState(0);
   const [form, setForm] = useState({
-    birthdate: '',
     name: user?.name || '',
     timezone: TZ_DETECTED,
     goals: [],
     dailyGoal: 20,
     roundLength: 8,
-    q1: null, q2: null, q3: null, q4: null, q5: null,
-    gender: '',
-    education: '',
-    source: '',
     startChoice: '',
   });
   const set = (patch) => setForm((f) => ({ ...f, ...patch }));
   const toggleGoal = (g) => setForm((f) => ({ ...f, goals: f.goals.includes(g) ? f.goals.filter((x) => x !== g) : [...f.goals, g] }));
-  const age = ageFromBirthdate(form.birthdate);
   const tzList = [TZ_DETECTED, ...TZ_OPTIONS.filter((z) => z !== TZ_DETECTED)];
 
   const finish = () => {
     updateSettings({ dailyGoal: form.dailyGoal, sessionLength: form.roundLength });
     setFocus(form.goals.map((g) => GOAL_SKILL[g]).filter(Boolean).slice(0, 4));
-    // Q1-Q4 get worse as the index goes up; Q5 is reversed, so a higher index is better.
-    const assessmentScore = [form.q1, form.q2, form.q3, form.q4].reduce((a, v) => a + (v == null ? 0 : v), 0)
-      + (form.q5 == null ? 0 : 4 - form.q5);
     const choice = START_CHOICES.find((c) => c.id === form.startChoice) || null;
     saveSetup({
       done: true,
       name: (form.name || user?.name || '').trim(),
-      birthdate: form.birthdate,
       timezone: form.timezone || TZ_DETECTED,
       goals: form.goals,
-      assessmentScore,
       dailyGoal: form.dailyGoal,
       roundLength: form.roundLength,
-      gender: form.gender,
-      education: form.education,
-      source: form.source,
       startChoice: choice ? choice.id : null,
       startLevel: choice ? choice.level : null,
       finished: new Date().toISOString(),
@@ -161,20 +124,17 @@ export function WelcomePage() {
             <p className="muted">Answer a few quick questions so your plan fits your goals. You can change any choice later in Personalize or Settings.</p>
             <div className="setup-mini-grid">
               <div className="setup-mini"><span><Icon name="target" size={18} /></span><strong>Your goals</strong><small>Shapes your daily plan</small></div>
-              <div className="setup-mini"><span><Icon name="spark" size={18} /></span><strong>Quick self-check</strong><small>Five short questions</small></div>
+              <div className="setup-mini"><span><Icon name="spark" size={18} /></span><strong>Your time zone</strong><small>Sets your daily reset</small></div>
               <div className="setup-mini"><span><Icon name="play" size={18} /></span><strong>Baseline and first drill</strong><small>Three short games, then train</small></div>
             </div>
-            <div className="setup-fields-grid">
-              <label className="field"><span>What should we call you?</span><input value={form.name} onChange={(e) => set({ name: e.target.value })} placeholder="e.g. Alex" autoComplete="given-name" /></label>
-              <label className="field"><span>Date of birth (optional)</span><input type="date" value={form.birthdate} onChange={(e) => set({ birthdate: e.target.value })} aria-label="Date of birth" /></label>
-            </div>
+            <label className="field"><span>What should we call you?</span><input value={form.name} onChange={(e) => set({ name: e.target.value })} placeholder="e.g. Alex" autoComplete="given-name" /></label>
             <label className="field">
               <span>Your time zone</span>
               <select value={form.timezone} onChange={(e) => set({ timezone: e.target.value })}>
                 {tzList.map((z) => <option key={z} value={z}>{z === TZ_DETECTED ? `${z} — detected on this device` : z}</option>)}
               </select>
             </label>
-            <p className="muted small">Times, streaks and your daily reset follow this zone. Birthdate is private and optional.{age !== null ? ` That makes you ${age} years old.` : ''}</p>
+            <p className="muted small">Times, streaks and your daily reset follow this zone. You can change this later in Settings.</p>
           </>
         )}
 
@@ -203,25 +163,6 @@ export function WelcomePage() {
         )}
 
         {step === 2 && (
-          <>
-            <h2>A quick self-assessment</h2>
-            <p className="muted">Think about your everyday focus and memory. Your answers help shape your plan. They are not a diagnosis.</p>
-            <div className="assess-qs">
-              {ASSESSMENT.map((q) => (
-                <div key={q.key} className="assess-q">
-                  <h3>{q.text}</h3>
-                  <div className="chips">
-                    {q.options.map((o, i) => (
-                      <button type="button" key={o} className={'chip' + (form[q.key] === i ? ' on' : '')} onClick={() => set({ [q.key]: i })} aria-pressed={form[q.key] === i}>{o}</button>
-                    ))}
-                  </div>
-                </div>
-              ))}
-            </div>
-          </>
-        )}
-
-        {step === 3 && (
           <>
             <h2>Where are you starting from?</h2>
             <p className="muted">This sets how hard your first round feels. Every drill adapts as you play, so nothing is locked in.</p>
@@ -465,7 +406,7 @@ export function PremiumPage() {
       if (c.ok) setConfig(c.data); else { setConfig({ configured: false, paymentsEnabled: false, mode: 'off' }); setLoadError('Could not check payment status. Reload the page to try again.'); }
       if (s.ok) setStatus(s.data);
       const q = new URLSearchParams(window.location.search);
-      if (q.get('checkout') === 'cancel') setNotice('Checkout was cancelled. You were not charged.');
+      if (q.get('checkout') === 'cancel') setNotice('Checkout was canceled. You were not charged.');
     })();
     return () => { live = false; };
   }, [user && user.id, isPremium]);
@@ -896,10 +837,10 @@ const runsOf = (t, key) => {
 
 // Links between the four test pages, so the two other tests are reachable without typing a URL.
 const TEST_LINKS = [
-  ['/tests', 'Trail Making'],
-  ['/tests/span', 'Memory span'],
-  ['/tests/digit-symbol', 'Digit symbol coding'],
-  ['/tests/report', 'Test report'],
+  ['/tests', 'Trail Making practice'],
+  ['/tests/span', 'Digit Span practice'],
+  ['/tests/digit-symbol', 'Digit Symbol practice'],
+  ['/tests/report', 'Practice report'],
 ];
 function TestNav({ current }) {
   return (
@@ -989,9 +930,9 @@ export function TrailMakingPage() {
     <div className="page">
       <TestNav current="/tests" />
       <Head
-        kicker="Tests"
-        title="Trail Making"
-        sub="A timed connecting task. Part A asks for numbers in order; Part B asks you to alternate between numbers and letters. It measures how quickly you search, sequence and shift your attention."
+        kicker="In-app practice"
+        title="Trail Making practice"
+        sub="An in-app practice version of a timed connecting task. Part A asks for numbers in order; Part B asks you to alternate between numbers and letters. It is not a standardized or clinical test. Your result shows how quickly you search, sequence and shift your attention in this task."
       />
       <div className="card">
         <p className="muted">{instruction}</p>
@@ -1023,17 +964,17 @@ export function TrailMakingPage() {
 
         {phase === 'done' && result && (
           <div className="resultcard" style={{ border: 0, marginTop: 12 }}>
-            <h2>Trail complete in {result.seconds} seconds</h2>
+            <h2>Practice run complete in {result.seconds} seconds</h2>
             <p className="muted">You finished part {result.part} in {result.seconds} seconds with {result.mistakes} {result.mistakes === 1 ? 'mistake' : 'mistakes'}. That is about {result.msPerTile} milliseconds per tile.</p>
             <div className="row gap wrap" style={{ justifyContent: 'center' }}>
               <button className="btn primary" onClick={start}>Start again</button>
-              <Link className="btn ghost" to="/tests/report">See your test report</Link>
+              <Link className="btn ghost" to="/tests/report">See your practice report</Link>
             </div>
           </div>
         )}
       </div>
-      <p className="muted small">This is a training measurement, not a diagnosis. Compare your own runs over time rather than against anyone else, and always use the same device where you can.</p>
-      <p className="muted small">Your saved runs add up to a report you can compare over time. <Link to="/tests/report" className="link">See your test report</Link></p>
+      <p className="muted small">This is an in-app practice measurement, not a diagnosis or a standardized test. Compare your own runs over time rather than against anyone else, and always use the same device where you can.</p>
+      <p className="muted small">Your saved runs add up to a practice report you can compare over time. <Link to="/tests/report" className="link">See your practice report</Link></p>
     </div>
   );
 }
@@ -1121,9 +1062,9 @@ export function SpanTestPage() {
     <div className="page">
       <TestNav current="/tests/span" />
       <Head
-        kicker="Tests"
-        title="Memory span"
-        sub="How many digits you can hold in mind at once. Forward span asks for the digits back in order; reverse span asks for them backwards, which is a harder job for the same memory."
+        kicker="In-app practice"
+        title="Digit Span practice"
+        sub="An in-app practice version of a memory span task. It shows how many digits you can hold in mind at once in this exercise. Forward asks for the digits back in order; reverse asks for them backwards. It is not a standardized or clinical test."
       />
       <div className="card">
         <div className="row between wrap">
@@ -1163,12 +1104,12 @@ export function SpanTestPage() {
 
         {done && (
           <div className="resultcard" style={{ border: 0 }}>
-            <h2>Your span this run: {digitWord(best)}</h2>
-            <p className="muted">You recalled {digitWord(best)} correctly at your best, across {roundWord(completed)}. Most adults hold around seven forwards and five or six backwards.</p>
+            <h2>Your practice result this run: {digitWord(best)}</h2>
+            <p className="muted">You recalled {digitWord(best)} correctly at your best, across {roundWord(completed)}. This is your own practice result. Compare it with your earlier runs.</p>
             <div className="row gap wrap" style={{ justifyContent: 'center' }}>
               <button type="button" className="btn primary" onClick={saveRun} disabled={saved}>{saved ? 'Saved' : 'Save the result'}</button>
               <button type="button" className="btn ghost" onClick={() => resetRun()}>Start again</button>
-              <Link className="btn ghost" to="/tests/report">See the report</Link>
+              <Link className="btn ghost" to="/tests/report">See your practice report</Link>
             </div>
           </div>
         )}
@@ -1244,9 +1185,9 @@ export function DigitSymbolTestPage() {
     <div className="page">
       <TestNav current="/tests/digit-symbol" />
       <Head
-        kicker="Tests"
-        title="Digit symbol coding"
-        sub="A speed test of pairing. Each digit has its own symbol — code a row of twenty digits by tapping the right symbol for each one, as quickly as you can without mistakes."
+        kicker="In-app practice"
+        title="Digit Symbol practice"
+        sub="An in-app practice version of a speed pairing task. It is not a standardized or clinical test. Each digit has its own symbol — code a row of twenty digits by tapping the right symbol for each one, as quickly as you can without mistakes."
       />
       <div className="card">
         <div className="dskey nine">
@@ -1278,16 +1219,16 @@ export function DigitSymbolTestPage() {
 
         {phase === 'done' && result && (
           <div className="resultcard" style={{ border: 0, marginTop: 12 }}>
-            <h2>Row coded in {result.seconds} seconds</h2>
+            <h2>Practice run complete in {result.seconds} seconds</h2>
             <p className="muted">You coded {result.digits} digits with {result.mistakes} {result.mistakes === 1 ? 'mistake' : 'mistakes'}. That is about {result.msPerCell} milliseconds per cell.</p>
             <div className="row gap wrap" style={{ justifyContent: 'center' }}>
               <button className="btn primary" onClick={begin}>Start again</button>
-              <Link className="btn ghost" to="/tests/report">See the report</Link>
+              <Link className="btn ghost" to="/tests/report">See your practice report</Link>
             </div>
           </div>
         )}
       </div>
-      <p className="muted small">This measures how quickly you can pair a symbol with a digit and keep going, which is closer to real-world speed than raw reaction time. Compare your own runs on the same device.</p>
+      <p className="muted small">This task measures how quickly you can pair a symbol with a digit in this exercise. It is an in-app practice result, not a measure of general thinking speed. Compare your own runs on the same device.</p>
     </div>
   );
 }
@@ -1301,12 +1242,12 @@ export function DigitSymbolTestPage() {
      Here each Trail Making run is turned into points first (lower time = more points).
      This is a deliberate improvement on the original report. */
 const TEST_NAMES = {
-  'fit-test': 'Brain Fit Test',
-  'trail-making-a': 'Trail making A',
-  'trail-making-b': 'Trail making B',
-  'digit-span-forward': 'Digit span forward',
-  'digit-span-backward': 'Digit span backward',
-  'digit-symbol': 'Digit symbol coding',
+  'fit-test': 'Fit practice check',
+  'trail-making-a': 'Trail Making practice A',
+  'trail-making-b': 'Trail Making practice B',
+  'digit-span-forward': 'Digit Span practice forward',
+  'digit-span-backward': 'Digit Span practice backward',
+  'digit-symbol': 'Digit Symbol practice',
 };
 const AREA_NAMES = {
   'working-memory': 'Working memory',
@@ -1337,10 +1278,10 @@ function ReportPanel({ title, list }) {
   return (
     <div className="card">
       <h2>{title}</h2>
-      {list.length === 0 ? <p className="muted">No test has been recorded yet.</p> : list.map((a) => (
+      {list.length === 0 ? <p className="muted">No practice run has been recorded yet.</p> : list.map((a) => (
         <div key={a.key} className="historyrow">
           <strong>{a.name}</strong>
-          <span className="muted small">{a.tests} {a.tests === 1 ? 'test' : 'tests'} · average score {a.avg.toFixed(1)}</span>
+          <span className="muted small">{a.tests} {a.tests === 1 ? 'practice run' : 'practice runs'} · average score {a.avg.toFixed(1)}</span>
         </div>
       ))}
     </div>
@@ -1380,9 +1321,9 @@ export function TestsReportPage() {
     <div className="page">
       <TestNav current="/tests/report" />
       <Head
-        kicker="Tests"
-        title="Your test report"
-        sub="Every timed test you have taken, gathered in one place. Compare your own runs over time rather than against anyone else."
+        kicker="In-app practice"
+        title="Your practice report"
+        sub="Every in-app practice run you have taken, gathered in one place. These are practice results, not standardized or clinical test scores. Compare your own runs over time rather than against anyone else."
       />
       <div className="twocol">
         <ReportPanel title="Where you are strongest" list={strongest} />
@@ -1391,7 +1332,7 @@ export function TestsReportPage() {
       <div className="card">
         <h2>Every area you have tested</h2>
         {areas.length === 0 ? (
-          <p className="muted">No test has been recorded yet. Take one from the Tests page and it will appear here.</p>
+          <p className="muted">No practice run has been recorded yet. Take one from the Tests page and it will appear here.</p>
         ) : (
           <table className="table">
             <thead><tr><th>Area</th><th>Average</th><th>Tests</th></tr></thead>
@@ -1406,7 +1347,7 @@ export function TestsReportPage() {
             </tbody>
           </table>
         )}
-        <p className="muted small">Trail Making runs are saved in seconds. This report turns each Trail Making run into a points score before averaging, where a lower time gives more points, so a faster average ranks higher. This is a deliberate improvement on the original report.</p>
+        <p className="muted small">Trail Making practice runs are saved in seconds. This practice report turns each run into a points score before averaging, where a lower time gives more points, so a faster average ranks higher. This is a deliberate improvement on the original report.</p>
       </div>
       <div className="card">
         <h2>Past runs</h2>
@@ -1419,7 +1360,7 @@ export function TestsReportPage() {
           </div>
         ))}
       </div>
-      <p className="muted small">Scores from different tests are not directly comparable, so treat each area separately. <Link to="/tests" className="link">Take another test</Link></p>
+      <p className="muted small">Scores from different practice tasks are not directly comparable, so treat each area separately. <Link to="/tests" className="link">Take another practice run</Link></p>
     </div>
   );
 }

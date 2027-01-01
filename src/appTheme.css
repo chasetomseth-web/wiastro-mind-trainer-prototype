@@ -657,9 +657,18 @@ input[type="range"] { accent-color: var(--accent); }
   .topbar .brandcaps { display: inline; font-size: 14px; }
   .topbar .brandcaps em { display: none; }
   .themebtns { display: none; }
-  .mainnav { grid-column: 1 / -1; grid-row: 2; justify-content: flex-start; padding: 4px; }
-  .mainnav a { flex: 0 0 auto; padding: 7px 9px; font-size: 12px; }
-  .mainnav { gap: 0; }
+  .mainnav {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    justify-content: stretch;
+    gap: 0;
+    width: 100%;
+    padding: 4px;
+    overflow: visible;
+  }
+  .mainnav a { flex: initial; padding: 8px 3px; font-size: 12px; text-align: center; justify-content: center; min-width: 0; }
   .content { padding: 20px 14px 44px; }
   .page { gap: 16px; }
   .card { padding: 18px 16px; border-radius: 19px; }

@@ -1,0 +1,138 @@
+[
+  {
+    "browser": "edge",
+    "version": "143.0.3650.80",
+    "fatal": null,
+    "passed": true,
+    "checks": {
+      "tourAutoStart": true,
+      "navLinks": 5,
+      "navLabels": [
+        "Home",
+        "Train",
+        "Discover",
+        "Coach",
+        "Progress"
+      ],
+      "axeTourOpen": [],
+      "formControlsNamed": 0,
+      "focusInCard": true,
+      "arrowKeyStep": true,
+      "mobileOverflow": {
+        "/app": {
+          "overflow": false,
+          "scrollWidth": 360,
+          "innerWidth": 360
+        },
+        "/app/train": {
+          "overflow": false,
+          "scrollWidth": 360,
+          "innerWidth": 360
+        },
+        "/app/games": {
+          "overflow": false,
+          "scrollWidth": 360,
+          "innerWidth": 360
+        },
+        "/app/progress": {
+          "overflow": false,
+          "scrollWidth": 360,
+          "innerWidth": 360
+        },
+        "/app/account": {
+          "overflow": false,
+          "scrollWidth": 360,
+          "innerWidth": 360
+        },
+        "/app/discover": {
+          "overflow": false,
+          "scrollWidth": 360,
+          "innerWidth": 360
+        },
+        "/app/coach": {
+          "overflow": false,
+          "scrollWidth": 360,
+          "innerWidth": 360
+        }
+      },
+      "noSidewaysScroll": true,
+      "tourButtons44": true,
+      "navOneRow": true,
+      "replayNavigates": true,
+      "axeReplayOpen": [],
+      "moderationHidden": true,
+      "moderationDenied": true,
+      "landscapeCardInside": true,
+      "landscapeNoSpotlight": true,
+      "consoleErrors": []
+    }
+  },
+  {
+    "browser": "firefox",
+    "version": "162.0.1",
+    "fatal": null,
+    "passed": true,
+    "checks": {
+      "tourAutoStart": true,
+      "navLinks": 5,
+      "navLabels": [
+        "Home",
+        "Train",
+        "Discover",
+        "Coach",
+        "Progress"
+      ],
+      "axeTourOpen": [],
+      "formControlsNamed": 0,
+      "focusInCard": true,
+      "arrowKeyStep": true,
+      "mobileOverflow": {
+        "/app": {
+          "overflow": false,
+          "scrollWidth": 360,
+          "innerWidth": 360
+        },
+        "/app/train": {
+          "overflow": false,
+          "scrollWidth": 360,
+          "innerWidth": 360
+        },
+        "/app/games": {
+          "overflow": false,
+          "scrollWidth": 360,
+          "innerWidth": 360
+        },
+        "/app/progress": {
+          "overflow": false,
+          "scrollWidth": 360,
+          "innerWidth": 360
+        },
+        "/app/account": {
+          "overflow": false,
+          "scrollWidth": 360,
+          "innerWidth": 360
+        },
+        "/app/discover": {
+          "overflow": false,
+          "scrollWidth": 360,
+          "innerWidth": 360
+        },
+        "/app/coach": {
+          "overflow": false,
+          "scrollWidth": 360,
+          "innerWidth": 360
+        }
+      },
+      "noSidewaysScroll": true,
+      "tourButtons44": true,
+      "navOneRow": true,
+      "replayNavigates": true,
+      "axeReplayOpen": [],
+      "moderationHidden": true,
+      "moderationDenied": true,
+      "landscapeCardInside": true,
+      "landscapeNoSpotlight": true,
+      "consoleErrors": []
+    }
+  }
+]

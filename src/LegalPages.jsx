@@ -5,10 +5,10 @@ import { Link } from 'react-router-dom';
    WIASTRO MIND TRAINER legal policies on 25 December 2026. They are not legal
    advice. See LEGAL_REVIEW.md for the open review items. */
 
-const UPDATED = 'December 26, 2026';
+const UPDATED = 'December 31, 2026';
 const SUPPORT_EMAIL = 'support@wiastro.com';
 const WEBSITE = 'https://wiastro.com/';
-const ADDRESS_LINES = ['Fitness Boise — DBA WiAstro Mind Trainer', '9169 W State St', 'Garden City, ID 83714', 'United States'];
+const ADDRESS_LINES = ['Fitness Boise LLC d/b/a Wiastro', '9169 W State St', 'Garden City, ID 83714', 'United States'];
 
 const LINK_STYLE = { textDecoration: 'underline' };
 
@@ -49,12 +49,12 @@ function LegalShell({ kicker, title, sub, children }) {
           {kicker && <div className="kicker">{kicker}</div>}
           <h1>{title}</h1>
           {sub && <p className="muted">{sub}</p>}
-          <p className="muted small">Operated by Fitness Boise, doing business as WiAstro Mind Trainer. Effective date: {UPDATED}. Last updated: {UPDATED}.</p>
+          <p className="muted small">Operated by Fitness Boise LLC d/b/a Wiastro. Effective date: {UPDATED}. Last updated: {UPDATED}.</p>
         </header>
         {children}
         <div className="card">
           <h2>General legal contact information</h2>
-          <p><b>Fitness Boise</b><br />Doing business as <b>WiAstro Mind Trainer</b><br />9169 W State St<br />Garden City, ID 83714<br />United States</p>
+          <p><b>Fitness Boise LLC d/b/a Wiastro</b><br />9169 W State St<br />Garden City, ID 83714<br />United States</p>
           <p><b>Website:</b> <a href={WEBSITE} style={LINK_STYLE}>{WEBSITE}</a><br /><b>Email:</b> <a href={`mailto:${SUPPORT_EMAIL}`} style={LINK_STYLE}>{SUPPORT_EMAIL}</a></p>
           <p>Nothing in these policies is intended to waive, restrict, or exclude consumer, privacy, or other legal rights that cannot be waived, restricted, or excluded under applicable law.</p>
         </div>
@@ -116,7 +116,7 @@ const TERMS = [
   {
     title: '1.1 Agreement',
     body: [
-      'Welcome to WiAstro Mind Trainer ("WiAstro," "we," "us," or "our"), operated by Fitness Boise, doing business as WiAstro Mind Trainer.',
+      'Welcome to WiAstro Mind Trainer ("WiAstro," "we," "us," or "our"), operated by Fitness Boise LLC d/b/a Wiastro.',
       'These Terms of Service govern your use of the WiAstro website, application, exercises, games, educational materials, coaching features, leaderboards, community features, subscriptions, and related services (collectively, the "Services").',
       'By creating an account, accessing, or using WiAstro, you agree to these Terms. If you do not agree, do not use the Services.',
     ],
@@ -182,7 +182,7 @@ const TERMS = [
   {
     title: '1.6 Intellectual Property',
     body: [
-      'WiAstro and its underlying materials are owned by or licensed to Fitness Boise.',
+      'WiAstro and its underlying materials are owned by or licensed to Fitness Boise LLC d/b/a Wiastro.',
       'This includes:',
       [
         'Software and application code.',
@@ -198,32 +198,20 @@ const TERMS = [
     ],
   },
   {
-    title: '1.7 User-Generated Content and Ownership',
+    title: '1.7 User-Generated Content and License',
     body: [
       'WiAstro may allow members to publish posts, share training results, and contribute other content.',
-      "Ownership depends on the member's subscription status when the content is published.",
-      <H3 key="h1">Free members</H3>,
-      'When a free member voluntarily publishes content through WiAstro, the member assigns to Fitness Boise all transferable ownership rights in that published content, to the extent permitted by applicable law.',
-      'This assignment applies only to content the member chooses to publish.',
-      'It does not transfer ownership of private account information, private training records, unpublished content, or information that is not voluntarily published.',
-      'By publishing content, free members represent that they have the rights necessary to make this assignment.',
-      <H3 key="h2">Premium members</H3>,
-      'Premium members retain ownership of content they publish while their Premium subscription is active.',
-      'By publishing content, Premium members grant Fitness Boise a worldwide, non-exclusive, royalty-free, transferable, sublicensable license to host, store, reproduce, display, distribute, adapt, and otherwise use that content to operate, promote, improve, and provide WiAstro.',
-      'This license continues after a Premium subscription ends, to the extent reasonably necessary to maintain previously published content and exercise rights already granted.',
-      <H3 key="h3">Subscription changes</H3>,
-      'Ownership is determined when content is originally published.',
-      [
-        'Upgrading to Premium does not change ownership of content published previously as a free member.',
-        'Downgrading from Premium does not transfer ownership of content published while the member was Premium.',
-        'New content published after a subscription change is governed by the ownership rules applicable at the time of publication.',
-      ],
-      <H3 key="h4">Marketing use</H3>,
-      'We may use public content in accordance with these ownership and license provisions.',
-      "We will obtain separate, explicit permission before using a member's identifiable testimonial or identifiable personal content in advertising or promotional materials.",
-      'Public content may be used in anonymized form for marketing when the member cannot reasonably be identified.',
+      'You keep ownership of content you publish. The same rules apply to free and Premium members.',
+      'By publishing content, you grant Fitness Boise LLC d/b/a Wiastro a worldwide, non-exclusive, royalty-free, transferable, sublicensable license to host, store, reproduce, display, distribute, adapt, and otherwise use that content to operate, promote, improve, and provide WiAstro.',
+      'This license applies only to content you choose to publish. It does not cover private account information, private training records, unpublished content, or information that is not voluntarily published.',
+      'By publishing content, you represent that you have the rights necessary to grant this license.',
+      'You can remove published content. When you delete content or your account, we stop using it in new materials, except for limited copies needed for backups, legal records, or content already shared by other people.',
+      <H3 key="h1">Marketing use and consent</H3>,
+      'We may use public content under the license above to operate WiAstro.',
+      'Marketing use of your identifiable testimonial or identifiable personal content is optional and needs your separate, explicit opt-in consent. You can refuse or withdraw that consent at any time without losing access to WiAstro.',
+      'Without opt-in marketing consent, we will not use your identifiable content in advertising or promotional materials.',
+      'Public content may be used in anonymized form when the member cannot reasonably be identified.',
       'We will not use private training records or private account information as public marketing content without appropriate permission.',
-      'When content is deleted, we will stop using it in new marketing materials, subject to applicable law and limited rights needed to maintain existing materials, records, or previously distributed publications.',
     ],
   },
   {
@@ -285,7 +273,7 @@ const TERMS = [
       'Members have 30 days from receiving the notification to appeal.',
       <>Appeals may be submitted to <a href={`mailto:${SUPPORT_EMAIL}`} style={LINK_STYLE}>{SUPPORT_EMAIL}</a>.</>,
       'We aim to respond to appeals within 30 days of receiving them. We are not required to send a separate delay notification if an appeal takes longer.',
-      'Fitness Boise will make the final decision on appeals, subject to applicable law.',
+      'Fitness Boise LLC d/b/a Wiastro will make the final decision on appeals, subject to applicable law.',
     ],
   },
   {
@@ -357,7 +345,7 @@ const TERMS = [
   {
     title: '1.18 Limitation of Liability',
     body: [
-      'To the fullest extent permitted by applicable law, Fitness Boise will not be liable for indirect, incidental, special, consequential, exemplary, or punitive damages, including loss of profits, data, goodwill, or business opportunities arising from use of WiAstro.',
+      'To the fullest extent permitted by applicable law, Fitness Boise LLC d/b/a Wiastro will not be liable for indirect, incidental, special, consequential, exemplary, or punitive damages, including loss of profits, data, goodwill, or business opportunities arising from use of WiAstro.',
       'To the fullest extent permitted by applicable law, our total liability for claims arising from the Services will not exceed the greater of:',
       [
         'The amounts you paid to WiAstro during the 12 months preceding the event giving rise to the claim; or',
@@ -371,7 +359,7 @@ const TERMS = [
     title: '1.19 Indemnification',
     body: [
       'To the extent permitted by law, you agree to be responsible for claims, damages, losses, and reasonable expenses arising from your unlawful use of WiAstro, your violation of these Terms, or your infringement of another person\'s rights.',
-      'This provision does not require you to indemnify Fitness Boise for its own negligence, unlawful conduct, or liability that cannot legally be transferred.',
+      'This provision does not require you to indemnify Fitness Boise LLC d/b/a Wiastro for its own negligence, unlawful conduct, or liability that cannot legally be transferred.',
     ],
   },
   {
@@ -400,7 +388,7 @@ const PRIVACY = [
   {
     title: '2.1 Introduction',
     body: [
-      'Fitness Boise, doing business as WiAstro Mind Trainer ("WiAstro," "we," "us," or "our"), respects your privacy.',
+      'Fitness Boise LLC d/b/a Wiastro ("WiAstro," "we," "us," or "our"), respects your privacy.',
       'This Privacy Policy explains how we collect, use, disclose, retain, and protect information when you use our website, application, games, exercises, leaderboards, and related services.',
       'WiAstro is intended for adults aged 18 and older in the United States and Canada.',
     ],
@@ -416,6 +404,7 @@ const PRIVACY = [
         'Username or display name.',
         'Password credentials in appropriately protected form.',
         'Account preferences.',
+        'Time zone.',
         'Subscription status.',
         'Account creation and verification information.',
       ],
@@ -425,7 +414,7 @@ const PRIVACY = [
         'Training levels.',
         'Exercise completion history.',
         'Training frequency and streaks.',
-        'Assessment results.',
+        'In-app check and practice results.',
         'Progress and performance statistics.',
         'Selected training goals and preferences.',
       ],
@@ -519,16 +508,11 @@ const PRIVACY = [
   {
     title: '2.6 User-Generated Content',
     body: [
-      'The ownership and permitted use of published user-generated content depend on subscription status at the time of publication.',
-      'As described in the Terms of Service:',
-      [
-        'Published content from free members is assigned to Fitness Boise to the extent permitted by law.',
-        'Premium members retain ownership of content they publish while Premium is active, subject to the license granted to Fitness Boise.',
-        'Upgrading does not change ownership of previously published free-member content.',
-        'Downgrading does not transfer ownership of content published while Premium was active.',
-      ],
-      'Private training records and private account information are not automatically made public by these ownership provisions.',
-      'We may use eligible public content for marketing in accordance with the Terms. We obtain separate, explicit permission before using identifiable testimonials or identifiable personal content in advertising.',
+      'Members keep ownership of content they publish. The same rules apply to free and Premium members.',
+      'As described in the Terms of Service, published content is licensed to Fitness Boise LLC d/b/a Wiastro on a worldwide, non-exclusive, royalty-free basis to operate, promote, improve, and provide WiAstro.',
+      'Private training records and private account information are not automatically made public by publishing content.',
+      'Marketing use of identifiable testimonials or identifiable personal content is optional and needs separate, explicit opt-in consent. You can refuse or withdraw that consent at any time without losing access to WiAstro.',
+      'Without that consent, your identifiable content is not used in advertising or promotional materials.',
     ],
   },
   {
@@ -573,13 +557,15 @@ const PRIVACY = [
       [
         <><b>Active accounts:</b> Account and training information is retained while the account remains active and as needed to provide the Services.</>,
         <><b>Deleted accounts:</b> We aim to delete or de-identify personal account data within 30 days after a confirmed deletion request, except for information that must be retained.</>,
-        <><b>Backups:</b> Protected backups may retain deleted information for up to 90 days before being overwritten or securely removed.</>,
-        <><b>Financial records:</b> Transaction and accounting records may be retained for up to seven years where needed for tax, accounting, fraud prevention, or legal compliance.</>,
-        <><b>Security records:</b> Security and fraud-prevention logs may be retained for up to 12 months, or longer where reasonably necessary to investigate an incident or meet a legal obligation.</>,
-        <><b>Support records:</b> Support correspondence may be retained for up to 24 months after resolution, unless a longer period is required for legal or operational reasons.</>,
+        <><b>Backups:</b> Backup copies are limited and time-bound. We do not use backup copies for ordinary account operations.</>,
+        <><b>Financial records:</b> We aim to keep transaction and accounting records for no longer than seven years where needed for tax, accounting, fraud prevention, or legal compliance.</>,
+        <><b>Security records:</b> We aim to keep security and fraud-prevention logs for no longer than 12 months, or longer where reasonably necessary to investigate an incident or meet a legal obligation.</>,
+        <><b>Support records:</b> We aim to keep support correspondence for no longer than 24 months after resolution, unless a longer period is required for legal or operational reasons.</>,
+        <><b>Operational events:</b> Expired rate-limit records and operational events older than 90 days are deleted automatically each day.</>,
       ],
-      'These are target retention periods. Applicable legal requirements, disputes, fraud investigations, or security incidents may require different retention.',
-      'When information is no longer needed, we will delete it, anonymize it, or securely dispose of it as appropriate.',
+      'The periods above are targets. Not all of them are fully automated. Automated cleanup currently runs only for expired rate-limit records and operational events older than 90 days. Other records may remain until they are reviewed or deleted.',
+      'Applicable legal requirements, disputes, fraud investigations, or security incidents may require different retention.',
+      'When information is no longer needed, we aim to delete it, anonymize it, or securely dispose of it as appropriate.',
     ],
   },
   {
@@ -725,7 +711,7 @@ const DISCLAIMER = [
   {
     title: '3.8 Contact',
     body: [
-      <p key="c"><b>Fitness Boise — DBA WiAstro Mind Trainer</b><br />9169 W State St, Garden City, ID 83714<br />Email: <a href={`mailto:${SUPPORT_EMAIL}`} style={LINK_STYLE}>{SUPPORT_EMAIL}</a></p>,
+      <p key="c"><b>Fitness Boise LLC d/b/a Wiastro</b><br />9169 W State St, Garden City, ID 83714<br />Email: <a href={`mailto:${SUPPORT_EMAIL}`} style={LINK_STYLE}>{SUPPORT_EMAIL}</a></p>,
     ],
   },
 ];
@@ -824,7 +810,7 @@ const SUBSCRIPTION = [
   {
     title: '4.10 Contact',
     body: [
-      <p key="c"><b>Fitness Boise — DBA WiAstro Mind Trainer</b><br />9169 W State St, Garden City, ID 83714<br />Email: <a href={`mailto:${SUPPORT_EMAIL}`} style={LINK_STYLE}>{SUPPORT_EMAIL}</a></p>,
+      <p key="c"><b>Fitness Boise LLC d/b/a Wiastro</b><br />9169 W State St, Garden City, ID 83714<br />Email: <a href={`mailto:${SUPPORT_EMAIL}`} style={LINK_STYLE}>{SUPPORT_EMAIL}</a></p>,
     ],
   },
 ];
@@ -903,7 +889,7 @@ const COOKIES = [
   {
     title: '5.9 Contact',
     body: [
-      <p key="c"><b>Fitness Boise — DBA WiAstro Mind Trainer</b><br />9169 W State St, Garden City, ID 83714<br />Email: <a href={`mailto:${SUPPORT_EMAIL}`} style={LINK_STYLE}>{SUPPORT_EMAIL}</a></p>,
+      <p key="c"><b>Fitness Boise LLC d/b/a Wiastro</b><br />9169 W State St, Garden City, ID 83714<br />Email: <a href={`mailto:${SUPPORT_EMAIL}`} style={LINK_STYLE}>{SUPPORT_EMAIL}</a></p>,
     ],
   },
 ];
@@ -943,7 +929,7 @@ const CHILDRENS = [
   {
     title: '6.5 Contact',
     body: [
-      <p key="c"><b>Fitness Boise — DBA WiAstro Mind Trainer</b><br />9169 W State St, Garden City, ID 83714<br />Email: <a href={`mailto:${SUPPORT_EMAIL}`} style={LINK_STYLE}>{SUPPORT_EMAIL}</a></p>,
+      <p key="c"><b>Fitness Boise LLC d/b/a Wiastro</b><br />9169 W State St, Garden City, ID 83714<br />Email: <a href={`mailto:${SUPPORT_EMAIL}`} style={LINK_STYLE}>{SUPPORT_EMAIL}</a></p>,
     ],
   },
 ];
@@ -993,7 +979,7 @@ const DELETION = [
         'Compliance with applicable law.',
         'Enforcement of our agreements.',
       ],
-      'Financial records may be retained for up to seven years where needed for accounting, tax, or legal compliance.',
+      'We aim to keep financial records for no longer than seven years where needed for accounting, tax, or legal compliance.',
       'Retained information will be handled in accordance with applicable law and our Privacy Policy.',
     ],
   },
@@ -1016,8 +1002,8 @@ const DELETION = [
   {
     title: '7.7 Backups',
     body: [
-      'Information may remain in protected backups for up to 90 days before being overwritten or securely removed through normal retention procedures.',
-      'We will not use retained backup information for ordinary active account operations after deletion.',
+      'Backup copies are limited and time-bound. They may be overwritten or securely removed through normal retention procedures.',
+      'We do not currently keep off-site backup copies. Backup copies are not used for ordinary active account operations after deletion.',
     ],
   },
   {
@@ -1029,7 +1015,7 @@ const DELETION = [
   {
     title: '7.9 Contact',
     body: [
-      <p key="c"><b>Fitness Boise — DBA WiAstro Mind Trainer</b><br />9169 W State St, Garden City, ID 83714<br />Email: <a href={`mailto:${SUPPORT_EMAIL}`} style={LINK_STYLE}>{SUPPORT_EMAIL}</a></p>,
+      <p key="c"><b>Fitness Boise LLC d/b/a Wiastro</b><br />9169 W State St, Garden City, ID 83714<br />Email: <a href={`mailto:${SUPPORT_EMAIL}`} style={LINK_STYLE}>{SUPPORT_EMAIL}</a></p>,
     ],
   },
 ];
@@ -1040,7 +1026,7 @@ const ACCESSIBILITY = [
   {
     title: '8.1 Our Commitment',
     body: [
-      'Fitness Boise, doing business as WiAstro Mind Trainer, is committed to making WiAstro accessible and usable for as many people as reasonably possible.',
+      'Fitness Boise LLC d/b/a Wiastro is committed to making WiAstro accessible and usable for as many people as reasonably possible.',
       'We believe people should have the opportunity to access brain-training and educational tools regardless of ability.',
     ],
   },
@@ -1133,7 +1119,7 @@ export function ContactPage() {
         <h2>Support</h2>
         <AddressBlock />
         <p>Website: <a href={WEBSITE} style={LINK_STYLE}>{WEBSITE}</a></p>
-        <p>WiAstro Mind Trainer is operated by Fitness Boise, doing business as WiAstro Mind Trainer. Support is available by email at <a href={`mailto:${SUPPORT_EMAIL}`} style={LINK_STYLE}>{SUPPORT_EMAIL}</a>.</p>
+        <p>WiAstro Mind Trainer is operated by Fitness Boise LLC d/b/a Wiastro. Support is available by email at <a href={`mailto:${SUPPORT_EMAIL}`} style={LINK_STYLE}>{SUPPORT_EMAIL}</a>.</p>
       </section>
       <section className="card">
         <h2>What we can help with</h2>

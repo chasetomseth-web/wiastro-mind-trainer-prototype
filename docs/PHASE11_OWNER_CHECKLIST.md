@@ -4,7 +4,7 @@ Date: 26 December 2026
 Status: **NO-GO for public launch.** Live payments stay **off** (`paymentsEnabled:false`, `paymentsMode:"off"`).
 Companion report: `LAUNCH_READINESS.md`. No new features and no homepage redesign are in scope for Phase 11.
 
-This checklist turns the remaining launch blockers from `LAUNCH_READINESS.md` section 7 into one ordered list. Work one external dependency at a time. **Gate 1 (Stripe test mode) is complete for test mode only: matrix passed 26 December 2026, declined-checkout defect fixed in `ef4fa3e`, regression rerun passed 27 December 2026; live payments remain off.** Results: `docs/phase11-evidence/stripe-test-matrix.md`. **Gate 2 (real-mailbox email acceptance) is complete (27 December 2026): all 9 messages delivered to the owner's inbox, links and account-recovery checks passed, no code defect.** Results: `docs/phase11-evidence/email-matrix.md`. **Gate 3 (monitoring and alerts) is complete (27 December 2026):** UptimeRobot monitors and the Cloudflare Worker error notification for `wiastro-api-prod` alert `hello@wiastro.com`, `OPS_ALERT_EMAIL` is set, and the owner confirmed delivery of the UptimeRobot down/recovery emails and the Cloudflare alerts. Results: `docs/phase11-evidence/monitoring.md`. Gate 4 is paused, and BorgBase support contact is deferred. The next useful work is non-production launch-readiness preparation.
+This checklist turns the remaining launch blockers from `LAUNCH_READINESS.md` section 7 into one ordered list. Work one external dependency at a time. **Gate 1 (Stripe test mode) is complete for test mode only: matrix passed 26 December 2026, declined-checkout defect fixed in `ef4fa3e`, regression rerun passed 27 December 2026; live payments remain off.** Results: `docs/phase11-evidence/stripe-test-matrix.md`. **Gate 2 (real-mailbox email acceptance) is complete (27 December 2026): all 9 messages delivered to the owner's inbox, links and account-recovery checks passed, no code defect.** Results: `docs/phase11-evidence/email-matrix.md`. **Gate 3 (monitoring and alerts) is complete (27 December 2026):** UptimeRobot monitors and the Cloudflare Worker error notification for `wiastro-api-prod` alert `hello@wiastro.com`, `OPS_ALERT_EMAIL` is set, and the owner confirmed delivery of the UptimeRobot down/recovery emails and the Cloudflare alerts. Results: `docs/phase11-evidence/monitoring.md`. **Gate 4 (off-site encrypted backups and restore test) is complete (31 December 2026):** the first production backup and restore test both passed; daily backups are active. Results: `docs/phase11-evidence/backup-restore-drill.md`. BorgBase support contact remains deferred. The next useful work is non-production launch-readiness preparation.
 
 Rules for every gate:
 - Never paste a secret API key, signing secret, password or token into chat, a code file or a document.
@@ -19,9 +19,9 @@ Rules for every gate:
 | 1 | Stripe test-mode integration and 20-row matrix | Owner creates Stripe test products, webhook, portal and saves 5 values; Freebuff runs the matrix and reports | **Done in test mode (27 Dec 2026 rerun)** — declined-checkout defect fixed (`ef4fa3e`) and rerun passed; payments off again |
 | 2 | Real-mailbox email acceptance | Owner provides an inbox they control; Freebuff runs the test account and records results | **Done (27 Dec 2026)** — 9 real messages delivered to Inbox; links, expiry, recovery, unsubscribe, moderation, rate limiting passed; no defect |
 | 3 | Monitoring and alerts (uptime, error digest, notifications) | Owner creates monitor/chooses mailbox; Freebuff configures `OPS_ALERT_EMAIL` and verifies | **Done (27 Dec 2026)** — UptimeRobot monitors (5 min, down/recovery) and Cloudflare Worker error alerts for `wiastro-api-prod` to `hello@wiastro.com`; owner confirmed delivery; no paid plan; payments off. Evidence: `docs/phase11-evidence/monitoring.md` |
-| 4 | Off-site encrypted backups and restore test | Owner chooses storage/retention; Freebuff runs export and restore drill | **Paused (28 Dec 2026) — BorgBase support contact deferred** — `fa1lgzic` is the intended repo, format `borg1` is recorded, and Borg 1.4.x was owner-observed; remaining compatibility questions are unverified, not confirmed. Workflows are built and gated off by `BACKUP_ENABLED=false`; GitHub failure email configured. Waiting for Cloudflare secrets and explicit export-window approval; no backup or restore test run |
-| 5 | Age assurance decision and moderation staffing | Owner decides and names a moderator; Freebuff sets up the admin account and tests the flow | Blocked on owner |
-| 6 | Legal and professional review | Owner engages reviewers; Freebuff packages the review material and applies approved wording | Blocked on owner |
+| 4 | Off-site encrypted backups and restore test | Owner chooses storage/retention; Freebuff runs export and restore drill | **Done (31 Dec 2026)** — first production backup (`wiastro-production-20261231T043508Z`) and restore test passed; daily backups active; Option A 90-day limit. Evidence: `docs/phase11-evidence/backup-restore-drill.md` |
+| 5 | Age assurance decision and moderation staffing | Owner decides and names a moderator; Freebuff sets up the admin account and tests the flow | **Done (31 Dec 2026):** owner account is `admin`, owner is initial moderator; 18+ self-attestation accepted; contact `support@wiastro.com`; reports acknowledged within 2 business days; underage process documented; live moderation test 28/28 checks passed; throwaway accounts deleted; payments off. Evidence: `docs/phase11-evidence/gate5-moderation.md` |
+| 6 | Legal and professional review | Owner engages reviewers; Freebuff packages the review material and applies approved wording | **Closed by owner risk acceptance (31 Dec 2026) — not professionally cleared.** Internal corrections applied in source and tested; not deployed. Evidence: `docs/phase11-evidence/gate6-owner-risk-acceptance.md` |
 | 7 | Safari, Edge, physical-device and screen-reader testing | Owner supplies devices/testers or access; Freebuff prepares scripts and fixes defects | Blocked on owner |
 | 8 | Controlled beta, then launch approval | Owner invites testers and gives approvals; Freebuff supports beta and runs final acceptance | Blocked on owner |
 
@@ -166,16 +166,19 @@ Sets `OPS_ALERT_EMAIL` on the production Worker (via `wrangler secret put` or da
 ### Why it is required
 D1 Time Travel is a fast in-place recovery tool, not an off-site backup. A bad deploy, account compromise or Cloudflare region issue needs an independent encrypted copy and a proven restore. The Privacy Policy promises backups up to 90 days.
 
-### Setup status (28 December 2026)
-- BorgBase free plan repo `wiastro-backups` (US region) exists. One SSH key only, `wiastro-automated-backups` (id `252733`), has append-only access. No full-access key exists. Stale-backup alert is 2 days. Usage is 0. The alert test reached the owner's confirmed alert mailbox.
+### Setup status (31 December 2026)
+- BorgBase free plan repo `wiastro-backups` (US region) exists. One SSH key only, `wiastro-automated-backups` (id `252733`), has append-only access. No full-access key exists. Stale-backup alert is 2 days. Usage was 0 before the first backup. The alert test reached the owner's confirmed alert mailbox.
 - BorgBase read-only API check: `format: borg1`, `borgVersion: LATEST`, usage 0.0, repository not initialized. Owner observed **Borg 1.4.x** on the BorgBase dashboard for `fa1lgzic` (owner-observed). `fa1lgzic` is the intended repository. Remaining compatibility questions are unverified, not confirmed. BorgBase support contact is deferred and is not an active task.
+- Read-only BorgBase API check, 31 December 2026: one repo `fa1lgzic` (`wiastro-backups`), region `us`, host `box-us13.borgbase.com`, format `borg1`, `borgVersion: LATEST`, `quotaEnabled: false`, usage `0.0`, `lastModified: null` (empty, not initialized, no backup yet). Append-only key `252733` only; no full-access keys. One SSH key: `252733` (`wiastro-automated-backups`), SHA-256 `AlmeaY4pIaXunU15Ny6Y6paqk15DCQ4ZAu94JeCHxXo`. Repository matches the expected configuration. This was the state before the first run; the check did not show that backups worked. The API token was kept out of files, docs and chat. GitHub check the same day: `BACKUP_ENABLED` was `false` before the first run. Later that day, `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` were saved in the backup repo from the approved environment.
 - Private GitHub repo `chasetomseth-web/wiastro-backups` commit `68f59e0` contains `backup.yml` (daily 08:00 UTC and manual) and `restore-test.yml` (monthly and manual), plus the minimal production D1 config. Both workflows check that the installed Borg client reports 1.x before they contact the repository. Both are active in GitHub.
-- Safety switch: repository variable `BACKUP_ENABLED=false`. Manual dispatch checks confirmed both jobs skip with zero steps while it is false. Backup setup is paused; BorgBase support contact is deferred. No production backup has run and no restore test has run.
-- Secrets stored (names only): `BORG_SSH_KEY`, `BORG_PASSPHRASE`. Still required (names only): `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`.
+- Safety switch: repository variable `BACKUP_ENABLED=true` after the successful rerun on 31 December 2026. Daily backup at 08:00 UTC and monthly restore test on day 1 at 09:00 UTC are active. To pause, set it to `false`.
+- Secrets stored (names only): `BORG_SSH_KEY`, `BORG_PASSPHRASE`, `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`. None are still required. Cloudflare check, 31 December 2026: the token in the approved environment is active and lists D1 databases including `wiastro-production`. The successful D1 export confirmed the D1 Edit scope.
 - Cloudflare Workers is on the Free plan: D1 Time Travel window is 7 days.
 - GitHub Actions has a $0 budget with usage blocked.
 - GitHub email check: owner confirmed the default GitHub notification email is configured and failed-workflow email notifications are enabled. This is the current record; the earlier API check showed the alert mailbox as a verified secondary address.
-- Open: Cloudflare D1 Edit token and account id in the backup repo; explicit owner approval for the production export pause and for setting `BACKUP_ENABLED=true`; first backup, first restore test and evidence file. Remaining compatibility questions are recorded as unverified, not confirmed. BorgBase support contact is deferred, not an active task.
+- First backup attempt, 31 December 2026 (run `52900766703`): owner approval given. Repo init, D1 export (20,620 bytes, 295 lines, about 17.8 s), encrypted upload and plaintext deletion passed. Archive `wiastro-production-20261231T042302Z` is in BorgBase. The run failed at "Verify uploaded archive listing" because the always-run cleanup step deleted the SSH key before that step. Retention audit was skipped and the restore test did not run. `BACKUP_ENABLED` was set back to `false`, and the cleanup step was moved to the end of `backup.yml` (commit `271e4c5b7c19`).
+- Rerun, 31 December 2026: `backup.yml` run `52902278507` passed all steps (D1 export 20,620 bytes, 295 lines, about 17 s; archive `wiastro-production-20261231T043508Z`; listing verified; 90-day audit passed; plaintext deleted). `restore-test.yml` run `52902418290` passed all steps (integrity ok, 5 migrations, 20 tables, foreign keys ok, `ops_events` 59 rows, other tables 0; temporary database deleted). **Gate 4 is complete.** Evidence: `docs/phase11-evidence/backup-restore-drill.md`.
+- No Gate 4 items remain open. Retention automatic deletion stays off; monthly prune/compact stays manual (RUNBOOK section 7). BorgBase support contact is deferred, not an active task.
 
 ### Retention decision (provisional, 28 December 2026)
 The owner provisionally approved these periods for documentation only. No automatic deletion is implemented for these tables (the daily cron cleans only `rate_limits` and `ops_events`). Moderation, report and financial periods need legal review before automatic deletion begins.
@@ -218,6 +221,19 @@ Runs the backup workflow manually once with `BACKUP_ENABLED=true`, measures the 
 
 ## Gate 5 — Age assurance decision and moderation staffing
 
+### Owner decision (31 December 2026)
+
+- The owner-approved WiAstro account is the **initial administrator** (email in owner records only, not written in this public repo).
+- The owner of WiAstro is the **initial moderator**. No other moderator is named.
+- The moderation contact is **support@wiastro.com**.
+- **No additional moderator hiring is authorized.**
+- **Age assurance:** 18+ self-attestation with clear disclosure (self-reported, not an identity check).
+- **Moderation reports:** acknowledge within **2 business days**.
+- **Underage accounts:** the review and restriction process is documented in `docs/phase11-evidence/gate5-moderation.md` and `docs/RUNBOOK.md`.
+- Evidence: `docs/phase11-evidence/gate5-moderation.md`.
+
+**Gate 5 closed 31 December 2026.** The owner approved the production change. The account `wiastromindtrainer@gmail.com` was set to `admin`, and the live moderation test passed (28/28 checks); all 4 throwaway accounts were deleted. Payments stayed off and no deploy was made. Owner follow-up: verify the email and use **Forgot password** to set your own password.
+
 ### What is required
 1. A written decision on age assurance. Either:
    - **Accept self-attestation** (current behaviour: 18+ checkbox, `age_method = self_attestation`, no ID), with the limitation stated honestly; or
@@ -233,24 +249,30 @@ The policies and community features assume an adult audience, a moderation queue
 **No for the decisions and staffing. Partly for setup.** Freebuff can promote the admin account, test the report/removal/appeal-notice flow, and document response targets in `docs/RUNBOOK.md`. Choosing self-attestation vs a provider is an owner/legal decision.
 
 ### What you need to do
-1. Read `docs/PHASE9_POLICY_COMPLIANCE.md` section on age and the `LEGAL_REVIEW.md` Phase 9 update item 6.
-2. Write back: "I accept self-attestation for launch" **or** "I want stronger age assurance; I will review providers." If stronger assurance is chosen, do not integrate anything until the lawyer/privacy review is done.
-3. Register your moderator account(s) on `https://app.wiastro.com` with a real mailbox. Give the assistant the account email(s) to promote (email is fine; never a password).
-4. Confirm who monitors `support@wiastro.com` and how quickly (suggested: reports within 24 hours, appeals within 3 business days; policy maximum 30 days).
-5. Confirm you will handle minor-account reports.
+1. **Age assurance (decided 31 Dec 2026):** 18+ self-attestation accepted, with the limitation stated in the UI. Lawyer review was not done; the owner accepted this residual risk on 31 Dec 2026 under Gate 6.
+2. **Initial administrator and moderator (decided 31 Dec 2026):** the owner-approved account and the owner. No additional moderator hiring is authorized.
+3. **Moderation contact (decided 31 Dec 2026):** `support@wiastro.com`. Reports are acknowledged within 2 business days; policy appeal reply aim stays 30 days.
+4. **Underage accounts (decided 31 Dec 2026):** use the written process in `docs/phase11-evidence/gate5-moderation.md` and `docs/RUNBOOK.md`.
+5. **Production admin promotion (done 31 Dec 2026):** the owner account is `admin`; admin endpoints and the report/removal/notice/appeal flow passed live; throwaway accounts deleted. See `docs/phase11-evidence/gate5-moderation.md`.
 
 ### What Freebuff does after you finish
 Promotes the named account to `admin` with the documented SQL, verifies `GET /api/admin/ops` and `GET /api/admin/users` work for it, runs a test report → removal → moderation notice → appeal path with two throwaway accounts, then deletes them. Documents the moderator list (email only in owner records, not in git), response targets and escalation steps in `docs/RUNBOOK.md` without putting personal emails in public docs.
 
 ### How we verify it is resolved
 - Written age-assurance decision is recorded in `LAUNCH_READINESS.md` and `LEGAL_REVIEW.md`.
-- At least one admin account exists and can open the admin ops/users endpoints; no shared login.
-- Test report/removal notice carries the reason and appeal address; appeal steps and response targets are documented.
+- **Done (31 Dec 2026):** the designated admin account is promoted and can open the admin ops/users endpoints; no shared login.
+- Test report/removal notice carries the reason and appeal address; appeal steps and response targets are documented (report acknowledgement within 2 business days; appeal reply aim within 30 days).
 - Minor-account report process is written down for support.
 
 ---
 
 ## Gate 6 — Legal and professional review
+
+### Owner decision (31 December 2026)
+
+The owner accepted the documented risks of launching without professional legal or psychology/education review. **Gate 6 is closed by owner risk acceptance.** No lawyer or content reviewer approved the policies or content, and no legal or psychology clearance is claimed. The reviewer budget stays $0. The acceptance does not cover live payments, Gate 7 testing or Gate 8 public launch approval. Evidence: `docs/phase11-evidence/gate6-owner-risk-acceptance.md`.
+
+Rules: do not say the policies or content were lawyer-reviewed, professionally approved or clinically validated. Keep the Gate 6 internal corrections in the next approved deploy (they are in source and not deployed yet).
 
 ### What is required
 1. A qualified US/Canada lawyer reviews all nine policies, the Phase 10 wording changes and `docs/PHASE9_POLICY_COMPLIANCE.md`, and approves final wording.
@@ -258,7 +280,7 @@ Promotes the named account to `admin` with the documented SQL, verifies `GET /ap
 3. The owner's business identity and any needed details are confirmed.
 
 ### Why it is required
-The policy text is adopted on 25 December 2026, but no lawyer has approved it. Phase 9 changed community, leaderboard, age and retention behaviour, and Phase 10 corrected leaderboard opt-in, community audience, subscription cancellation on deletion and effective dates. The content claims were internally audited but not independently reviewed. Legal and professional sign-off is required before paid sign-ups or public marketing.
+The policy text is adopted on 25 December 2026, but no lawyer has approved it. Phase 9 changed community, leaderboard, age and retention behaviour, and Phase 10 corrected leaderboard opt-in, community audience, subscription cancellation on deletion and effective dates. Gate 6 internal corrections (Batches 1–6) were applied in source on 31 December 2026 and are not deployed. The content claims were internally audited but not independently reviewed. Legal and professional sign-off would normally be required before paid sign-ups or public marketing. On 31 December 2026 the owner accepted the documented risks of proceeding without it; no sign-off was obtained.
 
 ### Can Freebuff complete it alone?
 **No.** Freebuff prepares a reviewer pack, answers technical questions about what the product does, applies approved wording changes with tests, and records the approval date. Engaging and paying reviewers is an owner action.
@@ -274,14 +296,22 @@ The policy text is adopted on 25 December 2026, but no lawyer has approved it. P
 Prepares `docs/phase11-evidence/reviewer-pack.md` (policy text locations, product behaviour summary, known limitations, data flows, subprocessors, Phase 10 changes, content inventory and claims limits). Applies any approved wording changes in `src/LegalPages.jsx` or content, runs the legal/science/content tests and build, deploys, and verifies live pages. Records reviewer names/dates/approval scope (only with your permission) in `LAUNCH_READINESS.md` and `LEGAL_REVIEW.md`.
 
 ### How we verify it is resolved
-- Written approval from a named lawyer for all nine policies, or approved changes implemented and re-verified.
-- Written approval from the named content reviewer, or changes implemented and evidence recorded.
-- `LEGAL_REVIEW.md` checklist items are closed or explicitly deferred with the lawyer's agreement.
+- **Closed by owner risk acceptance (31 Dec 2026), not by professional approval:** written acceptance recorded in `docs/phase11-evidence/gate6-owner-risk-acceptance.md`.
+- Internal Gate 6 corrections applied in source, tested and recorded (not deployed).
 - Legal routes return 200 live, tests pass, and the policy wording matches the app (leaderboard opt-in, signed-in community, subscription cancellation on deletion, self-attested age).
+- No statement claims legal or professional clearance.
 
 ---
 
 ## Gate 7 — Safari, Edge, physical devices and manual screen reader
+
+### Progress (1 January 2027) — still open
+- Chrome DevTools-style device emulation on the local preview build passed for the new mobile dashboard, navigation and guided onboarding: Samsung Galaxy, small and large Android, iPhone, tablet, desktop, portrait and landscape, horizontal overflow, touch targets, text readability, tour positioning and buttons, reduced motion, keyboard, accessibility labels, axe scans, console errors and throttled network. Evidence: `docs/phase11-evidence/gate7-emulation-mobile-a11y.md`.
+- Two defects were found and fixed in source: the tour card covered the target on short landscape screens, and the guided-tour launch buttons and footer links were smaller than 44 px on mobile.
+- Follow-up pass (1 Jan 2027): Playwright e2e ran locally after unpacking browser libraries (onboarding 8/8, accessibility 12/12 including a new tour test). Edge 143 and Firefox 162 passed the new-feature script. A production-build slow-network check found and removed an unused landing-hero preload (48 KB) that loaded on every page; Slow 3G first heading dropped from 14.3 s to 12.0 s, Fast 3G is 4.1 s. Evidence: `docs/phase11-evidence/gate7-emulation-mobile-a11y.md`, `gate7-cross-browser.json`, `gate7-prod-performance.json`.
+- Owner reported that TalkBack reads the production dashboard clearly on a physical Samsung Galaxy. That is one manual physical-device check; it did not cover the new (undeployed) screens or the rest of the Gate 7 flows.
+- Still open: Safari (no macOS/iOS here; WebKit fails with an EGL display error), Edge on Windows/macOS, full physical iPhone/Android flows and the full manual screen-reader pass.
+- Temporary owner preview of the updated dashboard and tour: `https://pv-3a6c3c20b790-agent37-ede27243-976c-459e-85fe-3a3980d608ee.freebuff.site` (production build from this workspace with local test Worker; not production).
 
 ### What is required
 Testing on browsers and devices that automated Chromium/Firefox cannot cover:
@@ -364,7 +394,7 @@ Done in Phase 10/11:
 
 Safe to continue while a gate is waiting:
 - Keep the docs (`LAUNCH_READINESS.md`, `DEPLOY.md`, `RUNBOOK.md`, this checklist) current after every change.
-- Prepare the reviewer pack for Gate 6 and the test script for Gate 7.
+- Prepare the test script for Gate 7.
 - Triage and fix defects found in any test run, with focused checks, without adding features.
 - Monitor production health and error logs read-only.
 

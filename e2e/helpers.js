@@ -18,10 +18,9 @@ export async function nextSetupStep(page) {
   await page.waitForTimeout(120);
 }
 
-// Walks through the 4-step setup flow that every new account sees after registering.
+// Walks through the 3-step setup flow that every new account sees after registering.
 export async function completeSetup(page, name = NAME) {
-  await expect(page.getByText(/Step 1 of 4/)).toBeVisible();
-  await page.locator('input[type=date]').fill('1990-05-15');
+  await expect(page.getByText(/Step 1 of 3/)).toBeVisible();
   const nameInput = page.locator('input[placeholder="e.g. Alex"]');
   if (await nameInput.count()) await nameInput.fill(name);
   const tz = page.locator('select').first();
@@ -35,18 +34,21 @@ export async function completeSetup(page, name = NAME) {
   await page.locator('.chips').first().locator('.chip').first().click();
   await nextSetupStep(page);
 
-  // Step 3: quick self-assessment. Pick the first answer for each question.
-  const groups = await page.locator('.chips').count();
-  for (let i = 0; i < groups; i++) {
-    const chip = page.locator('.chips').nth(i).locator('.chip').first();
-    if (await chip.count()) await chip.click();
-  }
-  await nextSetupStep(page);
-
-  // Step 4: starting level.
+  // Step 3: starting level.
   await page.locator('.optionbtn').first().click();
   await page.getByRole('button', { name: 'Finish setup' }).click();
   await page.waitForURL(/\/app$/, { timeout: 20_000 });
+  await dismissTour(page);
+}
+
+// New users see the first-time guided tour. Most tests skip it unless they test the tour.
+export async function dismissTour(page) {
+  const skip = page.getByRole('button', { name: 'Skip tour' });
+  try {
+    await skip.waitFor({ state: 'visible', timeout: 1500 });
+    await skip.click();
+    await page.waitForTimeout(150);
+  } catch (e) { /* no tour on this page or account */ }
 }
 
 export async function registerViaUi(page, { name = NAME, email = uniqueEmail(), password = PASSWORD } = {}) {
@@ -93,7 +95,7 @@ export async function apiRegister(request, email, password = PASSWORD, name = NA
   });
 }
 
-export async function createReadyUser(request, page, { name = NAME, email = uniqueEmail(), password = PASSWORD } = {}) {
+export async function createReadyUser(request, page, { name = NAME, email = uniqueEmail(), password = PASSWORD, onboardingCompleted = true } = {}) {
   const reg = await apiRegister(request, email, password, name);
   expect(reg.status(), 'register API status').toBe(201);
   const body = await reg.json();
@@ -101,8 +103,9 @@ export async function createReadyUser(request, page, { name = NAME, email = uniq
   expect(token, 'session token from register').toBeTruthy();
 
   const seed = {
-    setup: { done: true, name, birthdate: '1990-05-15', timezone: 'UTC', startLevel: 3 },
+    setup: { done: true, name, timezone: 'UTC', startLevel: 3 },
     settings: { dailyGoal: 20, sessionLength: 8 },
+    onboarding: { completed: onboardingCompleted, seen: {} },
   };
   const put = await request.put('/api/data', {
     headers: { Authorization: `Bearer ${token}` },

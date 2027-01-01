@@ -73,7 +73,7 @@ Source policies: `src/LegalPages.jsx` (nine published pages, effective 25 Decemb
 - [x] Administrative action history is stored in `moderation_actions`.
 - [x] Moderation decision email when email sending is configured, with reason and 30-day appeal instructions.
 - [x] Community guidelines page is available to members.
-- [ ] Owner must name an admin, define response times and monitor appeals at support@wiastro.com.
+- [x] Owner named the initial administrator and moderator and set Gate 5 defaults on 31 December 2026: `support@wiastro.com` as moderation contact, reports acknowledged within 2 business days, 18+ self-attestation, underage-account process in `docs/RUNBOOK.md`. Production admin role set and live moderation test passed (28/28 checks); throwaway accounts deleted. Evidence `docs/phase11-evidence/gate5-moderation.md`.
 - [x] Real mailbox acceptance for moderation emails passed 27 December 2026 (Gate 2); evidence `docs/phase11-evidence/email-matrix.md`.
 
 ### Free, Premium and content ownership
@@ -81,7 +81,7 @@ Source policies: `src/LegalPages.jsx` (nine published pages, effective 25 Decemb
 - [x] Premium accounts can opt out of leaderboards and still view them.
 - [x] Premium training gates are unchanged.
 - [x] Each post records `ownership_basis` and `plan_at_publish` at publication.
-- [x] Free member published content: assignment to Fitness Boise in the post record.
+- [x] Free member published content: assignment to Fitness Boise LLC d/b/a Wiastro in the post record.
 - [x] Premium member published content: member keeps ownership and grants a licence.
 - [x] Upgrading or downgrading changes ownership only for new posts.
 - [x] Marketing permission is a separate opt-in flag, default off, with a timestamp. Posting never grants it.
@@ -253,7 +253,7 @@ Source policies: `src/LegalPages.jsx` (nine published pages, effective 25 Decemb
 
 ## Age verification note for the owner
 
-Phase 9 uses self-reported confirmation only. It does not collect date of birth, government ID, selfie, credit card or other identity data. The UI and these documents must not say "verified", "age verified" or "identity verified".
+Phase 9 uses self-reported confirmation only. It does not collect date of birth, government ID, selfie, credit card or other identity data. The UI and these documents must not say "verified", "age verified" or "identity verified". The owner accepted 18+ self-attestation as the Gate 5 posture on 31 December 2026. Legal review of this posture was not done; the owner accepted this residual risk on 31 December 2026 under Gate 6 (`docs/phase11-evidence/gate6-owner-risk-acceptance.md`). No legal clearance is claimed.
 
 If the owner or a lawyer decides that stronger age assurance is required, choose a provider before adding code. Common options to compare are Stripe Identity, Persona and Yoti. Each needs owner approval, a contract, privacy review and policy updates before integration. Do not add one without that approval.
 

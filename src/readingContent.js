@@ -8,18 +8,18 @@ import { READING_EXTRA_B } from './readingExtraB.js';
 
 const ORIGINAL_READING = [
   {
-    id: 'harbour-fog',
-    title: 'The harbour in fog',
-    passage: 'The ferry did not leave at seven, as the timetable promised. A low fog had settled over the harbour, and the captain could see neither buoy nor breakwater. Passengers waited on the deck with their coats buttoned, watching the fog lift by inches. At half past seven a gull cried somewhere above them, and the crew began to untie the ropes. The crossing would be slow, the captain said, but it would be safe.',
+    id: 'harbor-fog',
+    title: 'The harbor in fog',
+    passage: 'The ferry did not leave at seven, as the timetable promised. A low fog had settled over the harbor, and the captain could see neither buoy nor breakwater. Passengers waited on the deck with their coats buttoned, watching the fog lift by inches. At half past seven a gull cried somewhere above them, and the crew began to untie the ropes. The crossing would be slow, the captain said, but it would be safe.',
     question: 'Why did the ferry leave later than the timetable promised?',
-    options: ['The captain was waiting for more passengers.', 'Fog made the harbour hard to see.', 'The crew could not find the ropes.', 'A storm was forecast for the afternoon.'],
+    options: ['The captain was waiting for more passengers.', 'Fog made the harbor hard to see.', 'The crew could not find the ropes.', 'A storm was forecast for the afternoon.'],
     answer: 1,
     explanation: 'The passage says the captain could see neither buoy nor breakwater because of low fog. Nothing in the text says the delay was for passengers or weather later in the day.',
   },
   {
     id: 'library-bicycle',
     title: 'The bicycle outside the library',
-    passage: 'Mara had cycled to the library every Tuesday for a year. She always locked her bicycle to the same rack beside the stone steps. One Tuesday she came out with an armful of books and found a red bicycle in her place. Her own bicycle, green and older, leaned against the wall a few metres away. A note on the handlebars read: "Yours was blocking the ramp. I moved it gently. Sorry for the fright." Mara laughed and rode home.',
+    passage: 'Mara had cycled to the library every Tuesday for a year. She always locked her bicycle to the same rack beside the stone steps. One Tuesday she came out with an armful of books and found a red bicycle in her place. Her own bicycle, green and older, leaned against the wall a few meters away. A note on the handlebars read: "Yours was blocking the ramp. I moved it gently. Sorry for the fright." Mara laughed and rode home.',
     question: 'What can you infer about the person who left the note?',
     options: ['They wanted to steal the green bicycle.', 'They moved the bicycle so the ramp was clear, then said sorry.', 'They thought the red bicycle belonged to Mara.', 'They worked at the library and were angry.'],
     answer: 1,
@@ -55,9 +55,9 @@ const ORIGINAL_READING = [
   {
     id: 'garden-robin',
     title: 'The robin in the garden',
-    passage: 'My neighbour cuts her hedge in late summer, never in spring. She says spring is when small birds build nests and raise their young, and she would rather have an untidy hedge than disturb them. By September the hedge looks wild and uneven, but the robins return to it every March. This year I decided to leave my own hedge alone until the young birds had flown.',
+    passage: 'My neighbor cuts her hedge in late summer, never in spring. She says spring is when small birds build nests and raise their young, and she would rather have an untidy hedge than disturb them. By September the hedge looks wild and uneven, but the robins return to it every March. This year I decided to leave my own hedge alone until the young birds had flown.',
     question: 'What changed for the writer this year?',
-    options: ['The writer moved to a new house.', 'The writer decided to delay cutting the hedge too.', 'The writer stopped liking robins.', 'The neighbour cut the hedge in spring.'],
+    options: ['The writer moved to a new house.', 'The writer decided to delay cutting the hedge too.', 'The writer stopped liking robins.', 'The neighbor cut the hedge in spring.'],
     answer: 1,
     explanation: 'The last sentence says the writer decided to leave the hedge alone until the young birds had flown. The other statements are not in the text.',
   },
@@ -82,7 +82,7 @@ const ORIGINAL_READING = [
   {
     id: 'orchard-frost',
     title: 'Frost in the orchard',
-    passage: 'The orchard owner watched the forecast every night in April. A clear sky and still air could mean frost, which would damage the young blossoms. On the coldest nights she lit small fires along the rows and kept them burning until sunrise. Her neighbours thought the fires looked strange, but her apples were the best in the valley that autumn.',
+    passage: 'The orchard owner watched the forecast every night in April. A clear sky and still air could mean frost, which would damage the young blossoms. On the coldest nights she lit small fires along the rows and kept them burning until sunrise. Her neighbors thought the fires looked strange, but her apples were the best in the valley that autumn.',
     question: 'What was the purpose of the small fires?',
     options: ['To cook the apples early', 'To keep frost from damaging the blossoms', 'To light the path for visitors', 'To dry the grass after rain'],
     answer: 1,

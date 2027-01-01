@@ -166,9 +166,9 @@ export function SkillAssessmentPage() {
       <div className="page">
         <Link to="/app/analytics" className="backlink">← Back to Analytics</Link>
         <div className="pagehead">
-          <div className="kicker">ASSESSMENT</div>
-          <h1>12-skill check</h1>
-          <p className="lead">Measure how you do across all 12 skills today. Pick a short or an extended check. Both use the same setup for every user.</p>
+          <div className="kicker">IN-APP PRACTICE CHECK</div>
+          <h1>12-skill practice check</h1>
+          <p className="lead">Get an in-app practice result across all 12 skills today. Pick a short or an extended check. Both use the same setup for every user. This is practice feedback, not a clinical assessment or a standardized test.</p>
         </div>
         {message && <div className="card" role="status"><p style={{ margin: 0 }}>{message}</p></div>}
         <div className="card notice" role="note">
@@ -230,8 +230,8 @@ export function SkillAssessmentPage() {
     <div className="page">
       <Link to="/app/analytics" className="backlink">← Back to Analytics</Link>
       <div className="pagehead">
-        <div className="kicker">ASSESSMENT RESULT</div>
-        <h1>Your 12-skill check</h1>
+        <div className="kicker">IN-APP PRACTICE RESULT</div>
+        <h1>Your 12-skill practice result</h1>
         <p className="lead">Saved {new Date(current.completedAt).toLocaleString()} · {current.modeName} · {current.drills.length} exercises · {formatSeconds(current.seconds)} total.</p>
       </div>
       {message && <div className="card" role="status"><p style={{ margin: 0 }}>{message}</p></div>}
@@ -247,7 +247,7 @@ export function SkillAssessmentPage() {
 
       <div className="card">
         <div className="cardhead">
-          <h2>Results by skill</h2>
+          <h2>Practice results by skill</h2>
           <span className="muted small">Accuracy · median response time{previous ? ` · compared with ${previous.mode} check on ${new Date(previous.completedAt).toLocaleDateString()}` : ''}</span>
         </div>
         <div className="assessrow assesshead">
@@ -268,17 +268,17 @@ export function SkillAssessmentPage() {
       </div>
 
       <div className="card">
-        <div className="cardhead"><h2>Your starting training profile</h2></div>
+        <div className="cardhead"><h2>Your starting in-app practice profile</h2></div>
         <p className="muted">{profile.summary}</p>
         <div className="row gap wrap">
-          {profile.strengths.map((s) => <span className="pill" key={s.skill}>Strength today: {s.skillName} ({pct(s.accuracy)})</span>)}
+          {profile.strengths.map((s) => <span className="pill" key={s.skill}>Higher practice score today: {s.skillName} ({pct(s.accuracy)})</span>)}
           {profile.focus.map((s) => <span className="pill" key={s.skill}>Starting focus: {s.skillName} ({pct(s.accuracy)})</span>)}
         </div>
         <h3>Suggested next exercises</h3>
         {profile.tips.map((t) => (
           <div className="historyrow" key={t.skill}>
             <span><Link to={`/app/games/${t.slug}`}><strong>{t.gameName}</strong></Link><div className="muted small">{t.reason}</div></span>
-            <span className="pill">Practise</span>
+            <span className="pill">Practice</span>
           </div>
         ))}
         <div className="row gap wrap" style={{ marginTop: 12 }}>

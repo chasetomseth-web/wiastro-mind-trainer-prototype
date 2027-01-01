@@ -68,7 +68,7 @@ export const VOCAB_BANK = [
   V(52, 5, '"Recalcitrant" most nearly means:', 'stubbornly resisting control', ['quickly forgetting', 'eager to please', 'unable to decide'], 'Recalcitrant describes someone who resists authority or discipline.'),
   V(53, 5, '"Pejorative" most nearly means:', 'expressing disapproval', ['carefully balanced', 'plainly factual', 'mildly humorous'], 'A pejorative word or remark shows disapproval or contempt.'),
   V(54, 5, 'Which word fits: "His argument was ___: it assumed the very point he was trying to prove."', 'circular', ['linear', 'rhetorical', 'empirical'], 'A circular argument assumes the conclusion inside its own premises.'),
-  V(55, 5, 'Choose the word closest in meaning to "perspicacious".', 'sharply perceptive', ['extremely talkative', 'easily offended', 'physically strong'], 'Perspicacious means having keen insight and good judgement.'),
+  V(55, 5, 'Choose the word closest in meaning to "perspicacious".', 'sharply perceptive', ['extremely talkative', 'easily offended', 'physically strong'], 'Perspicacious means having keen insight and good judgment.'),
   V(56, 5, 'Choose the word opposite in meaning to "intransigent".', 'willing to compromise', ['firmly principled', 'slow to decide', 'openly hostile'], 'Intransigent means refusing to change or compromise.'),
   V(57, 5, '"Inchoate" most nearly means:', 'just begun and not yet formed', ['old and decaying', 'clear and complete', 'chaotic by design'], 'Inchoate means in an early, incomplete stage.'),
   V(58, 5, '"Prosaic" most nearly means:', 'ordinary and unimaginative', ['written in verse', 'extremely emotional', 'carefully planned'], 'Prosaic means ordinary and unimaginative, like a plain report with no spark. It comes from prose, everyday writing, and is the opposite of poetic.'),
@@ -89,14 +89,14 @@ export const VOCAB_BANK = [
   V(69, 2, 'Choose the word closest in meaning to "depart".', 'leave', ['arrive', 'stay', 'enter'], 'To depart is to leave a place. A train departs when it pulls away from the station; arrive and stay mean the opposite.'),
   V(70, 2, 'Choose the word opposite in meaning to "permit".', 'forbid', ['allow', 'request', 'obey'], 'To permit is to allow; to forbid is to order someone not to do it.'),
   V(71, 2, '"Weary" most nearly means:', 'very tired', ['very hungry', 'very angry', 'easily bored'], 'Weary means tired after effort or a long time.'),
-  V(72, 2, 'Which word fits: "The map was ___ enough to show every small street."', 'precise', ['vague', 'colourful', 'old'], 'A precise map shows details exactly and clearly.'),
+  V(72, 2, 'Which word fits: "The map was ___ enough to show every small street."', 'precise', ['vague', 'colorful', 'old'], 'A precise map shows details exactly and clearly.'),
   V(73, 2, 'Choose the word closest in meaning to "construct".', 'build', ['destroy', 'design', 'measure'], 'To construct is to build or put together. Workers construct a bridge from parts, while to destroy means to tear it down.'),
   V(74, 2, '"Inexpensive" most nearly means:', 'cheap', ['worthless', 'valuable', 'complicated'], 'Inexpensive means costing little money. It does not mean poor quality.'),
   V(75, 2, 'Choose the word opposite in meaning to "voluntary".', 'forced', ['optional', 'unpaid', 'willing'], 'A voluntary act is chosen freely; a forced act is not.'),
   V(76, 2, 'Choose the word closest in meaning to "purchase".', 'buy', ['sell', 'rent', 'borrow'], 'To purchase something is to buy it. You purchase a ticket by paying for it; sell and rent mean different actions.'),
 
   // Tier 3 — academic words (continued)
-  V(77, 3, 'Choose the word closest in meaning to "advocate".', 'support', ['oppose', 'mention', 'postpone'], 'To advocate a plan is to speak in favour of it and support it.'),
+  V(77, 3, 'Choose the word closest in meaning to "advocate".', 'support', ['oppose', 'mention', 'postpone'], 'To advocate a plan is to speak in favor of it and support it.'),
   V(78, 3, 'Choose the word opposite in meaning to "transient".', 'permanent', ['temporary', 'brief', 'moving'], 'Transient means lasting only a short time; permanent means lasting.'),
   V(79, 3, '"Candid" most nearly means:', 'honest and direct', ['shy and quiet', 'rude and loud', 'cheerful and lively'], 'A candid person speaks honestly and directly, even about hard facts.'),
   V(80, 3, 'Which word fits: "The new evidence was ___ with the witness account, so the police released him."', 'consistent', ['contradictory', 'silent', 'unfamiliar'], '"Consistent with" means it agrees with or matches the other account.'),
@@ -116,12 +116,12 @@ export const VOCAB_BANK = [
   V(92, 4, 'Which word fits: "A ___ remark is one that makes a tense situation less severe."', 'conciliatory', ['confrontational', 'verbose', 'premature'], 'A conciliatory remark is meant to calm anger and reduce conflict.'),
 
   // Tier 5 — advanced precision (continued)
-  V(93, 5, '"Sisyphean" most nearly means:', 'endless and futile', ['extremely risky', 'quietly pleasant', 'carefully organised'], 'Sisyphean describes a task that is endless and achieves nothing, like the myth of Sisyphus.'),
+  V(93, 5, '"Sisyphean" most nearly means:', 'endless and futile', ['extremely risky', 'quietly pleasant', 'carefully organized'], 'Sisyphean describes a task that is endless and achieves nothing, like the myth of Sisyphus.'),
   V(94, 5, '"Panacea" most nearly means:', 'a cure for every problem', ['a rare disease', 'a strong warning', 'a careful plan'], 'A panacea is imagined as a solution to all problems, not one specific cure.'),
   V(95, 5, '"Laconic" most nearly means:', 'using very few words', ['highly emotional', 'deliberately rude', 'richly detailed'], 'A laconic reply is short and uses very few words.'),
   V(96, 5, 'Choose the word opposite in meaning to "impecunious".', 'wealthy', ['penniless', 'generous', 'careful'], 'Impecunious means having little or no money; wealthy means having much.'),
-  V(97, 5, '"Truculent" most nearly means:', 'aggressively defiant', ['silently depressed', 'easily amused', 'highly organised'], 'A truculent person is aggressively defiant and eager to fight.'),
+  V(97, 5, '"Truculent" most nearly means:', 'aggressively defiant', ['silently depressed', 'easily amused', 'highly organized'], 'A truculent person is aggressively defiant and eager to fight.'),
   V(98, 5, 'Which word fits: "The proposal was ___; it had fine aims but no practical steps."', 'quixotic', ['meticulous', 'lucrative', 'coherent'], 'Quixotic describes an idealistic plan that is impractical.'),
-  V(99, 5, 'Which word fits: "His ___ smile suggested he found the situation grimly funny."', 'wry', ['beaming', 'stern', 'blank'], 'A wry smile shows dry, often grim humour, such as when something is funny and disappointing at once. A beaming smile shows open joy, and a stern look shows disapproval.'),
+  V(99, 5, 'Which word fits: "His ___ smile suggested he found the situation grimly funny."', 'wry', ['beaming', 'stern', 'blank'], 'A wry smile shows dry, often grim humor, such as when something is funny and disappointing at once. A beaming smile shows open joy, and a stern look shows disapproval.'),
   V(100, 5, '"Supercilious" most nearly means:', 'arrogant and condescending', ['excessively modest', 'easily distracted', 'deeply superstitious'], 'Supercilious describes someone who looks down on others as inferior.'),
 ];

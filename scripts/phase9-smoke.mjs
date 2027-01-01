@@ -24,7 +24,7 @@ async function newUser(name, email) {
   const r = await call('POST', '/api/auth/register', { body: { name, email, password: 'Correct-Horse-1', ageConfirmed: true, acceptTerms: true, acceptPrivacy: true } });
   if (r.status !== 201) throw new Error('reg ' + JSON.stringify(r));
   const token = r.data.token;
-  const seed = { setup: { done: true, name, birthdate: '1990-05-15', timezone: 'UTC', startLevel: 3 }, settings: { dailyGoal: 20, sessionLength: 8 }, sessions: sessionsFor(name) };
+  const seed = { setup: { done: true, name, timezone: 'UTC', startLevel: 3 }, settings: { dailyGoal: 20, sessionLength: 8 }, sessions: sessionsFor(name) };
   const put = await call('PUT', '/api/data', { token, body: { data: seed, version: 0 } });
   if (put.status !== 200) throw new Error('put ' + JSON.stringify(put));
   return { name, email, token, id: r.data.user.id };

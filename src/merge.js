@@ -200,6 +200,14 @@ function mergeFitTest(base, local, remote) {
   return merged;
 }
 
+function mergeOnboarding(bv, lv, rv) {
+  const b = obj(bv), l = obj(lv), r = obj(rv);
+  const out = pickFields(b, l, r);
+  out.completed = !!(b.completed || l.completed || r.completed);
+  out.seen = pickFields(b.seen, l.seen, r.seen);
+  return out;
+}
+
 export function mergeProgress(base, local, remote) {
   const b = obj(base), l = obj(local), r = obj(remote);
   const keys = new Set([...Object.keys(b), ...Object.keys(l), ...Object.keys(r)]);
@@ -208,7 +216,7 @@ export function mergeProgress(base, local, remote) {
   const special = new Set([
     'sessions', 'gameStats', 'trophies', 'records', 'lessonsDone', 'articlesRead', 'cards',
     'reviews', 'customDecks', 'coach', 'tests', 'fitTest', 'plan', 'settings', 'focus',
-    'setup', 'personalize', 'profile', 'brainProfile', 'workouts', 'programs', 'activeWorkout', 'skillAssessments', 'antiRepetition',
+    'setup', 'personalize', 'profile', 'brainProfile', 'workouts', 'programs', 'activeWorkout', 'skillAssessments', 'antiRepetition', 'onboarding',
   ]);
 
   for (const k of keys) {
@@ -241,6 +249,7 @@ export function mergeProgress(base, local, remote) {
   out.fitTest = mergeFitTest(b.fitTest, l.fitTest, r.fitTest);
   out.skillAssessments = mergeSkillAssessments(b.skillAssessments, l.skillAssessments, r.skillAssessments);
   out.antiRepetition = mergeAntiRepetition(b.antiRepetition, l.antiRepetition, r.antiRepetition);
+  out.onboarding = mergeOnboarding(b.onboarding, l.onboarding, r.onboarding);
 
   // Brain profile: the newest snapshot wins.
   const bp = [b.brainProfile, l.brainProfile, r.brainProfile].filter(isObj)

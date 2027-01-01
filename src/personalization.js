@@ -2,7 +2,7 @@
 //
 // This file is pure: it takes the saved progress document and a date, and returns
 // plain data. It uses only real saved sessions. Every weight below is a product
-// heuristic that decides what to practise next; none of them is a clinical,
+// heuristic that decides what to practice next; none of them is a clinical,
 // IQ or brain-age score. The full explanation lives in docs/PERSONALIZATION.md.
 
 import { GAMES, GAME_MAP, SKILLS, SKILL_MAP } from './data.js';
@@ -467,7 +467,7 @@ export function recommendExercises(data, { count = 4, now = new Date(), excludeS
     skippedSkills: skipped,
     goalSkills: (data && data.focus) || [],
     summary: fatigue.level === 'high'
-      ? 'Your training load is high today, so levels hold steady. Skills you have not practised recently come first.'
+      ? 'Your training load is high today, so levels hold steady. Skills you have not practiced recently come first.'
       : 'Your set puts weak, falling and neglected skills first, adds your chosen goals, and spreads the work across different game types.',
   };
 }

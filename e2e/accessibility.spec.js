@@ -159,6 +159,53 @@ test.describe('accessibility', () => {
     }
   });
 
+  test('guided onboarding tour: axe scan, tab trap, keyboard steps and reduced motion', async ({ page, request }) => {
+    test.setTimeout(90_000);
+    await createReadyUser(request, page, { email: uniqueEmail('e2e.a11y.tour'), onboardingCompleted: false });
+    await page.goto('/app');
+    const dialog = page.getByRole('dialog', { name: 'Your dashboard' });
+    await expect(dialog).toBeVisible({ timeout: 15_000 });
+    await expect(dialog).toHaveAttribute('aria-modal', 'true');
+    await expect(dialog.getByRole('progressbar', { name: 'Tour progress' })).toHaveAttribute('aria-valuenow', '1');
+    expect(await unnamedControls(page), 'unnamed controls while the tour is open').toEqual([]);
+    const bad = await axeSerious(page, 'tour step 1');
+    expect(bad, `axe serious/critical violations with the tour open: ${JSON.stringify(bad, null, 2)}`).toEqual([]);
+
+    // Tab stays inside the tour dialog.
+    for (let i = 0; i < 6; i++) {
+      await page.keyboard.press('Tab');
+      const inside = await page.evaluate(() => document.querySelector('.tour-card').contains(document.activeElement));
+      expect(inside, 'Tab keeps focus in the tour card').toBe(true);
+    }
+
+    // Arrow keys move between steps; Escape closes the tour.
+    await page.keyboard.press('ArrowRight');
+    await expect(page.getByRole('dialog', { name: "Start today's training" })).toBeVisible({ timeout: 10_000 });
+    await page.keyboard.press('ArrowLeft');
+    await expect(dialog).toBeVisible({ timeout: 10_000 });
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+
+    // Reduced motion turns off the tour arrow animation and spotlight transition.
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.goto('/app/account');
+    await page.getByRole('button', { name: 'Replay Dashboard tour' }).click();
+    const replay = page.getByRole('dialog', { name: 'Your dashboard' });
+    await expect(replay).toBeVisible({ timeout: 15_000 });
+    const motion = await page.evaluate(() => {
+      const arrow = document.querySelector('.tour-arrow');
+      const spot = document.querySelector('.tour-spotlight');
+      return {
+        arrow: arrow ? getComputedStyle(arrow).animationName : 'none',
+        spot: spot ? parseFloat(getComputedStyle(spot).transitionDuration) : 0,
+      };
+    });
+    expect(motion.arrow, 'tour arrow animation under reduced motion').toBe('none');
+    expect(motion.spot, 'tour spotlight transition under reduced motion').toBeLessThanOrEqual(0.01);
+    await replay.getByRole('button', { name: 'Skip tour' }).click();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+  });
+
   test('reduced motion cuts animations and transitions', async ({ page, request }) => {
     await createReadyUser(request, page, { email: uniqueEmail('e2e.a11y.motion') });
     await page.emulateMedia({ reducedMotion: 'reduce' });

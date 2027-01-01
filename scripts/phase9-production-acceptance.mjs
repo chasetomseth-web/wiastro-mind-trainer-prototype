@@ -60,7 +60,7 @@ try {
 
   // Seed server-saved sessions and profiles.
   for (const [u, tag] of [[A, 'a'], [B, 'b']]) {
-    const seed = { setup: { done: true, name: u.name, birthdate: '1990-05-15', timezone: 'UTC', startLevel: 3 }, settings: { dailyGoal: 20, sessionLength: 8 }, sessions: sessionsFor(tag) };
+    const seed = { setup: { done: true, name: u.name, timezone: 'UTC', startLevel: 3 }, settings: { dailyGoal: 20, sessionLength: 8 }, sessions: sessionsFor(tag) };
     const put = await call('PUT', '/api/data', { token: u.token, body: { data: seed, version: 0 } });
     check(put.status === 200, `cloud sync saves ranked sessions for ${u.name}`);
   }

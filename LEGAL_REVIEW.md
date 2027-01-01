@@ -1,10 +1,16 @@
 # Legal pages — review notes before paid public launch
 
+## Status update 31 December 2026 (Gate 6 internal corrections)
+
+Internal Gate 6 corrections are applied in source and are not deployed. The operator is **Fitness Boise LLC d/b/a Wiastro**. The policy date and stored version are December 31, 2026 / `2026-12-31`. Terms 1.7 and Privacy 2.6 now use a non-exclusive licence for all members and separate opt-in marketing consent. The refund support workflow is recorded in `docs/phase11-evidence/refund-support-workflow.md`.
+
+**Owner risk acceptance (31 December 2026):** the owner accepted the documented risks of launching without professional legal or psychology/education review. Gate 6 is closed by owner acceptance. No lawyer or professional reviewer has approved the text, and this is **not** legal clearance. Do not say or imply that the policies were lawyer-reviewed or legally approved. Evidence: `docs/phase11-evidence/gate6-owner-risk-acceptance.md`. If these changes are deployed, production currently has 1 account (the owner admin), so the owner will accept the new policy version at next sign-in.
+
 ## Status after 25 December 2026
 
 The owner supplied and adopted the full WIASTRO MIND TRAINER legal policies on 25 December 2026:
 
-- Operated by Fitness Boise, doing business as WiAstro Mind Trainer.
+- Operated by Fitness Boise LLC d/b/a Wiastro.
 - Business address: 9169 W State St, Garden City, ID 83714, United States.
 - Website: https://wiastro.com/ · Support: support@wiastro.com.
 - Effective date and last updated: December 25, 2026.
@@ -60,8 +66,9 @@ leave the policies as future-facing.
 
 ## Items that still need professional legal review
 
-1. Operator identity and business registration details. Address and DBA are now stated;
-   confirm the legal entity name and any company number.
+1. Operator identity and business registration details. The owner confirmed Fitness Boise
+   LLC d/b/a Wiastro and the address. A lawyer should still confirm registration details
+   and any company number.
 2. Liability limits, indemnification and consumer rights in the United States and Canada.
 3. Subscription, renewal, cancellation, refund and money-back wording against Stripe's
    configuration and applicable law.
@@ -98,7 +105,7 @@ Policy wording and owner decisions still needed before paid sign-ups or public l
 3. **What leaderboard data is public.** The product shows an opt-in display name or "Anonymous Trainer", preset avatar, points, sessions, best score, percentile, rank and movement. It never shows email, account name, assessment answers or private training history. Confirm the policy's list of leaderboard data matches.
 4. **Account deletion (Account Deletion Policy 7.6).** Deletion removes active community content, profile, leaderboard entries, placements and badges; moderation action history is retained with opaque identifiers and no live account link. Align the deletion wording with active removal versus audit retention.
 5. **Moderation records and reports retention.** Owner and lawyer must set a retention period for `moderation_actions`, `reports` and `ops_events` and state how appeal notes are handled.
-6. **Age and identity wording.** The product uses self-reported 18+ confirmation (`age_method = self_attestation`) with no identity verification. Policies must not imply independent verification. If the owner decides stronger age assurance is required, choose a provider (for example Stripe Identity, Persona or Yoti), get owner/lawyer approval and update the Privacy Policy before integration.
+6. **Age and identity wording.** The product uses self-reported 18+ confirmation (`age_method = self_attestation`) with no identity verification. Policies must not imply independent verification. The owner accepted 18+ self-attestation as the Gate 5 posture on 31 December 2026. A lawyer should still confirm this is adequate for the US/Canada launch. If stronger assurance is later required, choose a provider (for example Stripe Identity, Persona or Yoti), get owner/lawyer approval and update the Privacy Policy before integration.
 7. **30-day money-back guarantee and support process (Subscription 4.5).** Refunds remain a manual support process; there is still no in-app refund request flow. Confirm the process or approve adding one.
 8. **One account per person and ban evasion (Terms 1.3/1.5).** Automated checks reduce score manipulation and rate abuse; human moderation handles reports and suspensions. Code cannot prove one account per person. Confirm the policy wording and operational process.
 

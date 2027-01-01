@@ -37,7 +37,7 @@ function validSession(id, overrides = {}) {
 
 async function seedProgress(request, token, name, sessions = []) {
   const data = {
-    setup: { done: true, name, birthdate: '1990-05-15', timezone: 'UTC', startLevel: 3 },
+    setup: { done: true, name, timezone: 'UTC', startLevel: 3 },
     settings: { dailyGoal: 20, sessionLength: 8 },
     sessions,
   };

@@ -22,8 +22,8 @@ const STEP_ART = [
 ];
 
 const STEPS = [
-  ['Discover your starting point', 'Get a personalized snapshot of your cognitive strengths and weaknesses.'],
-  ['Play your daily workout', 'Train 12 cognitive skills with 126 engaging brain exercises.'],
+  ['Discover your starting point', 'See your in-app practice profile: areas where you score higher or lower today.'],
+  ['Play your daily workout', 'Train 12 cognitive skills with 126 exercises across 16 game types.'],
   ['Challenge your mind', 'Adaptive training adjusts to your performance as you progress.'],
   ['See your growth', 'Track your performance, celebrate milestones, and build a stronger daily habit.'],
 ];
@@ -83,7 +83,7 @@ const HISTORY = [
 const FAQS = [
   {
     q: 'Is WiAstro MindTrainer really free?',
-    a: 'Yes. Core daily brain training is $0 forever with no credit card required. Optional Premium features are planned, but paid plans are not open yet. The planned price is $7.99/mo or $59/yr.',
+    a: 'Yes. Core daily brain training is free right now with no credit card required. Optional Premium features are planned, but paid plans are not open yet. The planned price is $7.99/mo or $59/yr.',
   },
   {
     q: 'How long does it take each day?',
@@ -683,11 +683,11 @@ function CompleteExperience() {
         <article className="lp-exp-card">
           <div>
             <p className="lp-card-num">04 / 07</p>
-            <h4>Cognitive assessments</h4>
+            <h4>In-app practice checks</h4>
             <ul className="lp-bullet-list">
-              <li>Trail Making A and B</li>
-              <li>Digit Span Forward and Backward</li>
-              <li>Digit Symbol Coding</li>
+              <li>Trail Making practice A and B (in-app version)</li>
+              <li>Digit Span practice Forward and Backward (in-app version)</li>
+              <li>Digit Symbol practice (in-app version)</li>
             </ul>
           </div>
           <div className="lp-assess-visual">
@@ -710,7 +710,7 @@ function CompleteExperience() {
           <div>
             <p className="lp-card-num">05 / 07</p>
             <h4>Progress analytics</h4>
-            <p>Review accuracy, sessions, training minutes, personal bests, your cognitive profile, and activity history.</p>
+            <p>Review accuracy, sessions, training minutes, personal bests, your in-app practice profile, and activity history.</p>
           </div>
           <div className="lp-accuracy-box">
             <p>84%</p>
@@ -868,7 +868,7 @@ export default function LandingPage() {
                 <a href="#play" className="lp-btn-outline">Try sample game now</a>
               </div>
               <a href="#experience" className="lp-explore">Explore the experience <span aria-hidden="true">↓</span></a>
-              <p className="lp-trust"><span aria-hidden="true">✓</span> $0 forever · No credit card · Play in seconds</p>
+              <p className="lp-trust"><span aria-hidden="true">✓</span> Free core training · No credit card · Play in seconds</p>
             </div>
             <div className="lp-hero-art">
               <img
@@ -969,17 +969,17 @@ export default function LandingPage() {
         <section id="pricing" className="lp-section lp-offer reveal">
           <div className="lp-container lp-offer-inner">
             <div className="lp-center">
-              <h2>Start free. Stay free.</h2>
-              <p className="lp-offer-lead">No surprise paywalls. No credit card required.</p>
+              <h2>Start free today.</h2>
+              <p className="lp-offer-lead">Core training is free now. No surprise paywalls. No credit card required.</p>
             </div>
 
             <div className="lp-price-grid">
               <div className="lp-price-free">
                 <div>
                   <span className="lp-badge-green">Available Now</span>
-                  <p className="lp-free-price">$0 <span>forever</span></p>
+                  <p className="lp-free-price">$0 <span>to start</span></p>
                   <ul className="lp-free-list">
-                    <li><span aria-hidden="true">✓</span> All 126 exercises across 12 skills</li>
+                    <li><span aria-hidden="true">✓</span> All 126 exercises across 16 game types</li>
                     <li><span aria-hidden="true">✓</span> Daily workouts up to 10 minutes</li>
                     <li><span aria-hidden="true">✓</span> Two starter programs, progress, and streaks</li>
                     <li><span aria-hidden="true">✓</span> Zero ads. Zero credit card.</li>

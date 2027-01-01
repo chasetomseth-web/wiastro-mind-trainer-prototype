@@ -50,25 +50,17 @@ try {
   await page.getByRole('button', { name: 'Create account' }).click();
   await page.waitForURL(/\/welcome/, { timeout: 30000 });
 
-  // 2. Complete the 4-step setup.
-  await page.getByText(/Step 1 of 4/).waitFor({ timeout: 15000 });
-  await page.locator('input[type=date]').fill('1990-05-15');
+  // 2. Complete the 3-step setup.
+  await page.getByText(/Step 1 of 3/).waitFor({ timeout: 15000 });
   const nameInput = page.locator('input[placeholder="e.g. Alex"]');
   if (await nameInput.count()) await nameInput.fill(name);
   const tz = page.locator('select').first();
   if (await tz.count()) { const v = await tz.inputValue(); if (!v) await tz.selectOption({ index: 1 }); }
   await page.getByRole('button', { name: /Next/ }).click();
-  await page.getByText(/Step 2 of 4/).waitFor({ timeout: 10000 });
+  await page.getByText(/Step 2 of 3/).waitFor({ timeout: 10000 });
   await page.locator('.chips').first().locator('.chip').first().click();
   await page.getByRole('button', { name: /Next/ }).click();
-  await page.getByText(/Step 3 of 4/).waitFor({ timeout: 10000 });
-  const groups = await page.locator('.chips').count();
-  for (let i = 0; i < groups; i++) {
-    const chip = page.locator('.chips').nth(i).locator('.chip').first();
-    if (await chip.count()) await chip.click();
-  }
-  await page.getByRole('button', { name: /Next/ }).click();
-  await page.getByText(/Step 4 of 4/).waitFor({ timeout: 10000 });
+  await page.getByText(/Step 3 of 3/).waitFor({ timeout: 10000 });
   await page.locator('.optionbtn').first().click();
   await page.getByRole('button', { name: 'Finish setup' }).click();
   await page.waitForURL(/\/app$/, { timeout: 30000 });

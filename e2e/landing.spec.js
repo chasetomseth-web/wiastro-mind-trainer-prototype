@@ -9,8 +9,8 @@ test.describe('public landing page', () => {
     await expect(page).toHaveURL(/\/$/);
     await expect(page.getByRole('heading', { level: 1 })).toContainText('Train your brain.');
     await expect(page.getByRole('heading', { level: 2, name: 'Try it right now.' })).toBeVisible();
-    await expect(page.getByText('$0 forever', { exact: false }).first()).toBeVisible();
-    await expect(page.getByText('126 engaging brain exercises', { exact: false })).toBeVisible();
+    await expect(page.getByText('Free core training', { exact: false }).first()).toBeVisible();
+    await expect(page.getByText('126 exercises across 16 game types', { exact: false })).toBeVisible();
     await expect(page.getByText('12 cognitive skills', { exact: false }).first()).toBeVisible();
 
     const register = page.locator('.lp-hero-copy a.cta-primary');
@@ -146,7 +146,7 @@ test.describe('public landing page', () => {
     const faq = page.getByRole('button', { name: 'Is WiAstro MindTrainer really free?' });
     await faq.click();
     await expect(faq).toHaveAttribute('aria-expanded', 'true');
-    await expect(page.getByText('Yes. Core daily brain training is $0 forever', { exact: false })).toBeVisible();
+    await expect(page.getByText('Yes. Core daily brain training is free right now', { exact: false })).toBeVisible();
 
     // Hide details collapses the section again.
     const hide = page.locator('.lp-hide-btn');

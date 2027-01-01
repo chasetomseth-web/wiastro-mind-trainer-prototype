@@ -1,0 +1,28 @@
+{
+  "date": "2027-01-01",
+  "environment": "Temporary local preview server serving the production build (dist/) with the local Worker and local D1; not production",
+  "method": "Cloud Chromium, viewport 360x800, CDP network throttling, cache disabled, fresh account with setup done and tour not completed",
+  "devServerBaseline": {
+    "note": "Earlier run on the unbundled Vite dev server with the same throttle (1.6 Mbps, 150 ms, cache off): 66 requests, 1878 KB transfer, first heading at 13.6 s, tour at 14.2 s."
+  },
+  "buildBeforeIndexFix": {
+    "fast3g_1_6mbps_150ms": { "resources": 18, "transferKB": 497, "fcpMs": 1816, "h1Ms": 3969, "tourMs": 4893, "heroImageLoadedOnApp": true },
+    "slow3g_400kbps_400ms": { "resources": 18, "transferKB": 498, "fcpMs": 6572, "h1Ms": 14318, "tourMs": 14957, "heroImageLoadedOnApp": true }
+  },
+  "buildAfterRemovingUnusedHeroPreload": {
+    "fast3g_1_6mbps_150ms": { "resources": 17, "transferKB": 449, "fcpMs": 1636, "h1Ms": 4090, "tourMs": 4727, "heroImageLoadedOnApp": false },
+    "slow3g_400kbps_400ms": { "resources": 17, "transferKB": 449, "fcpMs": 4504, "h1Ms": 11983, "tourMs": 12626, "heroImageLoadedOnApp": false },
+    "largestAssets": [
+      { "asset": "game-engines-*.js", "kb": 104 },
+      { "asset": "AppRoutes-*.js", "kb": 73 },
+      { "asset": "AppShell-*.js", "kb": 69 },
+      { "asset": "vendor-*.js", "kb": 58 },
+      { "asset": "fonts/inter-latin.woff2", "kb": 48 },
+      { "asset": "index-*.css", "kb": 20 },
+      { "asset": "logo.webp", "kb": 19 }
+    ],
+    "consoleErrors": 0,
+    "failedRequests": 0
+  },
+  "finding": "The 13.6 s dev-server time came mainly from serving 66 unbundled module requests (1,878 KB). The production build serves 17 requests (449 KB). The unconditional preload of the landing hero image (hero-woman.webp, 48 KB) ran on every page, including /app, and was removed from index.html. The remaining weight is the app bundle (380 KB JS+CSS) and the Inter font (48 KB); the 16 game engines chunk (104 KB) still loads on the dashboard as a static import. That is a further optimization, not a Gate 7 defect."
+}

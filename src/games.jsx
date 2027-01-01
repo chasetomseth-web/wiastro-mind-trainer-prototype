@@ -342,7 +342,7 @@ function NBackEngine({ game, level, onFinish, recent, onRecent }) {
   const prompt = variant === 'dual'
     ? `Tap MATCH only when BOTH the letter and the dot position repeat ${n} step${n === 1 ? '' : 's'} back`
     : variant === 'colour'
-      ? `Tap MATCH when the COLOUR repeats ${n} steps back — ignore the shape`
+      ? `Tap MATCH when the COLOR repeats ${n} steps back — ignore the shape`
       : `Tap MATCH when the letter repeats ${n} steps back (N = ${n})`;
   const item = stream[step];
   return (
@@ -913,8 +913,8 @@ function GoNoGoEngine({ game, level, onFinish }) {
 const STROOP_COLORS = [
   { n: 'Red', c: '#b91c1c' }, { n: 'Blue', c: '#1d4ed8' }, { n: 'Green', c: '#15803d' }, { n: 'Yellow', c: '#a16207' },
 ];
-// Impulse Control asks for the ink colour; Rule Inhibition asks for the word
-// itself and requires the player to ignore the ink colour.
+// Impulse Control asks for the ink color; Rule Inhibition asks for the word
+// itself and requires the player to ignore the ink color.
 export const STROOP_TASK_FOR = { 'impulse-control': 'ink', 'rule-inhibition': 'word' };
 export function makeStroopTrial(slug = 'impulse-control') {
   const rule = STROOP_TASK_FOR[slug] || 'ink';
@@ -962,8 +962,8 @@ function StroopEngine({ game, level, onFinish }) {
   const inkTask = round.rule === 'ink';
   return (
     <div className="engine">
-      <div className="trialbar"><span>Trial {trial + 1} of {total}</span><Hud hud={hud} /><span>{feedback || (inkTask ? 'Do not read the word — choose the ink colour' : 'Do not read the ink — choose the word')}</span></div>
-      <div className="rulebanner">{inkTask ? <>Choose the <b>INK COLOUR</b></> : <>Choose the <b>WORD</b> (ignore the ink)</>}</div>
+      <div className="trialbar"><span>Trial {trial + 1} of {total}</span><Hud hud={hud} /><span>{feedback || (inkTask ? 'Do not read the word — choose the ink color' : 'Do not read the ink — choose the word')}</span></div>
+      <div className="rulebanner">{inkTask ? <>Choose the <b>INK COLOR</b></> : <>Choose the <b>WORD</b> (ignore the ink)</>}</div>
       <div className="stroopword" style={{ color: round.ink.c }}>{round.word.n.toUpperCase()}</div>
       <div className="optiongrid four">
         {STROOP_COLORS.map((c) => (
@@ -2142,7 +2142,7 @@ function PathPlannerEngine({ game, level, onFinish, recent, onRecent }) {
     }
     applyStep(nk, 1);
   };
-  // Clicking a neighbouring cell moves one step, as the live instructions say.
+  // Clicking a neighboring cell moves one step, as the live instructions say.
   const clickCell = (i) => {
     const n = round.n;
     if (variant === 'ice-slide') {
@@ -2449,10 +2449,10 @@ export const ENGINE_META = {
     },
     how: ['A grid appears with a start cell and a goal cell.', 'Click a cell next to the one you are on to draw your route, one step at a time.', 'You can only move up, down, left or right — never diagonally.', "Blocked cells can't be used. Reach the goal to finish.", 'Fewer steps scores higher.'],
     howBySlug: {
-      ...Object.fromEntries(['resource-manager', 'goal-tracker', 'pirate-passage'].map((slug) => [slug, ['A grid appears with a key cell and a locked goal.', 'Move onto the key first. The goal stays locked until you hold the key.', 'Then click neighbouring cells to reach the goal. Only up, down, left and right count.', 'Blocked cells cannot be used, and you must reach the goal within the allowed moves.', 'Fewer steps scores higher.']])),
+      ...Object.fromEntries(['resource-manager', 'goal-tracker', 'pirate-passage'].map((slug) => [slug, ['A grid appears with a key cell and a locked goal.', 'Move onto the key first. The goal stays locked until you hold the key.', 'Then click neighboring cells to reach the goal. Only up, down, left and right count.', 'Blocked cells cannot be used, and you must reach the goal within the allowed moves.', 'Fewer steps scores higher.']])),
       ...Object.fromEntries(['strategic-planner', 'working-strategy', 'planning-under-pressure'].map((slug) => [slug, ['A grid appears with walls and a goal cell.', 'Press a direction: you slide in that line until a wall or the edge stops you. You also stop if you reach the goal.', 'Each slide counts as one move, whatever the distance.', 'Plan the order of slides to land on the goal within the slide limit.', 'Fewer slides scores higher.']])),
-      'multi-step-mission': ['A grid appears with stars, walls and a goal cell.', 'Click neighbouring cells to move one step at a time.', 'Step on every star on the grid in any order.', 'After the last star, reach the goal before you run out of moves.', 'Fewer steps scores higher.'],
-      'priority-planner': ['A grid appears with three numbered stars and a goal cell.', 'Click neighbouring cells to move one step at a time.', 'Visit the stars in order: 1 first, then 2, then 3. A later star does not count early.', 'After the last star, reach the goal before you run out of moves.', 'Fewer steps scores higher.'],
+      'multi-step-mission': ['A grid appears with stars, walls and a goal cell.', 'Click neighboring cells to move one step at a time.', 'Step on every star on the grid in any order.', 'After the last star, reach the goal before you run out of moves.', 'Fewer steps scores higher.'],
+      'priority-planner': ['A grid appears with three numbered stars and a goal cell.', 'Click neighboring cells to move one step at a time.', 'Visit the stars in order: 1 first, then 2, then 3. A later star does not count early.', 'After the last star, reach the goal before you run out of moves.', 'Fewer steps scores higher.'],
     },
     demo: 'route',
     secondary: ['Problem-Solving', 'Spatial Reasoning'],
@@ -2478,7 +2478,7 @@ export const ENGINE_META = {
       'Attention Switch': 'Read the rule on each card — match by color or by shape — then choose.',
       'Rule Switch': 'Follow whichever rule is showing: match by color or by shape.',
       'Color and Shape': 'Match the card by color or by shape, depending on the rule shown.',
-      'Reverse Rules': 'Pick the option that does not match by the colour or shape named on the card.',
+      'Reverse Rules': 'Pick the option that does not match by the color or shape named on the card.',
       'Category Switch': 'Switch between matching rules as the card changes.',
       'Dual Rule': 'Two possible rules — pick the option that follows the one showing.',
       'Task Switch': 'Change your sorting rule on cue and pick the matching option.',
@@ -2615,7 +2615,7 @@ export const ENGINE_META = {
       'Symbol Sweeps': 'Two symbols appear side by side — this version is visual, with no audio. Tap Same or Different as fast as you can.',
       'Rapid Recognition': 'Two symbols appear, one pair at a time. Tap Same or Different; the faster you are right, the better the score.',
       'Quick Compare': 'Two numbers appear side by side. Tap Same if they are equal and Different if not. Correct answers extend your streak.',
-      'Rapid Categorization': 'Two words appear side by side. Tap Same if they belong to the same category (fruit, animal, colour or weather) and Different if not.',
+      'Rapid Categorization': 'Two words appear side by side. Tap Same if they belong to the same category (fruit, animal, color or weather) and Different if not.',
     },
     cards: {
       'Speed Match': 'Two symbols appear — tap Same or Different, as quickly as you can.',
@@ -2629,7 +2629,7 @@ export const ENGINE_META = {
     how: ['Two items appear side by side.', 'Tap Same if they are identical, or Different if they are not.', 'Answer as fast as you can — speed adds to your score.', 'Correct answers build a streak, and a wrong answer breaks it.', 'Keep going to the end of the block.'],
     howBySlug: {
       'quick-compare': ['Two numbers appear side by side.', 'Tap Same if they are equal, or Different if they are not.', 'Answer as fast as you can — speed adds to your score.', 'Correct answers build a streak, and a wrong answer breaks it.', 'Keep going to the end of the block.'],
-      'rapid-categorization': ['Two words appear side by side.', 'Decide whether they belong to the same category: fruit, animal, colour or weather.', 'Tap Same for the same category, or Different for two different categories.', 'Answer quickly — speed adds to your score.', 'Keep going to the end of the block.'],
+      'rapid-categorization': ['Two words appear side by side.', 'Decide whether they belong to the same category: fruit, animal, color or weather.', 'Tap Same for the same category, or Different for two different categories.', 'Answer quickly — speed adds to your score.', 'Keep going to the end of the block.'],
     },
     demo: 'same-different',
     secondary: ['Thinking Speed', 'Attention'],
@@ -2663,7 +2663,7 @@ export const ENGINE_META = {
     live: true,
     instructions: {
       'Go No-Go': 'A green circle means tap GO straight away. A red square means do nothing at all. Tapping on a red square costs more than a slow answer.',
-      'Distraction Control': 'Small coloured shapes also appear around the signal. Ignore them. A large green circle means tap GO straight away and a large red square means do nothing. Tapping on a red square costs points.',
+      'Distraction Control': 'Small colored shapes also appear around the signal. Ignore them. A large green circle means tap GO straight away and a large red square means do nothing. Tapping on a red square costs points.',
       'Sustained Focus': 'A longer, slower block of signals appears. Tap GO on every green circle and stay still on every red square. The gaps between signals are shorter, so keep your attention steady.',
       'Auditory Attention': 'This version is visual and has no audio. The rule is reversed: tap the red square as soon as it appears, and hold still on the green circle. Tapping on a green circle is a false start and costs points.',
       'Visual Detection': 'A fast block: each signal is shown for about half a second. Tap GO when a green circle flashes and do nothing when a red square appears. Most signals are green, so stay alert.',
@@ -2677,7 +2677,7 @@ export const ENGINE_META = {
     },
     how: ['A shape appears in the middle of the screen.', 'A green circle means go: tap GO as soon as you see one.', 'A red square means stop: do nothing at all.', 'Tapping on a red square is a false start and costs you more than a slow answer.', 'Your score comes from fast, correct reactions.'],
     howBySlug: {
-      'distraction-control': ['A large signal appears in the middle while small coloured shapes sit around it.', 'Ignore the small shapes: they are distractions and do not count.', 'Tap GO as soon as you see a large green circle.', 'Do nothing at all when a large red square appears. Tapping costs points.', 'Your score comes from fast, correct reactions.'],
+      'distraction-control': ['A large signal appears in the middle while small colored shapes sit around it.', 'Ignore the small shapes: they are distractions and do not count.', 'Tap GO as soon as you see a large green circle.', 'Do nothing at all when a large red square appears. Tapping costs points.', 'Your score comes from fast, correct reactions.'],
       'sustained-focus': ['Signals appear one at a time in a longer, slower block with short gaps.', 'Tap GO as soon as you see a green circle.', 'Do nothing at all when a red square appears.', 'A false start on a red square costs points.', 'Stay steady to the end of the block.'],
       'auditory-attention': ['This version is visual only. There is no audio.', 'The rule is reversed: tap the red square as soon as it appears.', 'Hold still on the green circle. Tapping a green circle is a false start and costs points.', 'Tap the signal area or press Space or Enter to respond.', 'Your score comes from fast, correct reactions.'],
       'visual-detection': ['Signals flash quickly, one at a time, for about half a second each.', 'Tap GO as soon as you see a green circle.', 'Do nothing when a red square appears.', 'Most signals are green, so keep watching closely.', 'Your score comes from fast, correct reactions.'],
@@ -2714,21 +2714,21 @@ export const ENGINE_META = {
       'Target Tracker': 'One dot is highlighted as yours, then the highlight fades and they all move. Follow yours with your eyes and click it. A correct click marks a new target.',
       'Object Tracking': 'The dots hold still while one is highlighted as yours for a moment. Then they start moving faster, and the highlight fades. Follow your dot and click it. A correct click marks a new target.',
       'Divided Attention': 'Two dots are highlighted as yours at the same time. The highlight fades and they move. Track both dots and click either one. Clicking a non-target dot is a miss.',
-      'Peripheral Vision': 'One dot is highlighted very briefly. After that, every dot has the same colour, so you must follow yours by its movement alone. Click your dot to score.',
+      'Peripheral Vision': 'One dot is highlighted very briefly. After that, every dot has the same color, so you must follow yours by its movement alone. Click your dot to score.',
       'Multi-Task Challenge': 'Two dots are highlighted as yours, and one extra red dot is a decoy. Follow your two dots and click either one. Never click the red decoy — it counts as a miss.',
     },
     cards: {
       'Target Tracker': 'Follow one moving dot among several and click it when asked.',
       'Object Tracking': 'Memorise your dot while they wait, then follow it when they speed up.',
       'Divided Attention': 'Track two moving dots at once and click either of your targets.',
-      'Peripheral Vision': 'Follow your dot by movement alone after every dot turns the same colour.',
+      'Peripheral Vision': 'Follow your dot by movement alone after every dot turns the same color.',
       'Multi-Task Challenge': 'Track two targets at once and avoid the red decoy dot.',
     },
     how: ['Several dots appear and one of them is highlighted. That is your target — note where it is.', 'The dots start moving and the highlight fades away.', 'Follow your dot with your eyes and click it before it changes again.', 'A correct click marks a new target and the dots keep moving.', 'Your score comes from how many targets you catch.'],
     howBySlug: {
       'object-tracking': ['Several dots appear and one is highlighted while they hold still. Memorise your dot.', 'After a moment the dots speed up and the highlight fades.', 'Follow your dot through the crowd and click it.', 'A correct click marks a new target, holds still, then speeds up again.', 'Your score comes from how many targets you catch.'],
       'divided-attention': ['Several dots appear and two are highlighted. Both are your targets.', 'The highlight fades and the dots all move.', 'Follow both dots and click either one of your targets.', 'Clicking any other dot counts as a miss and marks a new pair of targets.', 'Your score comes from how many targets you catch.'],
-      'peripheral-vision': ['Several dots appear and one is highlighted for a very short time.', 'After that, every dot is the same colour. There is no colour cue left.', 'Follow your dot by its movement and click it.', 'A correct click marks a new target with a brief highlight.', 'Your score comes from how many targets you catch.'],
+      'peripheral-vision': ['Several dots appear and one is highlighted for a very short time.', 'After that, every dot is the same color. There is no color cue left.', 'Follow your dot by its movement and click it.', 'A correct click marks a new target with a brief highlight.', 'Your score comes from how many targets you catch.'],
       'multi-task-challenge': ['Several dots appear, plus one red decoy dot. Two dots are highlighted as yours.', 'The highlight fades and all the dots move, including the red decoy.', 'Click either of your two target dots. Do not click the red decoy or any other dot.', 'A wrong click counts as a miss and marks a new pair of targets.', 'Your score comes from how many targets you catch.'],
     },
     demo: 'tracking',
@@ -2761,17 +2761,17 @@ export const ENGINE_META = {
     instructions: {
       'N-Back Challenge': 'Letters appear one at a time. Tap Match only when the current letter matches the one shown N steps earlier, where N is shown on screen (2, or 3 from level 6). Stay still for every other letter. Each correct decision earns points for your level.',
       'Dual Memory': 'Each step shows a letter and a dot position on a 3×3 grid at the same time. Tap Match only when BOTH the letter and the dot position match the step N steps back. N starts at 1 and rises with your level. Each step allows more time for two features.',
-      'Cognitive Load': 'Coloured shapes appear one at a time. Tap Match only when the COLOUR matches the one N steps back (N is shown on screen). Ignore the shape — it changes as a distraction and never counts.',
+      'Cognitive Load': 'Colored shapes appear one at a time. Tap Match only when the COLOR matches the one N steps back (N is shown on screen). Ignore the shape — it changes as a distraction and never counts.',
     },
     cards: {
       'N-Back Challenge': 'Letters appear one by one — tap Match when one repeats a set number of steps back.',
       'Dual Memory': 'A letter and a dot position appear together — tap Match when both repeat N steps back.',
-      'Cognitive Load': 'Coloured shapes appear — tap Match when the colour repeats N steps back, whatever the shape.',
+      'Cognitive Load': 'Colored shapes appear — tap Match when the color repeats N steps back, whatever the shape.',
     },
     how: ['Letters appear one at a time, a couple of seconds apart.', 'Tap Match only when the letter on screen is the same as the one a set number of steps back — the screen tells you how many.', 'Stay still for every other letter. Most of them are not matches.', 'Each step is judged: a correct tap on a match, or a correct hold on a non-match, earns points for your level.', 'Two correct decisions in a row move you up one level. The points shown on screen are your session score.'],
     howBySlug: {
       'dual-memory': ['A letter and a dot position on a 3×3 grid appear together.', 'Tap Match only when BOTH the letter and the position match the step N steps back. The screen shows N.', 'Stay still when only the letter or only the position matches.', 'Each step is judged: a correct tap or a correct hold earns points for your level.', 'Two correct decisions in a row move you up one level. The points shown on screen are your session score.'],
-      'cognitive-load': ['A coloured shape appears. The shape changes every step, so ignore it.', 'Tap Match only when the COLOUR matches the colour N steps back. The screen shows N.', 'Stay still when the shape is the same colour pattern but the colour differs.', 'Each step is judged: a correct tap or a correct hold earns points for your level.', 'Two correct decisions in a row move you up one level. The points shown on screen are your session score.'],
+      'cognitive-load': ['A colored shape appears. The shape changes every step, so ignore it.', 'Tap Match only when the COLOR matches the color N steps back. The screen shows N.', 'Stay still when the shape is the same color pattern but the color differs.', 'Each step is judged: a correct tap or a correct hold earns points for your level.', 'Two correct decisions in a row move you up one level. The points shown on screen are your session score.'],
     },
     demo: 'n-back',
     secondary: ['Working Memory', 'Attention'],
@@ -2780,15 +2780,15 @@ export const ENGINE_META = {
     // Live wording: one instruction and one card line per exercise, one shared how-to-play list and one shared demo for the engine.
     live: true,
     instructions: {
-      'Impulse Control': 'Ignore what the word says and choose the colour it is printed in. The word and the ink never agree, so take the moment you need to see the ink colour.',
-      'Rule Inhibition': 'The rule is reversed here: ignore the ink colour and choose the word itself. The word and the ink never agree, so you must hold back from naming the colour you see.',
+      'Impulse Control': 'Ignore what the word says and choose the color it is printed in. The word and the ink never agree, so take the moment you need to see the ink color.',
+      'Rule Inhibition': 'The rule is reversed here: ignore the ink color and choose the word itself. The word and the ink never agree, so you must hold back from naming the color you see.',
     },
     cards: {
-      'Impulse Control': 'A colour word is printed in a different ink — answer with the ink colour.',
-      'Rule Inhibition': 'A colour word is printed in a different ink — answer with the word, not the ink.',
+      'Impulse Control': 'A color word is printed in a different ink — answer with the ink color.',
+      'Rule Inhibition': 'A color word is printed in a different ink — answer with the word, not the ink.',
     },
     how: ['A color word appears, printed in a different ink color.', 'Ignore what the word says.', 'Answer with the color the word is printed in.', 'The word and the ink rarely agree, so take the moment you need to see the color.', 'Your score comes from fast, correct answers.'],
-    howBySlug: { 'rule-inhibition': ['A colour word appears, printed in a different ink colour.', 'Ignore the ink colour you see.', 'Answer with the word itself — the meaning written on screen.', 'The word and the ink never agree, so you must stop yourself from naming the ink colour.', 'Your score comes from fast, correct answers.'] },
+    howBySlug: { 'rule-inhibition': ['A color word appears, printed in a different ink color.', 'Ignore the ink color you see.', 'Answer with the word itself — the meaning written on screen.', 'The word and the ink never agree, so you must stop yourself from naming the ink color.', 'Your score comes from fast, correct answers.'] },
     demo: 'stroop',
     secondary: ['Self-Control & Planning', 'Attention'],
   },
@@ -2802,7 +2802,7 @@ export const ENGINE_SCORING = {
   'memory-match': ['A session is 3 boards. Each matching pair is a correct answer; two correct pairs in a row move you up one level.', 'When a board is cleared: score adds pairs × points for the current level, minus 4 points for each turn beyond the number of pairs.', 'A wrong pair still counts as an incorrect answer and resets the streak.'],
   'target-tracker': ['A session is 12 attempts. Click one of your marked target dots; any other click, the red decoy, or a click far from a dot is a miss. Still mode uses the same 12 attempts and scoring.', 'Score = targets caught multiplied by the points for the highest level you reached.', 'Two correct clicks in a row move you up one level.'],
   'go-no-go': ['A session is 12 signals. In the standard, distraction, sustained and fast blocks, tap GO on green circles and hold still on red squares. In the reversed variant (Auditory Attention), tap red squares and hold on green circles.', 'Each correct decision earns points for your current level. A false start costs points for the current level.', 'Two correct decisions in a row move you up one level.'],
-  stroop: ['A session is 12 trials. In Impulse Control, answer with the ink colour, not the word. In Rule Inhibition, answer with the word itself and ignore the ink colour.', 'A correct answer earns points for your current level plus a speed bonus: +4 under 1.5 s, +2 under 3 s.', 'Two correct answers in a row move you up one level.'],
+  stroop: ['A session is 12 trials. In Impulse Control, answer with the ink color, not the word. In Rule Inhibition, answer with the word itself and ignore the ink color.', 'A correct answer earns points for your current level plus a speed bonus: +4 under 1.5 s, +2 under 3 s.', 'Two correct answers in a row move you up one level.'],
   'visual-search': ['A session is 12 rounds. Tap the one symbol that differs from the rest.', 'A correct find earns points for your current level plus a speed bonus: +4 under 2 s, +2 under 4 s.', 'Two correct finds in a row move you up one level. The grid grows after each correct find.'],
   'speed-match': ['A session is 12 trials. Tap Same or Different for the pair shown.', 'A correct answer earns points for your current level plus a speed bonus: +4 under 1.5 s, +2 under 3 s.', 'Two correct answers in a row move you up one level.'],
   'mental-math': ['A session is 12 questions. Choose the one correct answer.', 'A correct answer earns points for your current level plus a speed bonus: +4 under 1.5 s, +2 under 3 s.', 'Two correct answers in a row move you up one level.'],
@@ -2812,7 +2812,7 @@ export const ENGINE_SCORING = {
   'word-analogy': ['A session is 12 questions: word analogies, vocabulary or sentence items, or short logic problems, depending on the exercise.', 'Each correct answer earns points for your current level. There is no speed bonus.', 'Two correct answers in a row move you up one level.'],
   'path-planner': ['A session is 12 grids. Classic grids need the goal only. Key-and-door grids need the key first. Ice-slide grids count one move per slide. Collect-all grids need every star, and Priority Planner needs the numbered stars in order.', 'Reaching the goal earns points for your current level minus 4 for each move beyond the shortest solution (minimum 0).', 'Running out of moves, or reaching the limit without finishing, counts as an incorrect answer. Two correct grids in a row move you up one level.'],
   'emotion-recognition': ['A session is 12 questions. Choose the feeling, intention or response that fits the short situation.', 'Each correct answer earns points for your current level. There is no speed bonus.', 'Two correct answers in a row move you up one level.'],
-  'n-back': ['A session is 12 steps. Tap MATCH only when the item equals the one N steps back: the letter (N-Back Challenge), both the letter and the dot position (Dual Memory), or the colour only (Cognitive Load).', 'Each step is judged on whether you tapped or held correctly. Each correct decision earns points for your current level, and the points shown on screen are your session score.', 'Two correct decisions in a row move you up one level.'],
+  'n-back': ['A session is 12 steps. Tap MATCH only when the item equals the one N steps back: the letter (N-Back Challenge), both the letter and the dot position (Dual Memory), or the color only (Cognitive Load).', 'Each step is judged on whether you tapped or held correctly. Each correct decision earns points for your current level, and the points shown on screen are your session score.', 'Two correct decisions in a row move you up one level.'],
 };
 
 export const ENGINE_SESSION_FORMAT = {
@@ -2869,7 +2869,7 @@ export function DemoAnimation({ type }) {
     case 'go-no-go':
       return <div className="demo-stage demo-gonogo"><span className="dgo a">GO</span><span className="dgo b">STOP</span></div>;
     case 'stroop':
-      return <div className="demo-stage demo-stroop"><span className="dword">RED</span><span className="drule">INK COLOUR</span></div>;
+      return <div className="demo-stage demo-stroop"><span className="dword">RED</span><span className="drule">INK COLOR</span></div>;
     case 'search':
       return <div className="demo-stage demo-search">{[...Array(12)].map((_, i) => <span key={i}>{i === 7 ? <b className="odd">◆</b> : '◇'}</span>)}</div>;
     case 'same-different':
@@ -2877,7 +2877,7 @@ export function DemoAnimation({ type }) {
     case 'math':
       return <div className="demo-stage demo-math"><span>7 + 5 = <b className="a">12</b><b className="b">11</b></span></div>;
     case 'rule-switch':
-      return <div className="demo-stage demo-switch"><span className="drule a">MATCH BY COLOUR</span><span className="drule b">MATCH BY SHAPE</span><span className="dshape" /></div>;
+      return <div className="demo-stage demo-switch"><span className="drule a">MATCH BY COLOR</span><span className="drule b">MATCH BY SHAPE</span><span className="dshape" /></div>;
     case 'rotation':
       return <div className="demo-stage demo-rotate"><span className="drot"><i /><i /><i /></span></div>;
     case 'choice':

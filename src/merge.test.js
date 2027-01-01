@@ -191,4 +191,15 @@ describe('mergeProgress', () => {
     expect(merged.antiRepetition.reading).toEqual(['harbour-fog', 'bakery-queue']);
     expect(mergeProgress({ ...baseDoc(), antiRepetition: {} }, { ...baseDoc(), antiRepetition: {} }, { ...baseDoc(), antiRepetition: {} }).antiRepetition).toEqual({});
   });
+
+  it('keeps onboarding completion and per-tour history across devices', () => {
+    const base = { ...baseDoc(), onboarding: { completed: false, seen: {} } };
+    const local = { ...base, onboarding: { completed: true, seen: { dashboard: { status: 'finished', at: stamp(2) } } } };
+    const remote = { ...base, onboarding: { completed: false, seen: { coach: { status: 'skipped', at: stamp(3) } } } };
+    const merged = mergeProgress(base, local, remote);
+    expect(merged.onboarding.completed).toBe(true);
+    expect(merged.onboarding.seen.dashboard.status).toBe('finished');
+    expect(merged.onboarding.seen.coach.status).toBe('skipped');
+    expect(mergeProgress({ ...baseDoc(), onboarding: undefined }, { ...baseDoc(), onboarding: undefined }, { ...baseDoc(), onboarding: { completed: true, seen: {} } }).onboarding.completed).toBe(true);
+  });
 });
