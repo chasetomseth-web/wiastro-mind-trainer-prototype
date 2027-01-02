@@ -82,7 +82,7 @@ or an admin (`PATCH /api/admin/users/:id`) can change it.
 3. **Developers → Webhooks → Add endpoint**:
    - Endpoint URL (dev): `https://wiastro-api.chasetomseth.workers.dev/api/billing/webhook`
    - Endpoint URL (production): `https://wiastro-api-prod.chasetomseth.workers.dev/api/billing/webhook`
-   - Events: `checkout.session.completed`, `customer.subscription.created`, `customer.subscription.updated`, `customer.subscription.deleted`, `invoice.paid`, `invoice.payment_failed`, `charge.refunded`.
+   - Events: `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `checkout.session.async_payment_failed`, `customer.subscription.created`, `customer.subscription.updated`, `customer.subscription.deleted`, `invoice.paid`, `invoice.payment_failed`, `charge.refunded`, `charge.dispute.created`, `radar.early_fraud_warning.created`.
    - Copy the signing secret (`whsec_...`). Each endpoint has its own secret.
 4. **Settings → Billing → Customer portal**: activate the portal and allow customers to cancel subscriptions, update payment methods and view invoices. Set the cancellation behavior in Stripe (at period end is the common choice; the backend follows what Stripe sends). The portal return URL is set by the API to `${APP_URL}/account`.
 5. **Test cards (test mode only)**: success `4242 4242 4242 4242`, any future expiry, any CVC and postcode; decline `4000 0000 0000 0002`; 3-D Secure `4000 0027 6000 3184`. For a failed-payment test, Stripe test clocks or the card `4000 0000 0000 0341` (attaches, then fails on renewal) work well.
