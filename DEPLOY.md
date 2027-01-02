@@ -6,6 +6,24 @@ frontend on Cloudflare Pages. Progress and accounts are stored in D1.
 Cloudflare is driven with Wrangler from this workspace. No Cloudflare MCP connector is
 linked to this chat. Wrangler uses the project secret `CLOUDFLARE_API_TOKEN`.
 
+## Current production state (2 January 2027)
+
+- **Frontend:** deployed from commit `4608573` to Cloudflare Pages `wiastro-mind-trainer`, live at
+  `https://app.wiastro.com`; current entry asset `assets/index-CiCt9yVm.js`.
+- **API Worker:** `wiastro-api-prod`, live at `https://wiastro-api-prod.chasetomseth.workers.dev`;
+  `/api/health` returns `ok:true`, `env:"production"`, `emailConfigured:true`,
+  `paymentsConfigured:false`, `paymentsEnabled:false`, `paymentsMode:"live-blocked"`.
+- **Payments:** live Stripe secrets are configured, but `PAYMENTS_ENABLED` and
+  `ALLOW_LIVE_PAYMENTS` are unset. Checkout stays closed. Do not change live Stripe settings
+  without written owner approval.
+- **Reminder cron:** hourly `0 * * * *`; each account is evaluated at 18:00 in its saved time
+  zone on preferred days. Migration `0007_reminder_schedule.sql` adds
+  `users.reminder_last_sent_date`. Production D1 migration/deploy status must be confirmed before
+  relying on the new reminder behavior; the current code and docs are the source of truth.
+- **CI:** run `53310154057` for commit `4608573` passed unit/API/web tests and exposed two
+  Chromium onboarding failures caused by a second primary Home button. That button was changed to
+  a secondary action in the next commit; re-run CI after pushing.
+
 ## Environments
 
 | Environment | Worker | Database | Frontend |
@@ -36,16 +54,16 @@ that link in the UI in development mode only (`ENVIRONMENT=dev`).
 
 ```sh
 npm test          # API + web unit and integration suites
-npm run test:api  # 72 tests: real Worker + D1 in workerd, including concurrent saves, keepalive saves, Resend calls, Stripe billing (mocked), ops and reminders
-npm run test:web  # 193 tests: API client, save flush, email, migration, conflict merge, game audit, content quality, legal pages, science claims, workouts, programs, entitlements, error reporting
-npm run test:e2e  # 76 Playwright cases (desktop + mobile) against the local Worker, D1 and Vite; 68 pass, 7 skip by design, 1 timing-sensitive case fixed in Phase 8
+npm run test:api  # 107 tests: real Worker + D1 in workerd, including saves, Resend calls, mocked Stripe lifecycle, ops and reminder scheduling
+npm run test:web  # 203 tests: API client, save flush, email, migration, merge, game audit, content quality, legal pages, science, workouts, personalization, programs, entitlements, error reporting
+npm run test:e2e  # Playwright cases (desktop + mobile Chromium) against the local Worker, D1 and Vite; CI runs Chromium plus selected Firefox checks
 npm run test:e2e -- e2e/accessibility.spec.js  # accessibility (axe) checks only
 FULL_PROGRAM=1 npm run test:e2e -- e2e/program-full.spec.js --project=desktop-chromium  # opt-in full program completion (about 7.5 minutes)
 npm run test:all  # npm test + npm run test:e2e
 npm run build     # production frontend build
 ```
 
-Playwright setup: `npx playwright install --with-deps chromium` once per machine. The E2E suite
+Playwright setup: `npx playwright install --with-deps chromium firefox` once per machine. The E2E suite
 starts its own local API and Vite servers, covers accounts, progress saving, all 16 game engines,
 workouts (start, auto-advance, exit, resume, partial summary, history), programs (enroll, initial
 assessment, first session), pause and resume, free/Premium gates, legal links, reminder consent,

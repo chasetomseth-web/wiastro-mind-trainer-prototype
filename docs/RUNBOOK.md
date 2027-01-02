@@ -14,13 +14,15 @@ Public, safe to call without a key:
 
 ```sh
 curl -sS https://wiastro-api-prod.chasetomseth.workers.dev/api/health
-# {"ok":true,"env":"production","emailConfigured":true,"paymentsConfigured":false,"paymentsEnabled":false,"paymentsMode":"off"}
+# {"ok":true,"env":"production","emailConfigured":true,"paymentsConfigured":false,"paymentsEnabled":false,"paymentsMode":"live-blocked"}
 ```
 
 - `ok` — the D1 database answered `SELECT 1`.
 - `emailConfigured` — `RESEND_API_KEY` is set on the Worker (or the Worker is in dev mode).
 - `paymentsConfigured` / `paymentsEnabled` / `paymentsMode` — Stripe keys are complete, checkouts
   are open (`PAYMENTS_ENABLED=true`), and the mode is `off`, `test`, `live-blocked` or `live`.
+  Production currently has live keys configured but `ALLOW_LIVE_PAYMENTS` unset, so it reports
+  `paymentsConfigured:false`, `paymentsEnabled:false`, `paymentsMode:"live-blocked"`.
 - The endpoint never returns keys, key names, user counts or error details.
 
 Dev: `curl -sS https://wiastro-api.chasetomseth.workers.dev/api/health`.
@@ -68,8 +70,9 @@ npx wrangler d1 execute wiastro-production -c worker/wrangler.toml --env product
 ```
 
 Data stored in ops tables is sanitized: no emails, names, IP addresses, session tokens,
-passwords or card data. `ops_events` is for diagnostics, not analytics. It can grow without
-bound; delete rows older than 90 days when needed:
+passwords or card data. `ops_events` is for diagnostics, not analytics. The scheduled job
+deletes `ops_events` older than 90 days and expired `rate_limits`; a manual cleanup is only
+needed after an incident or restore:
 
 ```sh
 npx wrangler d1 execute wiastro-production -c worker/wrangler.toml --env production --remote \
@@ -192,23 +195,36 @@ Refunds (Phase 10): subscribe the webhook to `charge.refunded` as well. A partia
 recorded in `billing_events` (`refund.partial`) and does not change access. A full refund sets
 the account to Free, cancels any live subscription immediately and records `refund.completed`.
 If Stripe cannot cancel the subscription the event returns 500 so Stripe retries, the account
-stays Free, and `refund.cancel-failed` is logged. Refunds are issued manually from the Stripe
-dashboard or per the 30-day money-back process; there is no self-service refund button.
-The current production webhook is not configured for live payments and live payments stay off.
+keeps its previous plan until a retry succeeds, and `webhook.failed` is logged. Refunds are
+issued manually from the Stripe dashboard or per the 30-day money-back process; there is no
+self-service refund button. The production webhook is configured for the live endpoint, but
+live payments stay disabled (`paymentsMode:"live-blocked"`).
 
 ## 6. Training reminder cron
 
-Optional daily email: "A short WIASTRO session today?". Rules:
+Optional email: "A short WIASTRO session today?". Rules:
 
 - Sent only when `ENVIRONMENT=production` **and** `RESEND_API_KEY` is set. Dev and local runs skip.
 - Only to accounts with `reminders_enabled=1` (explicit opt-in from Account settings) **and**
   `email_verified=1`.
-- Skipped when the account already has a saved session dated today (UTC).
+- Time zone: uses `setup.timezone` from the account's saved data (IANA zone via `Intl`, so daylight
+  saving is handled automatically). Missing time zone falls back to UTC.
+- Send time: each account is evaluated at **18:00 in its saved local time**. The Worker checks
+  hourly (`0 * * * *`), so the matching local hour is sent exactly once per local day.
+- Preferred days: `personalize.weekdays` (for example `['mon','wed','fri']`) is used when set.
+  If no days are selected, `personalize.days` maps to a spread pattern (3 = Mon/Wed/Fri,
+  4 = Mon/Tue/Thu/Sat, 5 = Mon–Fri, 6 = Mon–Sat, every day = all seven). No preference means
+  every day.
+- Skipped when the account already has a saved session whose date falls on that local day.
+- Duplicate protection: `users.reminder_last_sent_date` stores the last successful local date;
+  a second trigger, retry or hourly check cannot send twice on that local day.
 - Each email links to `/app/workout?source=plan` and to a one-click unsubscribe URL
   (`/api/reminders/unsubscribe?token=<userId>.<hmac>`). Unsubscribe turns reminders off; the
   token is signed (`REMINDER_SIGNING_KEY`, else `RESEND_API_KEY`) and is not stored in the DB.
-- Cron schedule: `0 19 * * *` (19:00 UTC), configured in `worker/wrangler.toml` for top level and
-  `[env.production.triggers]`.
+- Cron schedule: `0 * * * *` (minute 0 of every hour), configured in `worker/wrangler.toml` for
+  top level and `[env.production.triggers]`. The owner error digest still runs once per day at
+  19:00 UTC from the same hourly job. Migration `0007_reminder_schedule.sql` adds
+  `reminder_last_sent_date`.
 - Run summary: `ops_events` row with `kind='reminders'`, `route='scheduled'`, message
   `candidates N, sent N, skipped N, failed N`; each send is also an `email` / `reminder` op event.
 
@@ -217,11 +233,11 @@ Test locally without sending real email (dev environment skips sending):
 ```sh
 npx wrangler dev -c worker/wrangler.toml --test-scheduled
 # in another terminal:
-curl -sS "http://localhost:8787/__scheduled?cron=0+19+*+*+*"
+curl -sS "http://localhost:8787/__scheduled?cron=0+*+*+*+*"
 ```
 
 The log shows `{"reminders":"skipped","reason":"not-production"}`. Automated tests cover the
-production path with a mocked Resend call:
+production path with a mocked Resend call, including DST, preferred days and duplicate checks:
 
 ```sh
 npm run test:api -- worker/test/ops.test.js
@@ -343,7 +359,7 @@ Keep one current encrypted copy on the owner's computer, separate from GitHub an
 #### Approved retention periods (provisional, 28 December 2026)
 
 The owner provisionally approved these periods for documentation only. No automatic deletion is
-implemented for these tables. The daily cron deletes only expired `rate_limits` rows and
+implemented for these tables. The scheduled cleanup deletes only expired `rate_limits` rows and
 `ops_events` older than 90 days. Do not add deletion for other tables without explicit owner
 approval after legal review.
 
@@ -489,14 +505,14 @@ Point alerts at the support mailbox. Do not add a paid plan without owner approv
 - Billing webhook ordering: migration `0004_billing_event_order.sql` adds `event_created` and `subject_id` to `stripe_events`. If a late event is older than the newest processed event for the same subscription, the webhook returns `{received:true, stale:true}` and records `webhook.stale` in billing events. Duplicate events still return `duplicate:true`.
 - Reading comprehension now serves original passages; a report about passage wording is a content issue, not a data issue.
 - Beta support uses `support@wiastro.com` and the Account "Send beta feedback" email link. See `docs/BETA_PLAN.md`.
-- Stripe test-mode steps are listed in `docs/STRIPE_TEST_PLAN.md`; they are still blocked on credentials.
+- Stripe test-mode steps are listed in `docs/STRIPE_TEST_PLAN.md`; test-mode evidence exists, and isolated testing requires a dedicated test Worker/webhook before changing production secrets.
 
 ## Phase 7 additions (25 December 2026)
 
 - **Forgot-password failures:** delivery failure no longer returns 502. The response is the same generic 200 as an unknown address; the failure stays visible in `GET /api/admin/ops` and `ops_events`.
-- **Daily cleanup:** the 19:00 UTC cron now deletes expired `rate_limits` rows and `ops_events` older than 90 days before sending reminders. `rate_limits` and `ops_events` stay bounded without a manual SQL step.
+- **Daily cleanup:** the scheduled cron deletes expired `rate_limits` rows and `ops_events` older than 90 days before sending reminders. `rate_limits` and `ops_events` stay bounded without a manual SQL step.
 - **Backup drill:** an isolated restore drill passed on 25 December 2026. Production export → temporary D1 config with a different id → 4 migrations, 9 tables and matching row counts; temporary files deleted. Production had 0 user rows at drill time. Record: `docs/phase7-evidence/restore-drill.md`.
-- **Time Travel:** production bookmark `00000020-00000000-0000514c-13eb1229fb5386e7ade02091589e3181` verified. Retention is 7 days on Free / 30 days on Paid; confirm the Workers plan. A scheduled off-site export is still an owner decision.
+- **Time Travel:** retention is 7 days on Free / 30 days on Paid; confirm the Workers plan and run `npx wrangler d1 time-travel info wiastro-production -c worker/wrangler.toml --env production` for the current bookmark. A scheduled off-site export is still an owner decision.
 - **Rollback:** Worker rollback target `1a6cb61d-f439-4f11-9a19-d5f7a9714162` and Pages rollback target `79a49055-523f-4b28-8349-2dedfc8b186b` were confirmed in the deployment lists. No live rollback was exercised.
 - **Uptime and alerting:** still no external monitor or alert destination. Owner steps are in `docs/PHASE7_OPERATIONS_REVIEW.md` section 1.
 - **Email with a real mailbox:** completed 27 December 2026 (Gate 2) for verification, resend, reset, reminders, unsubscribe, moderation notice, rate limiting and deleted-account login. Results: `docs/phase11-evidence/email-matrix.md`.

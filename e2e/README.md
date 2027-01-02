@@ -9,8 +9,9 @@ registers its own account with a unique `e2e.*@example.com` address.
 
 ```sh
 npm ci
-npx playwright install --with-deps chromium   # first time (installs the browser and OS libraries)
+npx playwright install --with-deps chromium firefox   # first time (installs browsers and OS libraries)
 npm run test:e2e                             # starts the local API + Vite, then runs all projects
+node e2e/run-firefox.mjs e2e/accounts.spec.js e2e/onboarding.spec.js e2e/phase3.spec.js e2e/completion.spec.js  # selected Firefox checks
 npm run test:e2e -- e2e/accounts.spec.js     # one file
 npm run test:e2e -- --project=desktop-chromium
 npm run test:e2e -- --headed --debug         # interactive debugging
@@ -45,6 +46,7 @@ extracted to `/tmp/pwlibs` (with a fontconfig file at `/tmp/pwfonts/fonts.conf`)
 | `layout.spec.js` | desktop + mobile | Login and core app pages load with no horizontal overflow and visible navigation on 1440×900 and 390×844 |
 | `accessibility.spec.js` | desktop + mobile | Axe scans (WCAG 2.0/2.1/2.2 A/AA serious and critical), labelled login fields and keyboard submit, legal links, skip link moves focus to `#main-content`, visible focus ring, seven-page scan, 320px overflow, reduced-motion behaviour |
 | `phase3.spec.js` | desktop + mobile | Honest payment state with no fake checkout, free/Premium locks (10 programs, 10-minute workout cap, locked advanced insights) and free starter program access, pause/resume in a standalone drill, pause/resume in a plan workout, legal links in signup and app footer, reminder consent saves and persists after reload |
+| `completion.spec.js` | desktop + mobile | Setup name update, dismissible Home baseline prompt persisted after reload, Account timezone and preferred reminder weekdays saved and exported, failed save recovery banner and manual retry |
 | `program-full.spec.js` | desktop only, opt-in | Enroll in Memory Foundations, complete the initial assessment, all sessions and the final assessment, check the before-and-after comparison and completed state after reload. Runs only when `FULL_PROGRAM=1` |
 
 Helpers:
@@ -57,12 +59,16 @@ Helpers:
 ## CI and release gate
 
 - `.github/workflows/deploy.yml`: on push to `main`, job `test` runs `npm ci`,
-  Playwright Chromium install, local D1 migration, `npm test`, `npm run build` and
-  `npm run test:e2e`. The GitHub Pages `build` and `deploy` jobs depend on `test`, so a
-  broken build or failing browser test cannot go live. The Playwright report is uploaded
-  as an artifact on failure. The full default suite is 58 cases (56 pass, 2 mobile skips for the
-  desktop-only 16-engine sweep); the opt-in full program test is not part of the default CI sweep.
-- `.github/workflows/ci.yml`: the same checks on pull requests.
+  Playwright Chromium + Firefox install, local D1 migration, `npm test`, `npm run build`,
+  `npm run test:e2e` (desktop + mobile Chromium) and selected Firefox critical flows
+  (`accounts`, `onboarding`, `phase3`, `completion`). The GitHub Pages `build` and `deploy`
+  jobs depend on `test`, so a broken build or failing browser test cannot go live. The
+  Playwright report is uploaded as an artifact on failure.
+- `.github/workflows/ci.yml`: the same checks on pull requests and pushes.
+- Firefox runs in Linux CI only; Safari/WebKit and Edge are not in the automated CI gate.
+  Those, plus real iOS/Android devices and screen readers, still need human or dedicated
+  device testing. Read Chromium and Firefox results as automated coverage, not proof for
+  other engines or assistive technology.
 - Cloudflare (Pages and Worker) is deployed from the workspace, not by GitHub Actions.
   **Release rule:** run `npm run test:all && npm run build` locally before any Wrangler
   deploy. Do not deploy if any unit, API or end-to-end test fails.

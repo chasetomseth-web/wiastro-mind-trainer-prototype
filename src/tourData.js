@@ -18,7 +18,7 @@ const DASHBOARD_STEPS = [
     route: '/app',
     target: '[data-tour="today-plan"]',
     title: 'Daily training plan',
-    text: 'Your plan shows what is done, what is next, and why. Open Today\'s plan for the full list of six items.',
+    text: 'Your plan shows what is done, what is next, and why. Open Today\'s plan for the full list of today\'s items.',
   },
   {
     route: '/app',

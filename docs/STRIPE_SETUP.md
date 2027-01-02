@@ -6,8 +6,12 @@ with no Stripe environment values, `/api/billing/config` returns
 billing portal return `503` with `code: "payments_disabled"`, and the Premium page shows
 "Payments not open yet". Nothing simulates a payment.
 
-No Stripe account credentials exist in the workspace yet. Everything below is the exact
-configuration still required.
+Production currently has live Stripe secrets configured but live payments switched off
+(`ALLOW_LIVE_PAYMENTS` and `PAYMENTS_ENABLED` unset). `/api/health` therefore reports
+`paymentsConfigured:false`, `paymentsEnabled:false`, `paymentsMode:"live-blocked"`. The
+live catalog, webhook and portal were verified earlier; the live account has no test
+customers or charges. Everything below is still the exact configuration required for
+controlled test or live activation.
 
 ## What the backend does
 
@@ -37,9 +41,9 @@ Stripe write reliability:
 - Every Stripe write (customer, Checkout Session, portal session, session expiry, subscription cancel) uses an `Idempotency-Key` header and a row in `stripe_operations`. The request body is stored before the call; a retry sends the same key and body, and a completed response is returned without calling Stripe again. The request body is cleared when the operation completes.
 - The browser sends an `Idempotency-Key` header for checkout and portal requests and reuses it after an error.
 - **Stale operation guard:** Stripe keeps idempotency keys for 24 hours. A pending row older than 25 hours is treated as stale. Checkout and portal cleanup runs before a fresh attempt. A stale customer create lists Stripe customers by the saved email and `metadata.user_id` before retrying; if one exists, it is reused, and if none exists, a fresh call runs after the Stripe cache has expired. Cancel and expire writes retry safely with a fresh operation after the window.
-- **Retention:** the daily cron marks pending operations older than 25 hours as `stale` and clears `request_body`. Completed rows are deleted after 30 days. Stale rows are deleted after 90 days. Account deletion removes that user's operation rows. This limits stored customer information (email and name can appear in the customer create request/response) to 30 days at most.
+- **Retention:** the scheduled cron marks pending operations older than 25 hours as `stale` and clears `request_body`. Completed rows are deleted after 30 days. Stale rows are deleted after 90 days. Account deletion removes that user's operation rows. This limits stored customer information (email and name can appear in the customer create request/response) to 30 days at most.
 - Webhooks read the current Stripe object instead of trusting the event payload. State changes use a compare-and-set on `users.billing_state_version`; the event is marked processed in the same D1 batch only when the compare-and-set applies.
-- New migration: `worker/migrations/0006_billing_reliability.sql` adds `users.billing_state_version`, `users.billing_state_event` and the `stripe_operations` table. Apply it before deploying this Worker version.
+- Billing migrations: `0002_billing.sql`, `0004_billing_event_order.sql` and `0006_billing_reliability.sql` add the Stripe columns, ordered webhook metadata, compare-and-set fields and `stripe_operations`. Apply all migrations before deploying a Worker that needs them. The latest reminder migration is `0007_reminder_schedule.sql`.
 
 Plan mapping:
 
@@ -116,8 +120,7 @@ Environment `APP_URL` must already be the site URL (`https://app.wiastro.com` in
 production, `http://localhost:3000` in dev). It is used for the Checkout success/cancel
 URLs and the portal return URL.
 
-Apply database migration `worker/migrations/0002_billing.sql` before deploying the
-updated Worker:
+Apply applicable database migrations before deploying the updated Worker:
 
 ```sh
 npm run db:migrate:dev:remote     # dev D1
@@ -144,7 +147,7 @@ Then deploy the Worker as usual (`npm run api:deploy:dev` / `npm run api:deploy:
 
 ## Going live (only after explicit approval)
 
-Preparation status (1 January 2027): production payments are **OFF** (`mode: "off"`, `paymentsConfigured: false`, `paymentsEnabled: false`). No live Stripe key is saved in this workspace, so the live catalog and portal have not been checked yet. Required live-mode configuration:
+Preparation status (2 January 2027): production payments are **OFF** (`mode: "live-blocked"`, `paymentsConfigured: false`, `paymentsEnabled: false`). Live Stripe secrets, the live catalog, webhook and portal were verified earlier; live customer, subscription, session, charge and invoice counts remain 0. Required before activation:
 
 1. **Live catalog:** product `WIASTRO Premium`, active **in live mode**, with two recurring prices in USD: **$7.99 per month** and **$59 per year**. The amounts must match the page display.
 2. **Live API key:** live secret key (`sk_live_...`) or restricted live key (`rk_live_...`). Set as Worker secret `STRIPE_SECRET_KEY`.
@@ -167,6 +170,8 @@ Until step 6, keep production payments OFF. Leave `ALLOW_LIVE_PAYMENTS` and `PAY
 ## Test-mode status
 
 Real Stripe test-mode calls have been run on the production Worker (26–27 December 2026 and 1 January 2027), including the 20-row matrix, the declined-checkout fix, and a hosted Checkout form payment. See `docs/phase11-evidence/stripe-test-matrix.md` for the evidence. Payments are off again, and live mode has not been run.
+
+An isolated test environment is preferred for any repeat run: deploy a separate test Worker with its own test D1 database and test webhook endpoint, using test-mode keys and prices. Do not replace production secrets for a test window. Production currently uses live-mode Stripe secrets, so a production test window would require explicit owner approval and a temporary secret swap.
 
 
 ## Account deletion with an active subscription (Phase 4)

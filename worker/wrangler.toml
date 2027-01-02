@@ -22,8 +22,9 @@
 #                           string so rotating the email key does not invalidate old links.
 #   API_URL               - optional public origin of this Worker, used for unsubscribe links
 #                           in reminder emails. Defaults to the production Worker origin.
-#   Reminders send only when ENVIRONMENT=production AND RESEND_API_KEY is set. The daily cron
-#   triggers below are safe in dev because the scheduled handler returns early outside production.
+#   Reminders send only when ENVIRONMENT=production AND RESEND_API_KEY is set. The hourly cron
+#   below wakes every hour; each account is checked at 18:00 in its saved time zone on a
+#   preferred training day. The handler returns early outside production.
 
 name = "wiastro-api"
 main = "src/index.js"
@@ -42,9 +43,10 @@ database_id = "b5c0d8f8-1aed-47f6-8adb-082d53996761"
 [observability.issues]
 enabled = true
 
-# Daily training reminder check at 19:00 UTC. The handler exits early in dev.
+# Hourly reminder check. Each account is evaluated at 18:00 in its saved time zone.
+# The ops digest still runs once per day at 19:00 UTC. Dev exits early.
 [triggers]
-crons = ["0 19 * * *"]
+crons = ["0 * * * *"]
 
 [env.production]
 name = "wiastro-api-prod"
@@ -55,9 +57,9 @@ binding = "DB"
 database_name = "wiastro-production"
 database_id = "241bd772-62fc-4dff-9887-e315274d639b"
 
-# Daily training reminder email check at 19:00 UTC (production only).
+# Hourly reminder check at minute 0 (production only). Local-time sending is handled in code.
 [env.production.triggers]
-crons = ["0 19 * * *"]
+crons = ["0 * * * *"]
 
 # Cloudflare Workers Observability Issues: error notification to hello@wiastro.com
 # (policy "WiAstro API prod - Worker error notification", automation scoped to this Worker).

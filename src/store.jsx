@@ -10,6 +10,7 @@ import { PROGRAM_MAP, getDifficulty, programProgress } from './programs.js';
 import { summarizeSkillAssessment } from './skillAssessments.js';
 import { recordRecent } from './antiRepetition.js';
 import { bindHiddenFlush } from './saveFlush.js';
+import { trainingPreferences, motivationSkillBonus, motivationGameBoost, preferenceSummary } from './personalization.js';
 
 const dayKey = (d) => {
   const x = new Date(d);
@@ -120,7 +121,7 @@ const PREF_ENGINE = {
   'Fast decisions': ['speed-match', 'stroop'],
   'Reaction taps': ['go-no-go'],
 };
-export function personalizeWeights(personalize) {
+export function personalizeWeights(personalize, skillStats = []) {
   const p = personalize || {};
   const skill = {};
   const engine = {};
@@ -131,10 +132,16 @@ export function personalizeWeights(personalize) {
       (PREF_ENGINE[chip] || []).forEach((e) => add(engine, e));
     });
   });
-  return { skill, engine };
+  const prefs = trainingPreferences(p);
+  const skillMotivation = {};
+  for (const st of skillStats || []) skillMotivation[st.id] = motivationSkillBonus(prefs, st);
+  return { skill, engine, prefs, skillMotivation };
 }
 export function prefScore(game, weights) {
-  return (weights.skill[game.skill] || 0) * 2 + (weights.engine[game.engine] || 0);
+  return (weights.skill[game.skill] || 0) * 2
+    + (weights.engine[game.engine] || 0)
+    + ((weights.skillMotivation && weights.skillMotivation[game.skill]) || 0) * 2
+    + (weights.prefs ? motivationGameBoost(weights.prefs, game) : 0);
 }
 // Normal library sessions use short local field names. Fit-test baseline sessions use
 // the live names (completedAt, primaryDomain, trials, rawScore, durationSeconds, medianReactionMs),
@@ -268,7 +275,9 @@ export function buildPlan(data, summary, skillStats) {
   const tz = data.setup && data.setup.timezone;
   const today = dayKeyInTz(now, tz);
   const dayNum = dayNumOf(today);
-  const weights = personalizeWeights(data.personalize);
+  const weights = personalizeWeights(data.personalize, skillStats);
+  const prefs = weights.prefs;
+  const drillTarget = prefs.pace === 'lighter' ? 4 : 5;
   const todaySessions = summary.sessionsToday || [];
 
   // The plan is fixed once it is built for the day, so finishing every item can close the day.
@@ -289,29 +298,32 @@ export function buildPlan(data, summary, skillStats) {
       doneCount,
       minutesDone,
       minutesLeft: Math.max(0, goal - minutesDone),
-      closed: items.length === 6 && doneCount === items.length,
+      closed: items.length > 0 && doneCount === items.length,
       upNext: items.find((i) => !i.done) || null,
+      note: preferenceSummary(prefs),
+      daysPerWeek: prefs.daysPerWeek,
     };
   };
   const storedItems = data.plan && data.plan.date === today && Array.isArray(data.plan.items) ? data.plan.items : null;
   if (storedItems && storedItems.length) return finalize(storedItems);
 
   // Lowest accuracy first. The Personalize answers break ties and lift untrained skills.
-  const trained = [...skillStats].sort((a, b) => (a.accuracy - b.accuracy) || ((weights.skill[b.id] || 0) - (weights.skill[a.id] || 0)));
+  const skillWeight = (id) => (weights.skill[id] || 0) + (weights.skillMotivation[id] || 0);
+  const trained = [...skillStats].sort((a, b) => (a.accuracy - b.accuracy) || (skillWeight(b.id) - skillWeight(a.id)));
   const untrained = SKILLS.filter((s) => !trained.some((t) => t.id === s.id))
-    .sort((a, b) => ((weights.skill[b.id] || 0) - (weights.skill[a.id] || 0)) || (SKILLS.indexOf(a) - SKILLS.indexOf(b)));
+    .sort((a, b) => (skillWeight(b.id) - skillWeight(a.id)) || (SKILLS.indexOf(a) - SKILLS.indexOf(b)));
   const shift = dayNum % Math.max(1, untrained.length);
   const untrainedOrdered = [...untrained.slice(shift), ...untrained.slice(0, shift)];
   const baseOrder = [...trained.map((t) => t.id), ...untrainedOrdered.map((s) => s.id)];
   const accOf = (id) => { const t = trained.find((x) => x.id === id); return t ? t.accuracy : 0.5; };
   const focus = (data.focus || []).filter((id) => SKILL_MAP[id])
-    .sort((a, b) => (accOf(a) - accOf(b)) || ((weights.skill[b] || 0) - (weights.skill[a] || 0)));
+    .sort((a, b) => (accOf(a) - accOf(b)) || (skillWeight(b) - skillWeight(a)));
   const skillOrder = uniq([...focus, ...baseOrder]);
 
   const items = [];
   const usedSlugs = new Set();
 
-  for (let i = 0; i < skillOrder.length && items.length < 5; i++) {
+  for (let i = 0; i < skillOrder.length && items.length < drillTarget; i++) {
     const skillId = skillOrder[i];
     const skill = SKILL_MAP[skillId];
     const list = GAMES.filter((g) => g.skill === skillId && !usedSlugs.has(g.slug));

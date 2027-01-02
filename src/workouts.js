@@ -8,7 +8,7 @@
 
 import { GAMES, GAME_MAP, SKILLS, SKILL_MAP } from './data.js';
 import { getDifficulty } from './programs.js';
-import { recommendExercises } from './personalization.js';
+import { recommendExercises, trainingPreferences } from './personalization.js';
 
 export const DEFAULT_START_LEVEL = 3;
 export const MAX_LEVEL = 10;
@@ -194,10 +194,16 @@ const totalsOf = (steps) => ({
 export function buildDailyWorkout(data, now = new Date()) {
   const tz = timeZoneOf(data);
   const dateKey = currentDateKey(now, tz);
-  const target = targetStepsForLength(sessionLengthOf(data));
+  const prefs = trainingPreferences(data && data.personalize);
+  // Low sleep/movement answers shorten the session slightly. A plan for three or
+  // fewer training days a week adds two minutes so each day carries a little more.
+  let effectiveLength = sessionLengthOf(data);
+  if (prefs.pace === 'lighter') effectiveLength = Math.max(3, effectiveLength - 2);
+  if (prefs.daysPerWeek && prefs.daysPerWeek <= 3) effectiveLength = Math.min(45, effectiveLength + 2);
+  const target = targetStepsForLength(effectiveLength);
   // Phase 4: the adaptive engine picks the skills, exercises, levels and reasons.
   // See src/personalization.js and docs/PERSONALIZATION.md.
-  const personal = recommendExercises(data, { count: target, now, sessionLength: sessionLengthOf(data) });
+  const personal = recommendExercises(data, { count: target, now, sessionLength: effectiveLength });
   const steps = personal.steps.map((s) => ({
     slug: s.slug,
     name: s.name,
@@ -223,6 +229,7 @@ export function buildDailyWorkout(data, now = new Date()) {
       fatigue: personal.fatigue,
       consistency: personal.consistency,
       goalSkills: personal.goalSkills,
+      preferenceNote: personal.preferenceNote,
     },
   };
 }

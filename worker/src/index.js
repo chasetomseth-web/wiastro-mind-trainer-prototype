@@ -1269,9 +1269,65 @@ async function unsubscribeReminders(request, env) {
   return htmlPage('Reminders stopped', 'You will no longer get training reminder emails from WIASTRO.', appLink, 'Open your account', 200);
 }
 
-// Daily cron job (19:00 UTC). Sends only to verified production accounts that
-// switched reminders on and have not saved a session since 00:00 UTC.
-async function sendTrainingReminders(env) {
+// Reminder scheduling uses the same IANA zones the app saves in setup.timezone.
+// Intl handles daylight-saving changes; the hourly cron wakes every hour and
+// each account is evaluated at 18:00 in its own zone.
+const REMINDER_TZ = {
+  'Pacific — Los Angeles': 'America/Los_Angeles',
+  'Mountain — Denver': 'America/Denver',
+  'Central — Chicago': 'America/Chicago',
+  'Eastern — New York': 'America/New_York',
+  'Alaska — Anchorage': 'America/Anchorage',
+  'Hawaii — Honolulu': 'Pacific/Honolulu',
+  'UK — London': 'Europe/London',
+  'Central Europe — Paris': 'Europe/Paris',
+  'Eastern Europe — Athens': 'Europe/Athens',
+  'India — Kolkata': 'Asia/Kolkata',
+  'Singapore': 'Asia/Singapore',
+  'Japan — Tokyo': 'Asia/Tokyo',
+  'Australia — Sydney': 'Australia/Sydney',
+  'New Zealand — Auckland': 'Pacific/Auckland',
+  'UTC': 'UTC',
+};
+const REMINDER_WEEKDAYS = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
+const REMINDER_DAY_COUNTS = { '3 days a week': 3, '4 days a week': 4, '5 days a week': 5, '6 days a week': 6, 'Every day': 7 };
+const REMINDER_DEFAULT_DAYS = {
+  3: ['mon', 'wed', 'fri'],
+  4: ['mon', 'tue', 'thu', 'sat'],
+  5: ['mon', 'tue', 'wed', 'thu', 'fri'],
+  6: ['mon', 'tue', 'wed', 'thu', 'fri', 'sat'],
+  7: ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'],
+};
+
+function reminderLocalParts(date, timezoneLabel) {
+  const iana = REMINDER_TZ[timezoneLabel] || 'UTC';
+  const d = date instanceof Date ? date : new Date(date);
+  try {
+    const p = {};
+    new Intl.DateTimeFormat('en-US', {
+      timeZone: iana, year: 'numeric', month: '2-digit', day: '2-digit',
+      hour: '2-digit', hourCycle: 'h23', weekday: 'short',
+    }).formatToParts(d).forEach((x) => { p[x.type] = x.value; });
+    const weekday = REMINDER_WEEKDAYS[new Date(Date.UTC(Number(p.year), Number(p.month) - 1, Number(p.day))).getUTCDay()];
+    return { dateKey: `${p.year}-${p.month}-${p.day}`, hour: Number(p.hour), weekday };
+  } catch (e) {
+    return { dateKey: d.toISOString().slice(0, 10), hour: d.getUTCHours(), weekday: REMINDER_WEEKDAYS[d.getUTCDay()] };
+  }
+}
+
+function preferredReminderWeekdays(personalize) {
+  const p = personalize || {};
+  const picked = Array.isArray(p.weekdays) ? p.weekdays.filter((d) => REMINDER_WEEKDAYS.includes(d)) : [];
+  if (picked.length) return [...new Set(picked)];
+  const count = REMINDER_DAY_COUNTS[p.days] || null;
+  return count ? REMINDER_DEFAULT_DAYS[count] : REMINDER_WEEKDAYS;
+}
+
+// Hourly cron job. Sends only to verified production accounts that switched
+// reminders on, at 18:00 in their saved zone, on a preferred training day, when
+// they have not trained yet that local day. One send per local date is recorded
+// in users.reminder_last_sent_date so retries or repeated triggers cannot duplicate it.
+async function sendTrainingReminders(env, scheduledTime = Date.now()) {
   const result = { candidates: 0, sent: 0, skipped: 0, failed: 0 };
   if (env.ENVIRONMENT !== 'production') {
     console.log(JSON.stringify({ reminders: 'skipped', reason: 'not-production' }));
@@ -1282,23 +1338,25 @@ async function sendTrainingReminders(env) {
     return { ...result, reason: 'email-not-configured' };
   }
   const apiOrigin = String(env.API_URL || 'https://wiastro-api-prod.chasetomseth.workers.dev').replace(/\/+$/, '');
-  const rows = await env.DB.prepare('SELECT id, email, name FROM users WHERE reminders_enabled = 1 AND email_verified = 1 ORDER BY created_at ASC LIMIT 500').all();
-  const dayStart = new Date();
-  dayStart.setUTCHours(0, 0, 0, 0);
-  const dayStartMs = dayStart.getTime();
+  const rows = await env.DB.prepare('SELECT id, email, name, reminder_last_sent_date FROM users WHERE reminders_enabled = 1 AND email_verified = 1 ORDER BY created_at ASC LIMIT 500').all();
+  const when = new Date(scheduledTime || Date.now());
   for (const user of rows.results || []) {
     result.candidates += 1;
     const row = await env.DB.prepare('SELECT data FROM user_data WHERE user_id = ?').bind(user.id).first();
-    let sessions = [];
+    let parsed = {};
     if (row) {
-      try {
-        const parsed = JSON.parse(row.data);
-        sessions = parsed && Array.isArray(parsed.sessions) ? parsed.sessions : [];
-      } catch (e) { sessions = []; }
+      try { parsed = JSON.parse(row.data) || {}; } catch (e) { parsed = {}; }
     }
+    const sessions = Array.isArray(parsed.sessions) ? parsed.sessions : [];
+    const tz = parsed.setup && parsed.setup.timezone;
+    const local = reminderLocalParts(when, tz);
+    const weekdays = preferredReminderWeekdays(parsed.personalize);
+    if (!weekdays.includes(local.weekday)) { result.skipped += 1; continue; }
+    if (local.hour !== 18) { result.skipped += 1; continue; }
+    if (user.reminder_last_sent_date === local.dateKey) { result.skipped += 1; continue; }
     const trainedToday = sessions.some((s) => {
       const t = Date.parse((s && (s.date || s.completedAt)) || '');
-      return Number.isFinite(t) && t >= dayStartMs;
+      return Number.isFinite(t) && reminderLocalParts(new Date(t), tz).dateKey === local.dateKey;
     });
     if (trainedToday) { result.skipped += 1; continue; }
     const token = await unsubscribeToken(env, user.id);
@@ -1306,8 +1364,10 @@ async function sendTrainingReminders(env) {
     const workoutUrl = `${String(env.APP_URL || 'https://app.wiastro.com').replace(/\/+$/, '')}/app/workout?source=plan`;
     const sent = await sendEmail(env, { to: user.email, ...reminderMessage(user.name, workoutUrl, unsubscribeUrl) });
     await trackEmail(env, 'reminder', sent);
-    if (sent.delivered) result.sent += 1;
-    else result.failed += 1;
+    if (sent.delivered) {
+      result.sent += 1;
+      await env.DB.prepare('UPDATE users SET reminder_last_sent_date = ? WHERE id = ?').bind(local.dateKey, user.id).run();
+    } else result.failed += 1;
   }
   await recordOp(env, {
     kind: 'reminders', level: result.failed ? 'warn' : 'info', route: 'scheduled',
@@ -1445,10 +1505,12 @@ async function cleanupOperationalData(env) {
 // Optional daily error digest for the owner. Sends only when OPS_ALERT_EMAIL and
 // RESEND_API_KEY are set on production, and only for error events newer than the
 // last sent digest. The message contains counts and sanitized routes only.
-async function sendOpsAlert(env) {
+async function sendOpsAlert(env, scheduledTime = Date.now()) {
   if (env.ENVIRONMENT !== 'production' || !env.OPS_ALERT_EMAIL || !env.RESEND_API_KEY) return { sent: false, errors: 0 };
+  // The cron runs hourly for local-time reminders. Keep the digest daily at 19:00 UTC.
+  if (new Date(scheduledTime).getUTCHours() !== 19) return { sent: false, errors: 0, reason: 'not-digest-hour' };
   const last = await env.DB.prepare("SELECT MAX(created_at) AS at FROM ops_events WHERE kind = 'alert' AND route = 'scheduled'").first();
-  const since = (last && last.at) || new Date(Date.now() - 86400000).toISOString();
+  const since = (last && last.at) || new Date(scheduledTime - 86400000).toISOString();
   const rows = await env.DB.prepare(
     "SELECT kind, route, COUNT(*) AS c FROM ops_events WHERE level = 'error' AND created_at > ? GROUP BY kind, route ORDER BY c DESC LIMIT 15"
   ).bind(since).all();
@@ -1470,17 +1532,18 @@ async function sendOpsAlert(env) {
 }
 
 async function scheduled(event, env, ctx) {
+  const scheduledTime = event && Number.isFinite(Number(event.scheduledTime)) ? Number(event.scheduledTime) : Date.now();
   const task = (async () => {
     try {
       await cleanupOperationalData(env);
     } catch (err) {
       console.error(JSON.stringify({ cleanup: 'failed', message: sanitizeText((err && err.message) || 'error', 200) }));
     }
-    const reminders = await sendTrainingReminders(env).catch((err) => {
+    const reminders = await sendTrainingReminders(env, scheduledTime).catch((err) => {
       console.error(JSON.stringify({ reminders: 'failed', message: sanitizeText((err && err.message) || 'error', 200) }));
       return { error: true };
     });
-    await sendOpsAlert(env).catch((err) => {
+    await sendOpsAlert(env, scheduledTime).catch((err) => {
       console.error(JSON.stringify({ alert: 'failed', message: sanitizeText((err && err.message) || 'error', 200) }));
     });
     return reminders;

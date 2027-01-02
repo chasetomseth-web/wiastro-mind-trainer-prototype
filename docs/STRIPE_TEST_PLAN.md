@@ -1,34 +1,22 @@
 # Stripe test-mode validation plan
 
-Status: **run against real Stripe test mode on 26 December 2026; regression rerun on 27 December 2026 after the declined-checkout fix** — all 20 rows passed on both runs (rows 6 and 20 with notes) and results are in `docs/phase11-evidence/stripe-test-matrix.md`. The declined-checkout defect (a free user got 409 on a new checkout and 502 on account deletion while an `incomplete` subscription/Checkout Session remained) was fixed in commit `ef4fa3e`, deployed as Worker `e974e8e8-d2a0-400c-9976-bab191efc3ba`, and verified in the rerun. Live payments remain off and all test Worker secrets were removed after the window (`/api/health`: `paymentsConfigured:false`, `paymentsEnabled:false`, `paymentsMode:"off"`). This document remains the repeatable 20-row procedure for future test windows (create a restricted `rk_test_...` key). Gate 1 in `docs/PHASE11_OWNER_CHECKLIST.md` is complete for test mode only; live payments still need Gate 8 approval. Current status: `LAUNCH_READINESS.md`.
+Status: **run against real Stripe test mode on 26 December 2026, regression rerun on 27 December 2026, and hosted Checkout verified on 1 January 2027** — all 20 rows passed on both matrix runs (rows 6 and 20 with notes), with evidence in `docs/phase11-evidence/stripe-test-matrix.md`. Since then the production Worker has live-mode Stripe secrets configured but live payments switched off; `/api/health` reports `paymentsConfigured:false`, `paymentsEnabled:false`, `paymentsMode:"live-blocked"`. Automated tests now cover all eleven live webhook events including refund retry, async payment failure and subscription creation. Gate 1 in `docs/PHASE11_OWNER_CHECKLIST.md` remains complete for test mode only; live payments still need Gate 8 approval. Current status: `LAUNCH_READINESS.md`.
 
 ## Exact configuration steps (owner action)
 
-Recommended target: the **production Worker** (`wiastro-api-prod`) and `https://app.wiastro.com` for a short window with **test keys only**. Production has 0 real users today, and a test key (`sk_test_...`) cannot take real money. The dev Worker is not recommended: it still runs older Phase 3 code and its `APP_URL` is `http://localhost:3000`, so Checkout return links would not work. In all cases use test keys only, leave `ALLOW_LIVE_PAYMENTS` unset, and remove `PAYMENTS_ENABLED` and the test secrets immediately after.
+Recommended target: an **isolated test Worker** with its own test D1 database and Stripe test-mode webhook endpoint, using a test key (`sk_test_...` or `rk_test_...`) and test prices. Do not replace production credentials. Production currently has live Stripe secrets, so the previous practice of temporarily swapping secrets on `wiastro-api-prod` is no longer routine and requires explicit owner approval. If no isolated test Worker is available, stop and document the missing environment; do not disable production Stripe configuration to run these tests. In all cases leave `ALLOW_LIVE_PAYMENTS` unset.
 
 1. In Stripe, switch the dashboard to **Test mode**. Go to **Product catalog → Add product** and create `WIASTRO Premium` with two recurring prices:
    - Monthly: **$7.99 USD**, billing period every month. Copy the price id (`price_...`).
    - Yearly: **$59.00 USD**, billing period every year. Copy the price id (`price_...`).
-2. Create the webhook endpoint: **Developers → Webhooks → Add endpoint**. Production URL for the test window:
-   `https://wiastro-api-prod.chasetomseth.workers.dev/api/billing/webhook`
-   (dev would be `https://wiastro-api.chasetomseth.workers.dev/api/billing/webhook`).
-   Select events: `checkout.session.completed`, `customer.subscription.created`, `customer.subscription.updated`, `customer.subscription.deleted`, `invoice.paid`, `invoice.payment_failed`, `charge.refunded`. Copy the signing secret (`whsec_...`).
+2. Create or choose a webhook endpoint in **Test mode**: **Developers → Webhooks → Add endpoint**. Point it at the isolated test Worker's `/api/billing/webhook` URL (for example a dedicated `wiastro-api-test` deployment). Do not repoint the production live endpoint. Select all eleven events: `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `checkout.session.async_payment_failed`, `customer.subscription.created`, `customer.subscription.updated`, `customer.subscription.deleted`, `invoice.paid`, `invoice.payment_failed`, `charge.refunded`, `charge.dispute.created`, `radar.early_fraud_warning.created`. Copy the signing secret (`whsec_...`).
 3. In Stripe **Developers → API keys**, copy the test secret key (`sk_test_...`). Do not use a live key.
-4. Save the values as Cloudflare Worker secrets/variables. Never paste them into chat, a file in the repo or documentation. Run from the repo root and let the shell read each value from your environment or a password manager:
-
-   ```sh
-   printf '%s' "$STRIPE_SECRET_KEY" | npx wrangler secret put STRIPE_SECRET_KEY -c worker/wrangler.toml --env production
-   printf '%s' "$STRIPE_WEBHOOK_SECRET" | npx wrangler secret put STRIPE_WEBHOOK_SECRET -c worker/wrangler.toml --env production
-   printf '%s' "$STRIPE_PRICE_MONTHLY" | npx wrangler secret put STRIPE_PRICE_MONTHLY -c worker/wrangler.toml --env production
-   printf '%s' "$STRIPE_PRICE_YEARLY" | npx wrangler secret put STRIPE_PRICE_YEARLY -c worker/wrangler.toml --env production
-   ```
-
-   From Freebuff, save the same five names in **Settings → Project settings → Secrets** and tell the assistant they are saved; the assistant applies them with these commands and never prints the values. For the price ids, the Cloudflare dashboard → Worker → Settings → Variables and Secrets is also fine. Never paste a value into chat or a file.
-5. Open checkouts for the test window only: set `PAYMENTS_ENABLED=true` on the production Worker (Cloudflare dashboard → Worker → Settings → Variables and Secrets, or `printf '%s' true | npx wrangler secret put PAYMENTS_ENABLED -c worker/wrangler.toml --env production`). Leave `ALLOW_LIVE_PAYMENTS` unset.
-6. Check the mode: `curl -sS https://wiastro-api-prod.chasetomseth.workers.dev/api/health` should show `paymentsConfigured:true`, `paymentsEnabled:true`, `paymentsMode:"test"`. If it shows anything else (especially `live` or `live-blocked`), stop and remove the keys.
-7. No preview build is needed when testing on production: `https://app.wiastro.com` already talks to `wiastro-api-prod`. Use Stripe test cards: `4242 4242 4242 4242` (success), `4000 0000 0000 3220` (3D Secure), `4000 0000 0000 0341` (declined renewal with a test clock). Use any future expiry date, any CVC and any postal code.
-8. Run the manual test matrix below and keep notes of the Stripe event ids and `billing_events` rows. The assistant runs the matrix once the secrets are saved and reports each row.
-9. Close checkouts when done: remove `PAYMENTS_ENABLED` (`npx wrangler secret delete PAYMENTS_ENABLED -c worker/wrangler.toml --env production`, or remove the variable in the dashboard). Remove the test secrets (`wrangler secret delete ...`) if test mode is no longer needed. Delete test accounts in the app and confirm `/api/health` shows payments off again. Never set live keys or `ALLOW_LIVE_PAYMENTS` without separate explicit owner approval.
+4. Save the test values as secrets/vars on the **isolated test Worker** only. Never paste them into chat, a file in the repo or documentation, and never overwrite secrets on `wiastro-api-prod` for a test.
+5. Set `PAYMENTS_ENABLED=true` on the isolated test Worker only. Leave `ALLOW_LIVE_PAYMENTS` unset everywhere.
+6. Check the isolated Worker: `curl -sS <isolated-worker-url>/api/health` should show `paymentsConfigured:true`, `paymentsEnabled:true`, `paymentsMode:"test"`. If it shows `live` or `live-blocked`, stop and correct the test environment.
+7. Test with a frontend build pointed at the isolated test Worker (`VITE_API_URL=<isolated-worker-url>`) or direct API calls. Use Stripe test cards: `4242 4242 4242 4242` (success), `4000 0000 0000 3220` (3D Secure), `4000 0000 0000 0341` (declined renewal with a test clock). Use any future expiry date, any CVC and any postal code.
+8. Run the manual test matrix below and keep notes of the Stripe event ids and `billing_events` rows. Use only test accounts in the isolated environment.
+9. Close checkouts when done: remove `PAYMENTS_ENABLED` on the isolated test Worker and delete its test accounts. Production stays `live-blocked` throughout. Never set live keys or `ALLOW_LIVE_PAYMENTS` without separate explicit owner approval.
 
 ## Credentials needed (Worker secrets/vars)
 
@@ -75,14 +63,13 @@ Webhook endpoint: `POST https://wiastro-api-prod.chasetomseth.workers.dev/api/bi
 
 - Check mode: `curl -sS https://wiastro-api-prod.chasetomseth.workers.dev/api/health` → expect `paymentsMode":"test"` and `paymentsEnabled":true` only during test-mode validation.
 - After validation, remove `PAYMENTS_ENABLED` (or set false) so checkout closes again until launch approval.
-- Apply migration `0004_billing_event_order.sql` before deploying the Worker that writes `stripe_events.event_created` and `subject_id`.
+- Apply all migrations through `0007_reminder_schedule.sql` before deploying the current Worker.
 
 ## What needs owner action
 
-1. Create Stripe test products/prices that match $7.99/month and $59/year, or confirm the test price ids.
-2. Add the five values above to the production Worker for the short test window (test keys only; remove `PAYMENTS_ENABLED` and the test secrets after). Do not send them in chat; save them with the steps in "Exact configuration steps" (Freebuff → Settings → Project settings → Secrets is the recommended way).
-3. Create the test-mode webhook endpoint and save its signing secret as `STRIPE_WEBHOOK_SECRET`.
-4. Agree a short window to run the matrix on production with test keys only (recommended; production has 0 real users and test keys cannot take real money).
-5. After the matrix passes, give explicit approval before any live key or `ALLOW_LIVE_PAYMENTS=true` is set. Until then payments stay disabled.
+1. Provide or approve a dedicated isolated test Worker (for example `wiastro-api-test`), its own test D1 database and a test-mode webhook endpoint. The current Stripe test account has matching WIASTRO test prices, but no separate WiAstro test Worker/webhook exists yet.
+2. Save the test values on that isolated Worker only. Do not replace production secrets; production stays `live-blocked`.
+3. Run the matrix against the isolated environment with test accounts only.
+4. After the matrix passes, give separate explicit approval before any live payment activation or `ALLOW_LIVE_PAYMENTS=true`. Until then payments stay disabled.
 
-No live key, no `ALLOW_LIVE_PAYMENTS=true`, and no real charge will be made during this validation.
+No live payment activation, no `ALLOW_LIVE_PAYMENTS=true`, and no real charge is part of this validation.

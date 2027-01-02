@@ -139,6 +139,17 @@ describe('trophies', () => {
   });
 });
 
+describe('profile card collection', () => {
+  it('has 24 cards and every card has an attainable training unlock rule', () => {
+    expect(data.PROFILE_CARDS).toHaveLength(24);
+    for (const card of data.PROFILE_CARDS) {
+      expect(['sessions', 'streak', 'domain-sessions']).toContain(card.unlock.type);
+      expect(card.unlock.threshold).toBeGreaterThanOrEqual(1);
+      expect(card.need.length).toBeGreaterThan(8);
+    }
+  });
+});
+
 describe('exercise library data', () => {
   it('has 126 exercises with unique slugs and names across 12 skills', () => {
     expect(data.GAMES).toHaveLength(126);

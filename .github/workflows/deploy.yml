@@ -25,7 +25,7 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci --no-audit --no-fund
-      - run: npx playwright install --with-deps chromium
+      - run: npx playwright install --with-deps chromium firefox
       - name: Prepare local D1 database
         run: npm run db:migrate:dev
       - name: Unit and API tests
@@ -34,6 +34,8 @@ jobs:
         run: npm run build
       - name: End-to-end browser tests (desktop and mobile)
         run: npm run test:e2e
+      - name: Firefox browser checks (critical flows)
+        run: node e2e/run-firefox.mjs e2e/accounts.spec.js e2e/onboarding.spec.js e2e/phase3.spec.js e2e/completion.spec.js
       - name: Upload Playwright report on failure
         if: failure()
         uses: actions/upload-artifact@v4

@@ -4,6 +4,7 @@ import {
   baseLevel, skillProfile, speedProfile, consistencyProfile, fatigueProfile,
   rankSkillsPersonalized, recommendDifficulty, recommendExercises, nextSessionSuggestions,
   reassessmentStatus, chooseExerciseForSkill, RETEST_INTERVAL_DAYS,
+  trainingPreferences, motivationSkillBonus, motivationGameBoost, preferenceSummary,
 } from './personalization.js';
 
 const NOW = new Date('2026-12-24T10:00:00Z');
@@ -120,6 +121,45 @@ describe('ranking and goals', () => {
     const ranked = rankSkillsPersonalized(baseData(), NOW);
     for (const r of ranked) expect(r.parts.exposure).toBe(0.2);
     expect(ranked[0].priority).toBeGreaterThan(0);
+  });
+});
+
+describe('Personalize answers beyond exercise chips', () => {
+  it('turns sleep, movement, days, weekdays and motivation answers into plain preferences', () => {
+    const p = trainingPreferences({
+      sleep: '5-6 hours', movement: 'Rarely or never', days: '3 days a week',
+      motivation: 'Competition — scores, rankings and challenges',
+    });
+    expect(p.pace).toBe('lighter');
+    expect(p.daysPerWeek).toBe(3);
+    expect(p.weekdays).toEqual(['mon', 'wed', 'fri']);
+    expect(p.motivation).toBe('competition');
+    expect(preferenceSummary(p)).toContain('3 training days a week');
+    expect(preferenceSummary(p)).toContain('shorter sessions');
+    expect(preferenceSummary(p)).toContain('active challenge drills come first');
+
+    const explicit = trainingPreferences({ weekdays: ['fri', 'mon'] });
+    expect(explicit.weekdays).toEqual(['mon', 'fri']);
+    expect(trainingPreferences({}).weekdays).toHaveLength(7);
+    expect(trainingPreferences({ sleep: '7-8 hours', movement: 'Daily or almost daily' }).pace).toBe('standard');
+  });
+
+  it('adds a small motivation bonus to skill and exercise choice without replacing the existing signals', () => {
+    const prefs = trainingPreferences({ motivation: 'Competition — scores, rankings and challenges' });
+    const attentionRow = { id: 'attention', sessions: 1, trend: null, recentAccuracy: 0.7 };
+    expect(motivationSkillBonus(prefs, attentionRow)).toBe(0.12);
+    expect(motivationSkillBonus(prefs, { ...attentionRow, id: 'spatial-reasoning' })).toBe(0);
+    expect(motivationGameBoost(prefs, GAME_MAP['target-tracker'])).toBe(1.5);
+    expect(motivationGameBoost(prefs, GAME_MAP['spatial-rotation'])).toBe(0);
+
+    const ranked = rankSkillsPersonalized(baseData({ personalize: { motivation: 'Progress — charts, streaks and milestones' } }), NOW);
+    const untrained = ranked.find((r) => r.sessions === 0);
+    expect(untrained.parts.motivation).toBe(0);
+    const trainedRank = rankSkillsPersonalized(baseData({
+      sessions: [ses('mental-math', { correct: 9, date: daysAgo(1) }), ses('mental-math', { correct: 9, date: daysAgo(2) })],
+      personalize: { motivation: 'Progress — charts, streaks and milestones' },
+    }), NOW).find((r) => r.id === 'number-skills');
+    expect(trainedRank.parts.motivation).toBeGreaterThan(0);
   });
 });
 

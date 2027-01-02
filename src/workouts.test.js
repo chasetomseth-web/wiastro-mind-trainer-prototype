@@ -75,6 +75,25 @@ describe('daily workout builder', () => {
     expect(buildDailyWorkout(baseData({ settings: { sessionLength: 30 } }), NOW).steps).toHaveLength(6);
   });
 
+  it('uses sleep/movement and preferred weekly days to adjust the daily workout size', () => {
+    const standard = buildDailyWorkout(baseData({ settings: { dailyGoal: 20, sessionLength: 15 } }), NOW);
+    const lighter = buildDailyWorkout(baseData({
+      settings: { dailyGoal: 20, sessionLength: 15 },
+      personalize: { sleep: '4 hours or less', movement: 'A few times per week' },
+    }), NOW);
+    expect(standard.targetSteps).toBe(6);
+    expect(lighter.targetSteps).toBe(5);
+    expect(lighter.steps.length).toBeLessThan(standard.steps.length);
+
+    const shortStandard = buildDailyWorkout(baseData({ settings: { dailyGoal: 20, sessionLength: 3 } }), NOW);
+    const threeDays = buildDailyWorkout(baseData({
+      settings: { dailyGoal: 20, sessionLength: 3 },
+      personalize: { days: '3 days a week' },
+    }), NOW);
+    expect(shortStandard.targetSteps).toBe(3);
+    expect(threeDays.targetSteps).toBe(4);
+  });
+
   it('puts a weak skill in the set and picks an exercise not already played today', () => {
     const attentionGames = GAMES.filter((g) => g.skill === 'attention');
     const avoid = 'go-no-go';

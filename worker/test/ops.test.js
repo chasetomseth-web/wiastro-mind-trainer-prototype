@@ -376,9 +376,10 @@ describe('reminder preference, scheduled reminders and unsubscribe', () => {
     }
     // A, B and C are verified. D is not.
     await env.DB.prepare('UPDATE users SET email_verified = 1 WHERE email IN (?, ?, ?)').bind(a.email, b.email, c.email).run();
+    const at = Date.parse('2027-01-02T18:00:00.000Z');
     // B already trained today.
     const put = await call(dev, 'PUT', '/api/data', {
-      body: { data: { sessions: [{ date: new Date().toISOString(), gameSlug: 'mental-math', skill: 'number-skills', accuracy: 0.8, minutes: 2, score: 100 }] }, version: 0 },
+      body: { data: { sessions: [{ date: new Date(at).toISOString(), gameSlug: 'mental-math', skill: 'number-skills', accuracy: 0.8, minutes: 2, score: 100 }] }, version: 0 },
       headers: { Cookie: b.cookie },
     });
     expect(put.status).toBe(200);
@@ -392,7 +393,7 @@ describe('reminder preference, scheduled reminders and unsubscribe', () => {
 
     const prod = prodEnv();
     const waits = [];
-    const ret = worker.scheduled({ cron: '0 19 * * *', scheduledTime: Date.now() }, prod, { waitUntil: (p) => waits.push(p) });
+    const ret = worker.scheduled({ cron: '0 * * * *', scheduledTime: at }, prod, { waitUntil: (p) => waits.push(p) });
     await Promise.all([ret, ...waits]);
 
     expect(outbox).toHaveLength(1);
@@ -428,13 +429,64 @@ describe('reminder preference, scheduled reminders and unsubscribe', () => {
     expect(bad.data).toContain('Link not valid');
 
     // A second run sends nothing: A opted out, B trained today, C and D never opted in / verified.
-    await worker.scheduled({ cron: '0 19 * * *', scheduledTime: Date.now() }, prod, { waitUntil: () => {} });
+    await worker.scheduled({ cron: '0 * * * *', scheduledTime: at }, prod, { waitUntil: () => {} });
     expect(outbox).toHaveLength(1);
+  });
+
+  it('schedules reminders at 18:00 local time with DST, preferred days and one send per local day', async () => {
+    const dev = devEnv();
+    const la = await newUser(dev, 'la-remind@example.com', 'LA Trainer');
+    const tokyo = await newUser(dev, 'tokyo-remind@example.com', 'Tokyo Trainer');
+    const derived = await newUser(dev, 'derived-remind@example.com', 'Derived Trainer');
+    for (const u of [la, tokyo, derived]) {
+      expect((await call(dev, 'PATCH', '/api/account', { body: { reminders: true }, headers: { Cookie: u.cookie } })).status).toBe(200);
+    }
+    await env.DB.prepare('UPDATE users SET email_verified = 1 WHERE email IN (?, ?, ?)').bind(la.email, tokyo.email, derived.email).run();
+    expect((await call(dev, 'PUT', '/api/data', { body: { data: { setup: { timezone: 'Pacific — Los Angeles' }, personalize: {} }, version: 0 }, headers: { Cookie: la.cookie } })).status).toBe(200);
+    expect((await call(dev, 'PUT', '/api/data', { body: { data: { setup: { timezone: 'Japan — Tokyo' }, personalize: { weekdays: ['mon', 'wed', 'fri'] } }, version: 0 }, headers: { Cookie: tokyo.cookie } })).status).toBe(200);
+    expect((await call(dev, 'PUT', '/api/data', { body: { data: { setup: { timezone: 'UTC' }, personalize: { days: '3 days a week' } }, version: 0 }, headers: { Cookie: derived.cookie } })).status).toBe(200);
+
+    const outbox = [];
+    vi.stubGlobal('fetch', vi.fn(async (url, opts) => {
+      if (url !== 'https://api.resend.com/emails') return new Response('wrong url', { status: 500 });
+      outbox.push(JSON.parse(opts.body));
+      return new Response(JSON.stringify({ id: 'email_' + outbox.length }), { status: 200 });
+    }));
+    const prod = prodEnv();
+    const run = async (iso) => {
+      const waits = [];
+      const ret = worker.scheduled({ cron: '0 * * * *', scheduledTime: Date.parse(iso) }, prod, { waitUntil: (p) => waits.push(p) });
+      await Promise.all([ret, ...waits]);
+    };
+
+    // Monday 18 Jan 2027 in Los Angeles (PST, UTC-8) is 02:00 UTC Tuesday.
+    await run('2027-01-19T01:00:00Z'); // 17:00 PST: too early
+    expect(outbox).toHaveLength(0);
+    await run('2027-01-19T02:00:00Z'); // 18:00 PST: LA sends
+    expect(outbox.map((m) => m.to)).toEqual([[la.email]]);
+    await run('2027-01-19T02:00:00Z'); // same local date: no duplicate
+    expect(outbox).toHaveLength(1);
+    await run('2027-07-20T01:00:00Z'); // 18:00 PDT (UTC-7): LA sends in summer
+    expect(outbox.map((m) => m.to)).toEqual([[la.email], [la.email]]);
+
+    // Tokyo Monday 18 Jan 2027 18:00 is 09:00 UTC.
+    await run('2027-01-18T09:00:00Z'); // Tokyo sends on Monday
+    expect(outbox.map((m) => m.to)).toEqual([[la.email], [la.email], [tokyo.email]]);
+    await run('2027-01-18T09:00:00Z'); // no duplicate
+    expect(outbox).toHaveLength(3);
+    await run('2027-01-18T18:00:00Z'); // UTC derived user sends on Monday
+    expect(outbox.map((m) => m.to)).toEqual([[la.email], [la.email], [tokyo.email], [derived.email]]);
+    await run('2027-01-19T09:00:00Z'); // Tokyo Tuesday is not a preferred day
+    await run('2027-01-19T18:00:00Z'); // UTC derived user Tuesday is not a derived 3-day
+    expect(outbox).toHaveLength(4);
   });
 
   it('emails one production error digest to OPS_ALERT_EMAIL only when new errors exist', async () => {
     const e = devEnv();
+    const digestTime = new Date();
+    digestTime.setUTCHours(19, 0, 0, 0);
     await env.DB.prepare("INSERT INTO ops_events (kind, level, route, message, created_at) VALUES ('api', 'error', 'PUT /api/data', 'sanitized failure', ?)").bind(new Date().toISOString()).run();
+    await new Promise((resolve) => setTimeout(resolve, 5));
     const outbox = [];
     vi.stubGlobal('fetch', vi.fn(async (url, opts) => {
       if (url !== 'https://api.resend.com/emails') return new Response('wrong url', { status: 500 });
@@ -443,11 +495,11 @@ describe('reminder preference, scheduled reminders and unsubscribe', () => {
     }));
 
     // No alert address set: nothing is sent.
-    await worker.scheduled({ cron: '0 19 * * *', scheduledTime: Date.now() }, prodEnv(), { waitUntil: () => {} });
+    await worker.scheduled({ cron: '0 * * * *', scheduledTime: digestTime.getTime() }, prodEnv(), { waitUntil: () => {} });
     expect(outbox).toHaveLength(0);
 
     const prod = prodEnv({ OPS_ALERT_EMAIL: 'owner-ops@example.com' });
-    await worker.scheduled({ cron: '0 19 * * *', scheduledTime: Date.now() }, prod, { waitUntil: () => {} });
+    await worker.scheduled({ cron: '0 * * * *', scheduledTime: digestTime.getTime() }, prod, { waitUntil: () => {} });
     expect(outbox).toHaveLength(1);
     expect(outbox[0].to).toEqual(['owner-ops@example.com']);
     expect(outbox[0].subject).toMatch(/WIASTRO production error digest \(1 new\)/);
@@ -455,7 +507,7 @@ describe('reminder preference, scheduled reminders and unsubscribe', () => {
     expect(outbox[0].text).not.toContain('@example.com');
 
     // A second run with no newer errors sends nothing.
-    await worker.scheduled({ cron: '0 19 * * *', scheduledTime: Date.now() }, prod, { waitUntil: () => {} });
+    await worker.scheduled({ cron: '0 * * * *', scheduledTime: digestTime.getTime() }, prod, { waitUntil: () => {} });
     expect(outbox).toHaveLength(1);
   });
 

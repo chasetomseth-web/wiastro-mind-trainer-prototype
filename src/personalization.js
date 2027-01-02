@@ -5,7 +5,7 @@
 // heuristic that decides what to practice next; none of them is a clinical,
 // IQ or brain-age score. The full explanation lives in docs/PERSONALIZATION.md.
 
-import { GAMES, GAME_MAP, SKILLS, SKILL_MAP } from './data.js';
+import { GAMES, GAME_MAP, SKILLS, SKILL_MAP, CHALLENGES } from './data.js';
 
 export const DEFAULT_START_LEVEL = 3;
 export const MAX_LEVEL = 10;
@@ -16,6 +16,89 @@ export const FATIGUE_SESSIONS_MODERATE = 4;
 export const FATIGUE_SESSIONS_HIGH = 8;
 export const FATIGUE_MINUTES_MODERATE = 30;
 export const FATIGUE_MINUTES_HIGH = 60;
+
+// Personalize answers are used as small, explainable preference adjustments.
+// They never claim a medical or cognitive outcome.
+export const WEEKDAY_OPTIONS = [
+  { key: 'mon', label: 'Mon' }, { key: 'tue', label: 'Tue' }, { key: 'wed', label: 'Wed' },
+  { key: 'thu', label: 'Thu' }, { key: 'fri', label: 'Fri' }, { key: 'sat', label: 'Sat' },
+  { key: 'sun', label: 'Sun' },
+];
+export const WEEKDAY_KEYS = WEEKDAY_OPTIONS.map((d) => d.key);
+const PREFERRED_DAYS = {
+  '3 days a week': 3, '4 days a week': 4, '5 days a week': 5, '6 days a week': 6, 'Every day': 7,
+};
+const CHALLENGE_SLUGS = new Set((CHALLENGES || []).filter((c) => c.active).map((c) => c.slug));
+const CHALLENGE_SKILLS = new Set((CHALLENGES || []).filter((c) => c.active).map((c) => GAME_MAP[c.slug] && GAME_MAP[c.slug].skill).filter(Boolean));
+
+function defaultWeekdays(daysPerWeek) {
+  if (daysPerWeek === 3) return ['mon', 'wed', 'fri'];
+  if (daysPerWeek === 4) return ['mon', 'tue', 'thu', 'sat'];
+  if (daysPerWeek === 5) return ['mon', 'tue', 'wed', 'thu', 'fri'];
+  if (daysPerWeek === 6) return ['mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
+  return [...WEEKDAY_KEYS];
+}
+
+// Turn Personalize answers into plain preference flags used by the plan, the
+// adaptive workout engine and reminder scheduling.
+export function trainingPreferences(personalize) {
+  const p = personalize || {};
+  const daysPerWeek = PREFERRED_DAYS[p.days] || null;
+  const picked = Array.isArray(p.weekdays) ? p.weekdays.filter((d) => WEEKDAY_KEYS.includes(d)) : [];
+  const weekdays = picked.length
+    ? WEEKDAY_KEYS.filter((d) => picked.includes(d))
+    : defaultWeekdays(daysPerWeek);
+  const sleep = String(p.sleep || '');
+  const movement = String(p.movement || '');
+  const lighter = ['4 hours or less', '5-6 hours'].includes(sleep)
+    || ['Once a week or less', 'Rarely or never'].includes(movement);
+  const rawMotivation = String(p.motivation || '');
+  const motivation = rawMotivation.startsWith('Competition') ? 'competition'
+    : rawMotivation.startsWith('Company') ? 'company'
+      : rawMotivation.startsWith('Progress') ? 'progress'
+        : rawMotivation.startsWith('Encouragement') ? 'encouragement'
+          : null;
+  return { daysPerWeek, weekdays, sleep, movement, pace: lighter ? 'lighter' : 'standard', motivation };
+}
+
+// Small skill-priority bonus from the motivation answer. The existing accuracy,
+// trend, goal and exposure terms stay dominant.
+export function motivationSkillBonus(prefs, row) {
+  if (!prefs || !prefs.motivation || !row) return 0;
+  if (prefs.motivation === 'competition') return CHALLENGE_SKILLS.has(row.id) ? 0.12 : 0;
+  if (prefs.motivation === 'company') return CHALLENGE_SKILLS.has(row.id) ? 0.08 : 0;
+  if (prefs.motivation === 'progress') {
+    let bonus = (row.sessions || 0) >= 2 ? 0.12 : 0;
+    if ((row.trend || 0) > 0.05) bonus += 0.06;
+    return bonus;
+  }
+  if (prefs.motivation === 'encouragement') {
+    if ((row.trend || 0) > 0.03) return 0.12;
+    return row.recentAccuracy !== null && row.recentAccuracy >= 0.6 ? 0.04 : 0;
+  }
+  return 0;
+}
+
+// Small exercise-choice bonus from the motivation answer.
+export function motivationGameBoost(prefs, game) {
+  if (!prefs || !prefs.motivation || !game) return 0;
+  if (!CHALLENGE_SLUGS.has(game.slug)) return 0;
+  if (prefs.motivation === 'competition') return 1.5;
+  if (prefs.motivation === 'company') return 0.8;
+  return 0;
+}
+
+export function preferenceSummary(prefs) {
+  if (!prefs) return '';
+  const bits = [];
+  if (prefs.daysPerWeek) bits.push(`${prefs.daysPerWeek} training day${prefs.daysPerWeek === 1 ? '' : 's'} a week`);
+  if (prefs.pace === 'lighter') bits.push('shorter sessions from your sleep and movement answers');
+  if (prefs.motivation === 'competition') bits.push('active challenge drills come first');
+  if (prefs.motivation === 'company') bits.push('shared challenge drills come first');
+  if (prefs.motivation === 'progress') bits.push('skills with a progress trend come first');
+  if (prefs.motivation === 'encouragement') bits.push('skills where you are improving come first');
+  return bits.length ? `Personalized: ${bits.join('; ')}.` : '';
+}
 
 const clamp = (n, lo, hi) => Math.min(hi, Math.max(lo, n));
 const pct = (x) => Math.round((x || 0) * 100) + '%';
@@ -284,6 +367,7 @@ export function fatigueProfile(data, now = new Date()) {
 export function rankSkillsPersonalized(data, now = new Date()) {
   const profiles = skillProfile(data, now);
   const focus = new Set((data && data.focus) || []);
+  const prefs = trainingPreferences(data && data.personalize);
   const rows = SKILLS.map((sk, i) => {
     const p = profiles[sk.id];
     const acc = p.recentAccuracy === null ? (p.accuracy === null ? 0.5 : p.accuracy) : p.recentAccuracy;
@@ -293,8 +377,9 @@ export function rankSkillsPersonalized(data, now = new Date()) {
     const trendScore = p.trend === null ? 0 : clamp(-p.trend, -0.3, 0.3) * 1.5;
     const goal = focus.has(sk.id) ? 0.45 : 0;
     const exposure = p.sessions === 0 ? 0.2 : p.sessions < 2 ? 0.1 : 0;
-    const priority = accGap + recency + trendScore + goal + exposure;
-    return { ...p, order: i, priority: Math.round(priority * 1000) / 1000, parts: { accGap, recency, trendScore, goal, exposure } };
+    const motivation = motivationSkillBonus(prefs, p);
+    const priority = accGap + recency + trendScore + goal + exposure + motivation;
+    return { ...p, order: i, priority: Math.round(priority * 1000) / 1000, parts: { accGap, recency, trendScore, goal, exposure, motivation } };
   });
   return rows.sort((a, b) => (b.priority - a.priority) || (a.order - b.order));
 }
@@ -322,6 +407,7 @@ export function chooseExerciseForSkill(skillId, data, ctx) {
   let candidates = GAMES.filter((g) => g.skill === skillId && !usedSlugs.has(g.slug) && !(triedSlugs && triedSlugs.has(g.slug)));
   if (!candidates.length) candidates = GAMES.filter((g) => g.skill === skillId && !usedSlugs.has(g.slug));
   if (!candidates.length) return null;
+  const prefs = trainingPreferences(data && data.personalize);
   const scored = candidates.map((g) => {
     const ex = exposure[g.slug] || { count: 0 };
     const last = Math.max(lastBySlug[g.slug] || 0, ex.last || 0);
@@ -334,6 +420,8 @@ export function chooseExerciseForSkill(skillId, data, ctx) {
     else score += Math.min(30, daysSince) * 0.05;
     score -= Math.min(10, ex.count) * 0.08;
     if (usedEngines.has(g.engine)) { score -= 2.5; notes.push('same game type as an earlier step'); }
+    const motivation = motivationGameBoost(prefs, g);
+    if (motivation) { score += motivation; notes.push('boosted by your motivation answer'); }
     score += hashString(`${dateKey}|${g.slug}`) * 0.9;
     return { g, score, playedToday, notes };
   });
@@ -459,6 +547,7 @@ export function recommendExercises(data, { count = 4, now = new Date(), excludeS
     usedSlugs.add(g.slug);
     usedEngines.add(g.engine);
   }
+  const prefs = trainingPreferences(data && data.personalize);
   return {
     date: dateKey,
     steps,
@@ -466,6 +555,8 @@ export function recommendExercises(data, { count = 4, now = new Date(), excludeS
     consistency,
     skippedSkills: skipped,
     goalSkills: (data && data.focus) || [],
+    preferences: prefs,
+    preferenceNote: preferenceSummary(prefs),
     summary: fatigue.level === 'high'
       ? 'Your training load is high today, so levels hold steady. Skills you have not practiced recently come first.'
       : 'Your set puts weak, falling and neglected skills first, adds your chosen goals, and spreads the work across different game types.',

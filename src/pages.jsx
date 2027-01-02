@@ -18,6 +18,7 @@ import { effectiveSessionMinutes, FREE_MAX_SESSION_MINUTES, PREMIUM_MAX_SESSION_
 import { buildAnalyticsReport, speedChangeText } from './analytics.js';
 import { compareSkillAssessments, previousAssessmentFor, skillAssessmentStatus, startingProfile, formatMs } from './skillAssessments.js';
 import { TZ_OPTIONS, TZ_DETECTED } from './extraPages.jsx';
+import { WEEKDAY_OPTIONS } from './personalization.js';
 
 const dayKey = (d) => { const x = new Date(d); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`; };
 const readTheme = () => { try { return localStorage.getItem('wiastro_theme') || 'light'; } catch (e) { return 'light'; } };
@@ -202,7 +203,7 @@ export function HomePage() {
           <div className="cardhead"><h2 id="baseline-prompt-title">Start with your baseline check</h2><span className="pill">About 3 minutes</span></div>
           <p className="muted">Three short games set your starting point and help shape your first training plan. You can skip it and train right away.</p>
           <div className="row gap wrap">
-            <Link className="btn primary sm" to="/app/fit-test">Start baseline check</Link>
+            <Link className="btn ghost sm" to="/app/fit-test">Start baseline check</Link>
             <button type="button" className="btn ghost sm" onClick={() => saveSetup({ baselineDismissed: true })}>Not now</button>
           </div>
         </section>
@@ -224,7 +225,7 @@ export function HomePage() {
           ) : (
             <>
               <div className="kicker">DAY CLOSED</div>
-              <h2>You finished all six items. Today is closed.</h2>
+              <h2>You finished all {plan.items.length} items. Today is closed.</h2>
               <p className="muted">A new plan is built tomorrow. You can still train more if you want.</p>
               <Link className="btn ghost sm" to="/app/train">Train more</Link>
             </>
@@ -271,7 +272,7 @@ export function TrainPage() {
   const { skillStats, summary } = derived;
   const weak = skillStats.length ? skillStats[0].id : 'number-skills';
   // The Personalize answers rank the drills; then the standing picks fill the strip.
-  const weights = personalizeWeights(data.personalize);
+  const weights = personalizeWeights(data.personalize, skillStats);
   const preferred = GAMES.slice()
     .map((g, i) => ({ g, w: prefScore(g, weights), i }))
     .filter((x) => x.w > 0)
@@ -1671,10 +1672,15 @@ export function CoachPage() {
 
 /* ================= Account ================= */
 export function AccountPage() {
-  const { user, isPremium, logout, derived, data, updateSettings, updateName, changePassword, deleteAccount, exportData, resendVerification, sync, emailConfigured, updateReminders, saveSetup } = useApp();
+  const { user, isPremium, logout, derived, data, updateSettings, updateName, changePassword, deleteAccount, exportData, resendVerification, sync, emailConfigured, updateReminders, saveSetup, savePersonalize } = useApp();
   const { startTour } = useTour();
   const nav = useNavigate();
   const settings = { dailyGoal: 20, sessionLength: 8, ...(data.settings || {}) };
+  const preferredWeekdays = Array.isArray(data.personalize && data.personalize.weekdays) ? data.personalize.weekdays : [];
+  const toggleWeekday = (key) => {
+    const next = preferredWeekdays.includes(key) ? preferredWeekdays.filter((d) => d !== key) : [...preferredWeekdays, key];
+    savePersonalize({ weekdays: WEEKDAY_OPTIONS.map((d) => d.key).filter((d) => next.includes(d)) });
+  };
   const currentTz = (data.setup && data.setup.timezone) || TZ_DETECTED;
   const tzList = [...new Set([TZ_DETECTED, currentTz, ...TZ_OPTIONS])];
   const maxLen = isPremium ? PREMIUM_MAX_SESSION_MINUTES : FREE_MAX_SESSION_MINUTES;
@@ -1849,6 +1855,15 @@ export function AccountPage() {
           <input type="checkbox" checked={!!user.remindersEnabled} disabled={remBusy || !emailConfigured} onChange={(e) => toggleReminders(e.target.checked)} aria-label="Email me a training reminder on days I have not trained" />
           <span>Email me a training reminder on days I have not trained yet</span>
         </label>
+        <div style={{ marginTop: 12 }}>
+          <p className="muted small" style={{ marginBottom: 6 }}>Preferred training days. Reminders are sent at 18:00 in your account time zone on these days, if you have not trained yet.</p>
+          <div className="chips">
+            {WEEKDAY_OPTIONS.map((d) => (
+              <button type="button" key={d.key} className={'chip' + (preferredWeekdays.includes(d.key) ? ' on' : '')} onClick={() => toggleWeekday(d.key)} aria-pressed={preferredWeekdays.includes(d.key)}>{d.label}</button>
+            ))}
+          </div>
+          {!preferredWeekdays.length && <p className="muted small">No days selected: reminders use the weekly pattern from your Personalize answers.</p>}
+        </div>
         {!emailConfigured && <p className="muted small">Email sending is not configured, so reminders cannot be sent.</p>}
         {remErr && <div className="error" role="alert">{remErr}</div>}
         {remMsg && <p className="muted small" role="status">{remMsg}</p>}

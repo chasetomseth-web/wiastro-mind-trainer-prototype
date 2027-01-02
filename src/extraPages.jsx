@@ -6,6 +6,7 @@ import { ENGINES, START_LEVEL, SESSION_TRIALS, shuffle } from './games.jsx';
 import { api, newRequestKey } from './api.js';
 import Icon from './Icon.jsx';
 import { FREE_FEATURES, PREMIUM_FEATURES, FREE_MAX_SESSION_MINUTES, PREMIUM_MAX_SESSION_MINUTES } from './entitlements.js';
+import { WEEKDAY_OPTIONS } from './personalization.js';
 
 /* Setup (/welcome), the fit test, the three timed tests, the report, personalize and premium use the live copy.
    Plan and reset pages still use wording written by us. */
@@ -201,12 +202,12 @@ export function PlanPage() {
   const pathOf = (item) => (item.type === 'learn' ? `/app/learn/${item.courseId}` : `/app/games/${item.slug}`);
   return (
     <div className="page">
-      <Head kicker="DAILY PLAN" title="Today's plan" sub="Six items: five drills and one lesson. The coach orders them from your numbers. Finishing all six closes the day." />
+      <Head kicker="DAILY PLAN" title="Today's plan" sub={`${plan.items.length} items: ${plan.items.filter((i) => i.type === 'drill').length} drills and one lesson. The coach orders them from your numbers. Finishing all items closes the day.`} />
       <div className="card">
         <div className="row between wrap"><span className="pill">{plan.doneCount} of {plan.items.length} done</span><span className="muted small">about {plan.totalMinutes} min in total · daily goal {plan.goal} min · session length {plan.slot} min</span></div>
         <div className="bar" style={{ margin: '10px 0' }}><div className="barfill" style={{ width: Math.round((plan.doneCount / Math.max(1, plan.items.length)) * 100) + '%' }} /></div>
         {plan.closed ? (
-          <div className="notice"><b>Day closed.</b> You finished all six items today. A new plan is built tomorrow. <Link to="/app/train">Train more anyway ›</Link></div>
+          <div className="notice"><b>Day closed.</b> You finished all {plan.items.length} items today. A new plan is built tomorrow. <Link to="/app/train">Train more anyway ›</Link></div>
         ) : (
           <p className="muted small">Items are in the order your coach set. Each item shows its reason and a status. <Link to="/app/account" className="link">Change settings ›</Link></p>
         )}
@@ -228,7 +229,8 @@ export function PlanPage() {
           })}
         </ol>
       </div>
-      <p className="muted small">Plan logic: five drills from your focus areas and weakest skills, plus your next unread lesson. Each reason uses your saved numbers from when today’s plan was built.</p>
+      {plan.note && <p className="muted small">{plan.note}</p>}
+      <p className="muted small">Plan logic: {plan.items.filter((i) => i.type === 'drill').length} drills from your focus areas and weakest skills, plus your next unread lesson. Each reason uses your saved numbers from when today’s plan was built.</p>
     </div>
   );
 }
@@ -264,6 +266,7 @@ export function PersonalizePage() {
     movement: saved.movement || '',
     reminder: !!saved.reminder,
     days: saved.days || '',
+    weekdays: Array.isArray(saved.weekdays) ? saved.weekdays : [],
   });
   const set = (patch) => setForm((f) => ({ ...f, ...patch }));
   const toggle = (key, value) => setForm((f) => ({ ...f, [key]: f[key].includes(value) ? f[key].filter((x) => x !== value) : [...f[key], value] }));
@@ -381,6 +384,13 @@ export function PersonalizePage() {
             <p className="muted">Short and regular beats long and occasional every time. Choose the number of days you can genuinely keep, not the number you wish you could.</p>
             {chips('days', P_DAYS, true)}
             <p className="muted small">Most people do best on four or five days.</p>
+            <h3 style={{ marginTop: 18, marginBottom: 6 }}>Which days usually suit you?</h3>
+            <p className="muted small">Reminders use these days. Pick none and we spread your days across the week.</p>
+            <div className="chips">
+              {WEEKDAY_OPTIONS.map((d) => (
+                <button type="button" key={d.key} className={'chip' + (form.weekdays.includes(d.key) ? ' on' : '')} onClick={() => toggle('weekdays', d.key)} aria-pressed={form.weekdays.includes(d.key)}>{d.label}</button>
+              ))}
+            </div>
           </>
         )}
 
