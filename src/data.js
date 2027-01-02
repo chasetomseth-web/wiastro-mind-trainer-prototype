@@ -890,7 +890,7 @@ const cardNeed = (u) => {
   if (u.type === 'sessions') return `Unlocks after ${u.threshold} training sessions`;
   if (u.type === 'streak') return `Unlocks with a ${u.threshold} day streak`;
   if (u.type === 'domain-sessions') return `Unlocks after ${u.threshold} sessions of ${u.skill.replace(/-/g, ' ')}`;
-  return 'A special card, awarded by the Wiastro team';
+  return 'A special card, awarded by the WiAstro team';
 };
 for (const card of PROFILE_CARDS) {
   card.unlock = CARD_UNLOCK[card.title] || { type: 'manual' };

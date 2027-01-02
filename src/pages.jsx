@@ -78,7 +78,7 @@ export function AppLayout() {
     <div className="shell">
       <a className="skip-link" href="#main-content">Skip to main content</a>
       <header className="topbar">
-        <Link to="/app" className="brandline small" aria-label="Wiastro MindTrainer home"><img className="logoimg" src={`${import.meta.env.BASE_URL}logo.webp`} alt="Wiastro MindTrainer logo" /><span className="brandcaps">WiAstro <em>MindTrainer</em></span></Link>
+        <Link to="/app" className="brandline small" aria-label="WiAstro MindTrainer home"><img className="logoimg" src={`${import.meta.env.BASE_URL}logo.webp`} alt="WiAstro MindTrainer logo" /><span className="brandcaps">WiAstro <em>MindTrainer</em></span></Link>
         <div className="topright">
           <div className="themebtns">
             <button className={theme === 'light' ? 'on' : ''} onClick={() => setTheme('light')} aria-label="Light theme">☀</button>

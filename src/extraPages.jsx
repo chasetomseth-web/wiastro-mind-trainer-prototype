@@ -173,7 +173,7 @@ export function WelcomePage() {
                 </button>
               ))}
             </div>
-            <div className="setup-next-note"><Icon name="play" size={16} /><span><strong>Next: your baseline check.</strong> Three short games set your starting point, then you start your first drill. You can skip it and train right away. Wiastro is a training tool, not a diagnosis.</span></div>
+            <div className="setup-next-note"><Icon name="play" size={16} /><span><strong>Next: your baseline check.</strong> Three short games set your starting point, then you start your first drill. You can skip it and train right away. WiAstro is a training tool, not a diagnosis.</span></div>
           </>
         )}
 
@@ -1401,7 +1401,7 @@ function SimpleAuthShell({ title, lead, children }) {
   return (
     <div className="authpage">
       <div className="authhero">
-        <div className="brandline"><img className="logoimg big" src={`${import.meta.env.BASE_URL}logo.webp`} alt="Wiastro Mind Trainer logo" /><span className="brandcaps">MIND TRAINER</span></div>
+        <div className="brandline"><img className="logoimg big" src={`${import.meta.env.BASE_URL}logo.webp`} alt="WiAstro Mind Trainer logo" /><span className="brandcaps">MIND TRAINER</span></div>
         <h1>{title}</h1>
         <p className="hero-lead">{lead}</p>
       </div>
