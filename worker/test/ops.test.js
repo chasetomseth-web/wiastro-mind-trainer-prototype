@@ -16,6 +16,7 @@ beforeEach(async () => {
   await env.DB.batch([
     env.DB.prepare('DELETE FROM ops_events'),
     env.DB.prepare('DELETE FROM billing_events'),
+    env.DB.prepare('DELETE FROM stripe_operations'),
     env.DB.prepare('DELETE FROM stripe_events'),
     env.DB.prepare('DELETE FROM user_data'),
     env.DB.prepare('DELETE FROM email_tokens'),
@@ -482,12 +483,14 @@ describe('reminder preference, scheduled reminders and unsubscribe', () => {
       env.DB.prepare('INSERT INTO rate_limits (key, count, reset_at) VALUES (?, ?, ?)').bind('live:1', 1, live),
       env.DB.prepare("INSERT INTO ops_events (kind, level, route, message, created_at) VALUES ('api', 'error', 'old', 'old error', ?)").bind(isoDaysAgo(91)),
       env.DB.prepare("INSERT INTO ops_events (kind, level, route, message, created_at) VALUES ('api', 'error', 'recent', 'recent error', ?)").bind(isoDaysAgo(10)),
+      env.DB.prepare("INSERT INTO stripe_operations (idempotency_key, operation, method, path, status, response_json, created_at, completed_at) VALUES ('old-op', 'create-customer', 'POST', '/customers', 'completed', '{\"email\":\"old@example.com\"}', ?, ?)").bind(isoDaysAgo(31), isoDaysAgo(31)),
     ]);
     await worker.scheduled({ cron: '0 19 * * *', scheduledTime: Date.now() }, e, { waitUntil: () => {} });
     const limits = await env.DB.prepare('SELECT key FROM rate_limits ORDER BY key').all();
     expect(limits.results.map((r) => r.key)).toEqual(['live:1']);
     const ops = await env.DB.prepare("SELECT route FROM ops_events WHERE kind = 'api' ORDER BY route").all();
     expect(ops.results.map((r) => r.route)).toEqual(['recent']);
+    expect((await env.DB.prepare('SELECT COUNT(*) AS n FROM stripe_operations').first()).n).toBe(0);
   });
 
   it('builds a plain reminder email with workout and unsubscribe links', () => {

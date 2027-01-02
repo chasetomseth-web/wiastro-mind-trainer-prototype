@@ -7,7 +7,9 @@ import { sendEmail, verifyEmailMessage, resetPasswordMessage, reminderMessage } 
 import {
   DISPLAY_PRICES, stripeMode, stripeConfigured, paymentsEnabled, verifyStripeSignature,
   createCustomer, createCheckoutSession, createPortalSession, retrieveSubscription, cancelSubscription,
-  expireOpenCheckoutSessions,
+  expireOpenCheckoutSessions, getStripeOperation, findPendingStripeOperationKey,
+  checkoutSessionParams, portalSessionParams, retrieveCheckoutSession, retrieveCharge, retrieveInvoice,
+  isStalePendingOperation, resetStaleStripeOperation, cleanupStripeOperations,
 } from './stripe.js';
 import { recordOp, trackEmail, sanitizeText, sanitizeRoute } from './ops.js';
 import { buildInsights } from './insights.js';
@@ -43,7 +45,7 @@ function corsHeaders(request, env) {
     'Access-Control-Allow-Origin': origin,
     'Access-Control-Allow-Credentials': 'true',
     'Access-Control-Allow-Methods': 'GET,POST,PUT,PATCH,DELETE,OPTIONS',
-    'Access-Control-Allow-Headers': 'Content-Type, Authorization',
+    'Access-Control-Allow-Headers': 'Content-Type, Authorization, Idempotency-Key',
     'Access-Control-Max-Age': '86400',
     Vary: 'Origin',
   };
@@ -426,6 +428,7 @@ async function deleteAccount(request, env) {
   }
   // Community, leaderboard, sessions and progress rows are removed with the account.
   await cleanupUserCommunity(env, user.id);
+  await env.DB.prepare('DELETE FROM stripe_operations WHERE user_id = ?').bind(user.id).run();
   await env.DB.prepare('DELETE FROM sessions WHERE user_id = ?').bind(user.id).run();
   await env.DB.prepare('DELETE FROM email_tokens WHERE user_id = ?').bind(user.id).run();
   await env.DB.prepare('DELETE FROM user_data WHERE user_id = ?').bind(user.id).run();
@@ -470,6 +473,22 @@ function billingConfig(env) {
     mode: stripeMode(env),
     display: DISPLAY_PRICES,
   };
+}
+
+function newOperationId() {
+  return typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+    ? crypto.randomUUID()
+    : `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+}
+
+function requestIdempotencyKey(request) {
+  const raw = request.headers.get('Idempotency-Key');
+  if (raw === null || raw === undefined || raw === '') return null;
+  const key = String(raw).trim();
+  if (key.length < 8 || key.length > 128 || !/^[A-Za-z0-9_.:-]+$/.test(key)) {
+    throw new HttpError(400, 'The Idempotency-Key header is not valid.');
+  }
+  return key;
 }
 
 async function billingEvent(env, eventType, userId, status) {
@@ -551,35 +570,74 @@ async function findBillingUser(env, { userId, customerId, subscriptionId }) {
   return null;
 }
 
-async function syncSubscription(env, sub, hints = {}) {
+function subscriptionPriceId(sub) {
+  const item = sub && sub.items && Array.isArray(sub.items.data) && sub.items.data[0];
+  return (item && item.price && item.price.id) || null;
+}
+
+function isAllowedSubscriptionPrice(sub, env) {
+  const priceId = subscriptionPriceId(sub);
+  return !!priceId && (priceId === env.STRIPE_PRICE_MONTHLY || priceId === env.STRIPE_PRICE_YEARLY);
+}
+
+function noUpdate(auditList = [], subject = null) {
+  return { update: null, audit: auditList, subject };
+}
+
+function audit(type, userId, status) {
+  return { type, userId: userId || null, status: String(status || 'unknown').slice(0, 120) };
+}
+
+// Build the subscription state change from a FRESH Stripe Subscription object.
+// The update is applied later with a compare-and-set on billing_state_version.
+async function prepareSubscriptionSync(env, sub, hints = {}) {
+  const subId = sub && sub.id ? String(sub.id) : null;
+  if (!subId) return noUpdate([audit('subscription.missing-id', null, 'ignored')]);
   const customerId = objectId(sub.customer) || hints.customerId || null;
-  const userIdHint = (sub.metadata && sub.metadata.user_id) || hints.userId || null;
-  const user = await findBillingUser(env, { userId: userIdHint, customerId, subscriptionId: sub.id });
+  const metaUserId = sub.metadata && sub.metadata.user_id ? String(sub.metadata.user_id) : null;
+  if (hints.userId && metaUserId && String(hints.userId) !== metaUserId) {
+    return noUpdate([audit('subscription.user-mismatch', null, 'rejected')], subId);
+  }
+  const userIdHint = hints.userId || metaUserId;
+  const user = await findBillingUser(env, { userId: userIdHint, customerId, subscriptionId: subId });
   if (!user) {
-    await billingEvent(env, 'subscription.unknown-user', null, hints.status || sub.status || 'unknown');
-    return null;
+    return noUpdate([audit('subscription.unknown-user', null, hints.status || sub.status || 'unknown')], subId);
+  }
+  if (user.stripe_customer_id && customerId && user.stripe_customer_id !== customerId) {
+    return noUpdate([audit('subscription.customer-mismatch', user.id, 'rejected')], subId);
   }
   const status = String(hints.status || sub.status || 'incomplete');
   // A late event for an older subscription must not overwrite a newer
   // subscription on the same account (for example after a checkout retry or
   // reactivation). Events for the current subscription still apply.
-  if (user.stripe_subscription_id && sub.id && user.stripe_subscription_id !== sub.id && ENDED_SUB_STATUSES.includes(status)) {
-    await billingEvent(env, 'subscription.stale-old', user.id, status);
-    return user.id;
+  const currentStatus = String(user.subscription_status || '');
+  const hasPaidCurrent = !!user.stripe_subscription_id && (
+    ACTIVE_SUB_STATUSES.includes(currentStatus) ||
+    (GRACE_SUB_STATUSES.includes(currentStatus) && user.plan === 'premium')
+  );
+  if (user.stripe_subscription_id && subId !== user.stripe_subscription_id && (hasPaidCurrent || ENDED_SUB_STATUSES.includes(status))) {
+    return noUpdate([audit('subscription.stale-old', user.id, status)], subId);
   }
-  const plan = planForStatus(status, user.plan);
+  const priceId = subscriptionPriceId(sub);
+  const allowedPrice = isAllowedSubscriptionPrice(sub, env);
+  const plan = allowedPrice ? planForStatus(status, user.plan) : 'free';
   const interval = subscriptionInterval(sub, env);
   const periodEnd = unixToIso(sub.current_period_end || (sub.items && sub.items.data && sub.items.data[0] && sub.items.data[0].current_period_end));
-  await env.DB.prepare(
-    `UPDATE users SET stripe_customer_id = COALESCE(stripe_customer_id, ?), stripe_subscription_id = ?,
-       subscription_status = ?, subscription_interval = COALESCE(?, subscription_interval),
-       current_period_end = ?, cancel_at_period_end = ?, plan = ?, updated_at = ? WHERE id = ?`
-  ).bind(
-    customerId, sub.id || user.stripe_subscription_id || null, status, interval, periodEnd,
-    sub.cancel_at_period_end ? 1 : 0, plan, now(), user.id
-  ).run();
-  await billingEvent(env, 'subscription.synced', user.id, status);
-  return user.id;
+  const audits = [];
+  if (!allowedPrice) audits.push(audit('subscription.invalid-price', user.id, priceId || 'missing'));
+  audits.push(audit('subscription.synced', user.id, status));
+  return {
+    subject: subId,
+    audit: audits,
+    update: {
+      userId: user.id,
+      expectedVersion: Number(user.billing_state_version || 0),
+      sql: `stripe_customer_id = COALESCE(stripe_customer_id, ?), stripe_subscription_id = ?,
+        subscription_status = ?, subscription_interval = COALESCE(?, subscription_interval),
+        current_period_end = ?, cancel_at_period_end = ?, plan = ?, updated_at = ?`,
+      binds: [customerId, subId, status, interval, periodEnd, sub.cancel_at_period_end ? 1 : 0, plan, now()],
+    },
+  };
 }
 
 async function createBillingCheckout(request, env) {
@@ -587,6 +645,7 @@ async function createBillingCheckout(request, env) {
   await rateLimit(request, env, 'checkout', 30, 3600);
   if (!paymentsEnabled(env)) throw new HttpError(503, 'Card payments are not open yet.', { code: 'payments_disabled' });
   const body = await readJson(request);
+  const clientKey = requestIdempotencyKey(request);
   const interval = body.interval === 'monthly' || body.interval === 'yearly' ? body.interval : null;
   if (!interval) throw new HttpError(400, 'Choose monthly or yearly billing.');
   const subStatus = String(user.subscription_status || '');
@@ -601,38 +660,70 @@ async function createBillingCheckout(request, env) {
     throw new HttpError(409, 'You already have an active Premium subscription. Manage it in the billing portal.');
   }
   try {
+    const hadCustomer = !!user.stripe_customer_id;
     let customerId = user.stripe_customer_id;
     if (!customerId) {
       const customer = await createCustomer(env, { email: user.email, name: user.name, userId: user.id });
       if (!customer || !customer.id) throw new Error('Stripe did not return a customer id.');
       customerId = customer.id;
       await env.DB.prepare('UPDATE users SET stripe_customer_id = ?, updated_at = ? WHERE id = ?').bind(customerId, now(), user.id).run();
-    } else {
-      // Keep at most one open Checkout Session per customer. Expire older ones
-      // so a stale tab or a fast double click cannot pay twice.
-      await expireOpenCheckoutSessions(env, customerId);
-    }
-    // Cancel an incomplete subscription left by a failed or abandoned Checkout
-    // after its sessions are closed, so the retry starts clean and cannot renew.
-    if (!hasPaidSubscription && user.stripe_subscription_id && user.plan !== 'premium' && !['canceled', 'incomplete_expired'].includes(subStatus)) {
-      await cancelSubscription(env, user.stripe_subscription_id);
-      await env.DB.prepare("UPDATE users SET stripe_subscription_id = NULL, subscription_status = NULL, subscription_interval = NULL, current_period_end = NULL, cancel_at_period_end = 0, updated_at = ? WHERE id = ? AND stripe_subscription_id = ?")
-        .bind(now(), user.id, user.stripe_subscription_id).run();
-      await billingEvent(env, 'checkout.stale-subscription-cleared', user.id, subStatus || 'unknown');
     }
     const priceId = interval === 'monthly' ? env.STRIPE_PRICE_MONTHLY : env.STRIPE_PRICE_YEARLY;
+    const successUrl = `${env.APP_URL}/premium/thank-you?session_id={CHECKOUT_SESSION_ID}`;
+    const cancelUrl = `${env.APP_URL}/premium`;
+    const stripeParams = checkoutSessionParams({ customerId, priceId, userId: user.id, successUrl, cancelUrl });
+
+    let operationKey = null;
+    let resuming = false;
+    if (clientKey) {
+      operationKey = `checkout:${user.id}:${clientKey}`;
+      let prior = await getStripeOperation(env, operationKey);
+      if (prior && prior.status === 'completed' && prior.response_json) {
+        const stored = JSON.parse(prior.response_json);
+        if (stored && stored.url) return json(request, env, { url: stored.url, id: stored.id || null });
+      }
+      if (prior && (prior.status === 'stale' || isStalePendingOperation(prior))) {
+        // Too old for Stripe's 24-hour cache. Clean up old sessions first, then
+        // start a fresh operation with the same client key after 25+ hours.
+        await resetStaleStripeOperation(env, operationKey);
+        prior = null;
+      }
+      resuming = !!prior;
+    } else {
+      operationKey = await findPendingStripeOperationKey(env, {
+        userId: user.id, operation: 'create-checkout-session', method: 'POST', path: '/checkout/sessions', params: stripeParams,
+      });
+      resuming = !!operationKey;
+    }
+
+    if (!resuming) {
+      if (hadCustomer) {
+        // Keep at most one open Checkout Session per customer. Expire older ones
+        // so a stale tab or a fast double click cannot pay twice.
+        await expireOpenCheckoutSessions(env, customerId);
+      }
+      // Cancel an incomplete subscription left by a failed or abandoned Checkout
+      // after its sessions are closed, so the retry starts clean and cannot renew.
+      if (!hasPaidSubscription && user.stripe_subscription_id && user.plan !== 'premium' && !['canceled', 'incomplete_expired'].includes(subStatus)) {
+        await cancelSubscription(env, user.stripe_subscription_id);
+        await env.DB.prepare("UPDATE users SET stripe_subscription_id = NULL, subscription_status = NULL, subscription_interval = NULL, current_period_end = NULL, cancel_at_period_end = 0, updated_at = ? WHERE id = ? AND stripe_subscription_id = ?")
+          .bind(now(), user.id, user.stripe_subscription_id).run();
+        await billingEvent(env, 'checkout.stale-subscription-cleared', user.id, subStatus || 'unknown');
+      }
+      if (!operationKey) operationKey = `checkout:${user.id}:${newOperationId()}`;
+    }
+
     const session = await createCheckoutSession(env, {
-      customerId,
-      priceId,
-      userId: user.id,
-      successUrl: `${env.APP_URL}/premium/thank-you?session_id={CHECKOUT_SESSION_ID}`,
-      cancelUrl: `${env.APP_URL}/premium`,
+      customerId, priceId, userId: user.id, successUrl, cancelUrl, operationKey,
     });
     if (!session || !session.url) throw new Error('Stripe did not return a checkout URL.');
     await billingEvent(env, 'checkout.created', user.id, interval);
     return json(request, env, { url: session.url, id: session.id || null });
   } catch (err) {
     if (err instanceof HttpError) throw err;
+    if (err.code === 'idempotency_mismatch') {
+      throw new HttpError(409, 'This checkout request was already used for a different plan. Reload and try again.');
+    }
     console.error(JSON.stringify({ billing: 'checkout-failed', user_id: user.id, status: err.status || 0, type: err.stripeType || 'error' }));
     await recordOp(env, { kind: 'billing', level: 'error', route: 'billing/checkout', message: `checkout failed (status ${err.status || 'unknown'}, type ${err.stripeType || 'error'})` });
     await billingEvent(env, 'checkout.failed', user.id, String(err.status || 'error'));
@@ -645,10 +736,36 @@ async function createBillingPortal(request, env) {
   if (!stripeConfigured(env)) throw new HttpError(503, 'Card payments are not open yet.', { code: 'payments_disabled' });
   if (!user.stripe_customer_id) throw new HttpError(400, 'You do not have a billing account yet.');
   try {
-    const session = await createPortalSession(env, { customerId: user.stripe_customer_id, returnUrl: `${env.APP_URL}/account` });
+    const clientKey = requestIdempotencyKey(request);
+    const returnUrl = `${env.APP_URL}/account`;
+    const params = portalSessionParams({ customerId: user.stripe_customer_id, returnUrl });
+    let operationKey = null;
+    if (clientKey) {
+      operationKey = `portal:${user.id}:${clientKey}`;
+      const prior = await getStripeOperation(env, operationKey);
+      if (prior && prior.status === 'completed' && prior.response_json) {
+        const stored = JSON.parse(prior.response_json);
+        if (stored && stored.url) return json(request, env, { url: stored.url });
+      }
+      if (prior && (prior.status === 'stale' || isStalePendingOperation(prior))) {
+        await resetStaleStripeOperation(env, operationKey);
+      }
+    } else {
+      operationKey = await findPendingStripeOperationKey(env, {
+        userId: user.id, operation: 'create-portal-session', method: 'POST', path: '/billing_portal/sessions', params,
+      });
+    }
+    if (!operationKey) operationKey = `portal:${user.id}:${newOperationId()}`;
+    const session = await createPortalSession(env, {
+      customerId: user.stripe_customer_id, returnUrl, userId: user.id, operationKey,
+    });
     if (!session || !session.url) throw new Error('Stripe did not return a portal URL.');
     return json(request, env, { url: session.url });
   } catch (err) {
+    if (err instanceof HttpError) throw err;
+    if (err.code === 'idempotency_mismatch') {
+      throw new HttpError(409, 'This portal request was already used. Reload and try again.');
+    }
     console.error(JSON.stringify({ billing: 'portal-failed', user_id: user.id, status: err.status || 0, type: err.stripeType || 'error' }));
     await recordOp(env, { kind: 'billing', level: 'error', route: 'billing/portal', message: `portal failed (status ${err.status || 'unknown'}, type ${err.stripeType || 'error'})` });
     await billingEvent(env, 'portal.failed', user.id, String(err.status || 'error'));
@@ -660,125 +777,248 @@ function invoiceSubscriptionId(invoice) {
   return objectId(invoice.subscription) || objectId(invoice.parent && invoice.parent.subscription_details && invoice.parent.subscription_details.subscription);
 }
 
-async function handleCheckoutCompleted(env, session) {
-  const userId = session.client_reference_id || (session.metadata && session.metadata.user_id) || null;
-  const customerId = objectId(session.customer);
-  const subscriptionId = objectId(session.subscription);
-  const user = await findBillingUser(env, { userId, customerId });
-  if (!user) {
-    await billingEvent(env, 'checkout.unknown-user', null, 'ignored');
-    return;
-  }
-  if (customerId) {
-    await env.DB.prepare('UPDATE users SET stripe_customer_id = ?, updated_at = ? WHERE id = ? AND stripe_customer_id IS NULL')
-      .bind(customerId, now(), user.id).run();
-  }
-  if (subscriptionId) {
-    const sub = await retrieveSubscription(env, subscriptionId);
-    await syncSubscription(env, sub, { userId: user.id, customerId });
-  }
-}
-
-async function handleInvoiceFailed(env, invoice) {
-  const customerId = objectId(invoice.customer);
-  const subscriptionId = invoiceSubscriptionId(invoice);
-  const user = await findBillingUser(env, { customerId, subscriptionId });
-  if (!user) {
-    await billingEvent(env, 'invoice.payment_failed', null, 'unknown-user');
-    return;
-  }
-  if (user.stripe_subscription_id && subscriptionId && user.stripe_subscription_id !== subscriptionId) {
-    await billingEvent(env, 'invoice.payment_failed', null, 'stale-old-subscription');
-    return;
-  }
-  // Keep Premium during the dunning grace period. A failed first payment on a
-  // free account is an incomplete checkout, not past-due grace: mark it
-  // incomplete so a safe retry is still allowed after the sessions are closed.
-  const failedStatus = user.plan === 'premium' ? 'past_due' : 'incomplete';
-  await env.DB.prepare(
-    'UPDATE users SET subscription_status = ?, stripe_subscription_id = COALESCE(stripe_subscription_id, ?), updated_at = ? WHERE id = ?'
-  ).bind(failedStatus, subscriptionId, now(), user.id).run();
-  await recordOp(env, { kind: 'billing', level: 'warn', route: 'billing/webhook', message: failedStatus === 'past_due' ? 'invoice.payment_failed (past_due grace period)' : 'invoice.payment_failed (incomplete checkout)' });
-  await billingEvent(env, 'invoice.payment_failed', user.id, failedStatus);
-}
-
-async function handleInvoicePaid(env, invoice) {
-  const subscriptionId = invoiceSubscriptionId(invoice);
-  if (!subscriptionId) return;
+async function prepareSubscriptionEvent(env, event) {
+  const obj = (event.data && event.data.object) || {};
+  const id = objectId(obj.id);
+  if (!id) return noUpdate([audit('subscription.missing-id', null, event.type)]);
+  let sub;
   try {
-    const sub = await retrieveSubscription(env, subscriptionId);
-    await syncSubscription(env, sub, { customerId: objectId(invoice.customer) });
+    sub = await retrieveSubscription(env, id);
   } catch (err) {
-    // The subscription.updated event will also carry the new state. Do not fail
-    // the webhook forever because a follow-up read failed.
-    console.error(JSON.stringify({ billing: 'invoice-sync-failed', status: err.status || 0, type: err.stripeType || 'error' }));
-    await recordOp(env, { kind: 'billing', level: 'error', route: 'billing/webhook', message: `invoice sync failed (status ${err.status || 'unknown'})` });
-    await billingEvent(env, 'invoice.paid.sync-failed', null, String(err.status || 'error'));
-  }
-}
-
-async function handleChargeRefunded(env, charge) {
-  const customerId = objectId(charge.customer);
-  const user = await findBillingUser(env, { customerId });
-  if (!user) {
-    await billingEvent(env, 'charge.refunded', null, 'unknown-user');
-    return;
-  }
-  const amount = Number(charge.amount) || 0;
-  const refunded = Number(charge.amount_refunded) || 0;
-  const full = charge.refunded === true || (amount > 0 && refunded >= amount);
-  if (!full) {
-    await recordOp(env, { kind: 'billing', level: 'info', route: 'billing/webhook', message: 'charge.refunded (partial)' });
-    await billingEvent(env, 'refund.partial', user.id, 'partial');
-    return;
-  }
-  // A full refund ends paid access. Cancel any live subscription so it cannot
-  // renew, and keep the account. If Stripe cannot cancel, keep the event
-  // retryable; the user stays Free but the stored subscription id is retried.
-  const subId = user.stripe_subscription_id;
-  const subStatus = String(user.subscription_status || '');
-  await env.DB.prepare("UPDATE users SET plan = 'free', subscription_status = 'refunded', cancel_at_period_end = 0, updated_at = ? WHERE id = ?")
-    .bind(now(), user.id).run();
-  if (subId && !['canceled', 'incomplete_expired'].includes(subStatus)) {
-    try {
-      await cancelSubscription(env, subId);
-    } catch (err) {
-      console.error(JSON.stringify({ billing: 'refund-cancel-failed', user_id: user.id, status: err.status || 0, type: err.stripeType || 'error' }));
-      await recordOp(env, { kind: 'billing', level: 'error', route: 'billing/webhook', message: `refund cancel failed (status ${err.status || 'unknown'})` });
-      await billingEvent(env, 'refund.cancel-failed', user.id, String(err.status || 'error'));
+    if (err.status === 404 || err.stripeCode === 'resource_missing') {
+      if (event.type === 'customer.subscription.deleted') {
+        sub = { ...(typeof obj === 'object' ? obj : {}), id, status: 'canceled' };
+      } else {
+        return noUpdate([audit('subscription.not-found', null, id)], id);
+      }
+    } else {
       throw err;
     }
   }
-  await env.DB.prepare("UPDATE users SET subscription_status = 'canceled', updated_at = ? WHERE id = ?").bind(now(), user.id).run();
-  await recordOp(env, { kind: 'billing', level: 'info', route: 'billing/webhook', message: 'charge.refunded (full, access ended)' });
-  await billingEvent(env, 'refund.completed', user.id, 'full');
+  if (event.type === 'customer.subscription.deleted') {
+    return prepareSubscriptionSync(env, sub, { status: 'canceled' });
+  }
+  return prepareSubscriptionSync(env, sub);
 }
 
-async function applyStripeEvent(env, event) {
+async function prepareCheckoutEvent(env, event) {
+  const eventObject = (event.data && event.data.object) || {};
+  const sessionId = objectId(eventObject.id);
+  if (!sessionId) return noUpdate([audit('checkout.missing-id', null, event.type)]);
+  if (event.type === 'checkout.session.async_payment_failed') {
+    return noUpdate([audit('checkout.async-payment-failed', null, 'no-access')]);
+  }
+  let session;
+  try {
+    session = await retrieveCheckoutSession(env, sessionId);
+  } catch (err) {
+    if (err.status === 404 || err.stripeCode === 'resource_missing') {
+      return noUpdate([audit('checkout.not-found', null, sessionId)], objectId(eventObject.subscription));
+    }
+    throw err;
+  }
+  if (!session || typeof session !== 'object') return noUpdate([audit('checkout.invalid-session', null, sessionId)]);
+  const subject = objectId(session.subscription) || objectId(eventObject.subscription) || sessionId;
+  if (session.id && String(session.id) !== sessionId) {
+    return noUpdate([audit('checkout.id-mismatch', null, 'rejected')], subject);
+  }
+  const meta = session.metadata && typeof session.metadata === 'object' ? session.metadata : {};
+  const userId = session.client_reference_id ? String(session.client_reference_id) : (meta.user_id ? String(meta.user_id) : null);
+  const metaUserId = meta.user_id ? String(meta.user_id) : null;
+  if (session.client_reference_id && metaUserId && String(session.client_reference_id) !== metaUserId) {
+    return noUpdate([audit('checkout.user-mismatch', null, 'rejected')], subject);
+  }
+  const customerId = objectId(session.customer);
+  const knownUser = (userId || customerId) ? await findBillingUser(env, { userId, customerId }) : null;
+  const auditUserId = knownUser ? knownUser.id : null;
+  if (session.mode && session.mode !== 'subscription') {
+    return noUpdate([audit('checkout.not-subscription', auditUserId, session.mode)], subject);
+  }
+  const paymentStatus = String(session.payment_status || '');
+  if (paymentStatus !== 'paid' && paymentStatus !== 'no_payment_required') {
+    return noUpdate([audit('checkout.payment-pending', auditUserId, paymentStatus || 'unknown')], subject);
+  }
+  const subscriptionId = objectId(session.subscription);
+  if (!subscriptionId) return noUpdate([audit('checkout.missing-subscription', auditUserId, 'ignored')], subject);
+  let sub;
+  try {
+    sub = await retrieveSubscription(env, subscriptionId);
+  } catch (err) {
+    if (err.status === 404 || err.stripeCode === 'resource_missing') {
+      return noUpdate([audit('checkout.subscription-not-found', auditUserId, subscriptionId)], subscriptionId);
+    }
+    throw err;
+  }
+  if (customerId && objectId(sub.customer) && customerId !== objectId(sub.customer)) {
+    return noUpdate([audit('checkout.customer-mismatch', auditUserId, 'rejected')], subscriptionId);
+  }
+  return prepareSubscriptionSync(env, sub, { userId: userId || undefined, customerId });
+}
+
+async function prepareInvoiceEvent(env, event) {
+  const invoice = (event.data && event.data.object) || {};
+  const subscriptionId = invoiceSubscriptionId(invoice);
+  if (!subscriptionId) return noUpdate([audit(event.type, null, 'no-subscription')]);
+  let sub;
+  try {
+    sub = await retrieveSubscription(env, subscriptionId);
+  } catch (err) {
+    if (err.status === 404 || err.stripeCode === 'resource_missing') {
+      return noUpdate([audit(event.type, null, 'subscription-not-found')], subscriptionId);
+    }
+    throw err;
+  }
+  const prep = await prepareSubscriptionSync(env, sub, { customerId: objectId(invoice.customer) });
+  const userId = prep.update ? prep.update.userId : ((prep.audit || []).find((a) => a.userId) || {}).userId || null;
+  const stale = (prep.audit || []).some((a) => a.type === 'subscription.stale-old');
+  prep.audit = [...(prep.audit || []), audit(event.type, userId, stale ? 'stale-old-subscription' : (sub.status || 'unknown'))];
+  if (!prep.subject) prep.subject = subscriptionId;
+  return prep;
+}
+
+async function resolveChargeSubscriptionId(env, charge) {
+  if (!charge || !charge.invoice) return null;
+  let invoice = charge.invoice;
+  if (typeof invoice === 'string') {
+    try {
+      invoice = await retrieveInvoice(env, invoice);
+    } catch (err) {
+      if (err.status === 404 || err.stripeCode === 'resource_missing') return null;
+      throw err;
+    }
+  }
+  return invoiceSubscriptionId(invoice);
+}
+
+async function fetchFreshCharge(env, chargeId) {
+  try {
+    return await retrieveCharge(env, chargeId);
+  } catch (err) {
+    if (err.status === 404 || err.stripeCode === 'resource_missing') return null;
+    throw err;
+  }
+}
+
+// Handle a full refund or a dispute. Only the subscription linked through the
+// charge's Invoice is affected, so a risk event can never cancel an unrelated
+// current subscription. Partial refunds only get an audit entry.
+async function prepareRiskEvent(env, event, kind) {
   const obj = (event.data && event.data.object) || {};
+  const chargeId = kind === 'refund' ? objectId(obj.id) : objectId(obj.charge);
+  if (!chargeId) return noUpdate([audit(`${kind}.missing-charge`, null, 'ignored')]);
+  const charge = await fetchFreshCharge(env, chargeId);
+  if (!charge) return noUpdate([audit(`${kind}.not-found`, null, chargeId)], chargeId);
+  const subId = await resolveChargeSubscriptionId(env, charge);
+  const customerId = objectId(charge.customer);
+  const user = await findBillingUser(env, { customerId, subscriptionId: subId });
+  if (!user) return noUpdate([audit(`${kind}.unknown-user`, null, 'unknown')], subId || chargeId);
+  if (kind === 'refund') {
+    const amount = Number(charge.amount) || 0;
+    const refunded = Number(charge.amount_refunded) || 0;
+    const full = charge.refunded === true || (amount > 0 && refunded >= amount);
+    if (!full) return noUpdate([audit('refund.partial', user.id, 'partial')], subId || chargeId);
+  }
+  if (!subId) {
+    return noUpdate([audit(kind === 'refund' ? 'refund.started' : 'dispute.created', user.id, 'no-subscription')], chargeId);
+  }
+  if (user.stripe_customer_id && customerId && user.stripe_customer_id !== customerId) {
+    return noUpdate([audit(`${kind}.customer-mismatch`, user.id, 'rejected')], subId);
+  }
+  const storedSub = user.stripe_subscription_id;
+  const staleOld = !!(storedSub && subId !== storedSub);
+  const currentStatus = String(user.subscription_status || '');
+  const audits = [audit(kind === 'refund' ? 'refund.started' : 'dispute.created', user.id, staleOld ? 'stale-old-subscription' : (charge.status || 'open'))];
+  if (staleOld) {
+    await cancelSubscription(env, subId);
+    audits.push(audit(kind === 'refund' ? 'refund.old-subscription-canceled' : 'dispute.old-subscription-canceled', user.id, 'stale-old'));
+    return noUpdate(audits, subId);
+  }
+  if (!['canceled', 'incomplete_expired'].includes(currentStatus)) {
+    await cancelSubscription(env, subId);
+  }
+  audits.push(audit(kind === 'refund' ? 'refund.completed' : 'dispute.access-ended', user.id, kind === 'refund' ? 'full' : 'restricted'));
+  return {
+    subject: subId,
+    audit: audits,
+    update: {
+      userId: user.id,
+      expectedVersion: Number(user.billing_state_version || 0),
+      sql: "stripe_subscription_id = COALESCE(stripe_subscription_id, ?), plan = 'free', subscription_status = 'canceled', cancel_at_period_end = 0, updated_at = ?",
+      binds: [subId, now()],
+    },
+  };
+}
+
+async function prepareFraudWarning(env, event) {
+  const obj = (event.data && event.data.object) || {};
+  const chargeId = objectId(obj.charge);
+  if (!chargeId) return noUpdate([audit('fraud_warning.missing-charge', null, 'ignored')]);
+  const charge = await fetchFreshCharge(env, chargeId);
+  if (!charge) return noUpdate([audit('fraud_warning.not-found', null, chargeId)], chargeId);
+  const user = await findBillingUser(env, { customerId: objectId(charge.customer) });
+  return noUpdate([audit('fraud_warning.received', user ? user.id : null, obj.fraud_type || 'review')], chargeId);
+}
+
+async function prepareStripeEvent(env, event) {
   switch (event.type) {
     case 'checkout.session.completed':
-      await handleCheckoutCompleted(env, obj);
-      break;
+    case 'checkout.session.async_payment_succeeded':
+    case 'checkout.session.async_payment_failed':
+      return prepareCheckoutEvent(env, event);
     case 'customer.subscription.created':
     case 'customer.subscription.updated':
-      await syncSubscription(env, obj);
-      break;
     case 'customer.subscription.deleted':
-      await syncSubscription(env, obj, { status: 'canceled' });
-      break;
-    case 'invoice.payment_failed':
-      await handleInvoiceFailed(env, obj);
-      break;
+      return prepareSubscriptionEvent(env, event);
     case 'invoice.paid':
-      await handleInvoicePaid(env, obj);
-      break;
+    case 'invoice.payment_failed':
+      return prepareInvoiceEvent(env, event);
     case 'charge.refunded':
-      await handleChargeRefunded(env, obj);
-      break;
+      return prepareRiskEvent(env, event, 'refund');
+    case 'charge.dispute.created':
+      return prepareRiskEvent(env, event, 'dispute');
+    case 'radar.early_fraud_warning.created':
+      return prepareFraudWarning(env, event);
     default:
-      // Event id is stored so a replay is still idempotent; no state change.
-      break;
+      return noUpdate([]);
+  }
+}
+
+// Commit the state update and the processed-event marker in one D1 batch
+// (one transaction). The event insert only runs when the compare-and-set token
+// is ours, so a concurrent state change leaves the event unprocessed for retry.
+async function commitStripeEvent(env, event, prepared) {
+  const created = Number.isFinite(Number(event.created)) ? Number(event.created) : null;
+  const subject = prepared.subject || null;
+  const statements = [];
+  if (prepared.update) {
+    const u = prepared.update;
+    const newVersion = u.expectedVersion + 1;
+    statements.push(env.DB.prepare(
+      `UPDATE users SET ${u.sql}, billing_state_version = ?, billing_state_event = ? WHERE id = ? AND billing_state_version = ?`
+    ).bind(...u.binds, newVersion, event.id, u.userId, u.expectedVersion));
+    statements.push(env.DB.prepare(
+      `INSERT INTO stripe_events (event_id, type, received_at, event_created, subject_id)
+       SELECT ?, ?, ?, ?, ?
+       WHERE EXISTS (SELECT 1 FROM users WHERE id = ? AND billing_state_event = ? AND billing_state_version = ?)`
+    ).bind(event.id, event.type, now(), created, subject, u.userId, event.id, newVersion));
+  } else {
+    statements.push(env.DB.prepare(
+      'INSERT INTO stripe_events (event_id, type, received_at, event_created, subject_id) VALUES (?, ?, ?, ?, ?)'
+    ).bind(event.id, event.type, now(), created, subject));
+  }
+  try {
+    const results = await env.DB.batch(statements);
+    if (prepared.update) {
+      const inserted = results[results.length - 1];
+      if (!inserted || !inserted.meta || inserted.meta.changes !== 1) return { retry: true };
+    }
+    for (const entry of prepared.audit || []) {
+      await billingEvent(env, entry.type, entry.userId, entry.status);
+    }
+    return { ok: true };
+  } catch (err) {
+    if (/UNIQUE constraint failed/i.test(String((err && err.message) || ''))) return { duplicate: true };
+    throw err;
   }
 }
 
@@ -794,42 +1034,25 @@ async function stripeWebhook(request, env) {
   if (!event || typeof event.id !== 'string' || typeof event.type !== 'string') {
     throw new HttpError(400, 'Invalid webhook event.');
   }
-  // Subject and creation time let a late, older event be ignored after a newer
-  // event for the same subscription has already been applied.
-  function subjectOf(ev) {
-    const obj = (ev.data && ev.data.object) || {};
-    if (ev.type.startsWith('customer.subscription.')) return objectId(obj.id);
-    if (ev.type === 'checkout.session.completed') return objectId(obj.subscription) || objectId(obj.id);
-    if (ev.type.startsWith('invoice.')) return invoiceSubscriptionId(obj);
-    return null;
-  }
-  const subject = subjectOf(event);
-  const created = Number.isFinite(Number(event.created)) ? Number(event.created) : null;
-  const ins = await env.DB.prepare('INSERT OR IGNORE INTO stripe_events (event_id, type, received_at, event_created, subject_id) VALUES (?, ?, ?, ?, ?)')
-    .bind(event.id, event.type, now(), created, subject).run();
-  if (!ins.meta || ins.meta.changes !== 1) {
-    return json(request, env, { received: true, duplicate: true });
-  }
-  if (subject && created !== null) {
-    const latest = await env.DB.prepare('SELECT MAX(event_created) AS latest FROM stripe_events WHERE subject_id = ? AND event_id != ?').bind(subject, event.id).first();
-    if (latest && latest.latest !== null && Number(latest.latest) > created) {
-      await billingEvent(env, 'webhook.stale', null, event.type);
-      return json(request, env, { received: true, stale: true });
-    }
-  }
+  const seen = await env.DB.prepare('SELECT event_id FROM stripe_events WHERE event_id = ?').bind(event.id).first();
+  if (seen) return json(request, env, { received: true, duplicate: true });
   try {
-    await applyStripeEvent(env, event);
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const prepared = await prepareStripeEvent(env, event);
+      const outcome = await commitStripeEvent(env, event, prepared);
+      if (outcome.duplicate) return json(request, env, { received: true, duplicate: true });
+      if (outcome.retry) continue;
+      await recordOp(env, { kind: 'billing', level: 'info', route: 'billing/webhook', message: `${event.type}` });
+      await billingEvent(env, 'webhook.' + event.type, null, 'ok');
+      return json(request, env, { received: true });
+    }
+    throw new Error('Subscription state changed during webhook processing.');
   } catch (err) {
-    // Let Stripe retry this event. Remove the idempotency marker first.
-    await env.DB.prepare('DELETE FROM stripe_events WHERE event_id = ?').bind(event.id).run();
     console.error(JSON.stringify({ billing: 'webhook-failed', event_type: event.type, message: err && err.message }));
     await recordOp(env, { kind: 'billing', level: 'error', route: 'billing/webhook', message: `webhook failed (${event.type})` });
     await billingEvent(env, 'webhook.failed', null, event.type);
     throw new HttpError(500, 'Webhook processing failed.');
   }
-  await recordOp(env, { kind: 'billing', level: 'info', route: 'billing/webhook', message: `${event.type}` });
-  await billingEvent(env, 'webhook.' + event.type, null, 'ok');
-  return json(request, env, { received: true });
 }
 
 /* ================= Progress routes ================= */
@@ -1211,9 +1434,11 @@ export async function handleRequest(request, env) {
 async function cleanupOperationalData(env) {
   const limits = await env.DB.prepare('DELETE FROM rate_limits WHERE reset_at <= ?').bind(now()).run();
   const ops = await env.DB.prepare("DELETE FROM ops_events WHERE created_at < datetime('now', '-90 day')").run();
+  const stripe = await cleanupStripeOperations(env);
   return {
     rateLimits: (limits.meta && limits.meta.changes) || 0,
     opsEvents: (ops.meta && ops.meta.changes) || 0,
+    ...stripe,
   };
 }
 

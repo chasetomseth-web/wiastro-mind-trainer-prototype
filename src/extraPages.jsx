@@ -3,7 +3,7 @@ import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { useApp } from './store.jsx';
 import { SKILLS, SKILL_MAP, GAME_MAP, ARTICLES } from './data.js';
 import { ENGINES, START_LEVEL, SESSION_TRIALS, shuffle } from './games.jsx';
-import { api } from './api.js';
+import { api, newRequestKey } from './api.js';
 import Icon from './Icon.jsx';
 import { FREE_FEATURES, PREMIUM_FEATURES, FREE_MAX_SESSION_MINUTES, PREMIUM_MAX_SESSION_MINUTES } from './entitlements.js';
 
@@ -394,6 +394,8 @@ export function PremiumPage() {
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [loadError, setLoadError] = useState('');
+  const checkoutKeysRef = useRef({});
+  const portalKeyRef = useRef('');
 
   useEffect(() => {
     let live = true;
@@ -416,8 +418,9 @@ export function PremiumPage() {
   const openCheckout = async (interval) => {
     if (busy) return;
     setError(''); setNotice(''); setBusy(interval);
-    const res = await api('/api/billing/checkout', { method: 'POST', body: { interval } });
-    if (res.ok && res.data && res.data.url) { redirect(res.data.url); return; }
+    const key = checkoutKeysRef.current[interval] || (checkoutKeysRef.current[interval] = newRequestKey());
+    const res = await api('/api/billing/checkout', { method: 'POST', body: { interval }, headers: { 'Idempotency-Key': key } });
+    if (res.ok && res.data && res.data.url) { delete checkoutKeysRef.current[interval]; redirect(res.data.url); return; }
     setBusy('');
     setError((res.data && res.data.error) || 'Could not open checkout. Try again later.');
   };
@@ -425,8 +428,9 @@ export function PremiumPage() {
   const openPortal = async () => {
     if (busy) return;
     setError(''); setBusy('portal');
-    const res = await api('/api/billing/portal', { method: 'POST', body: {} });
-    if (res.ok && res.data && res.data.url) { redirect(res.data.url); return; }
+    const key = portalKeyRef.current || (portalKeyRef.current = newRequestKey());
+    const res = await api('/api/billing/portal', { method: 'POST', body: {}, headers: { 'Idempotency-Key': key } });
+    if (res.ok && res.data && res.data.url) { portalKeyRef.current = ''; redirect(res.data.url); return; }
     setBusy('');
     setError((res.data && res.data.error) || 'Could not open the billing portal. Try again later.');
   };

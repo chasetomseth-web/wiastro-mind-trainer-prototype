@@ -13,7 +13,7 @@ import Icon from './Icon.jsx';
 import { TourProvider, useTour } from './GuidedTour.jsx';
 import { FEATURE_TOURS } from './tourData.js';
 import { canAccessModeration } from './roles.js';
-import { api } from './api.js';
+import { api, newRequestKey } from './api.js';
 import { effectiveSessionMinutes, FREE_MAX_SESSION_MINUTES, PREMIUM_MAX_SESSION_MINUTES, FREE_PROGRAM_IDS } from './entitlements.js';
 import { buildAnalyticsReport, speedChangeText } from './analytics.js';
 import { compareSkillAssessments, previousAssessmentFor, skillAssessmentStatus, startingProfile, formatMs } from './skillAssessments.js';
@@ -1667,6 +1667,7 @@ export function AccountPage() {
   const [billing, setBilling] = useState(null);
   const [billingError, setBillingError] = useState('');
   const [billingBusy, setBillingBusy] = useState(false);
+  const portalKeyRef = useRef('');
   const [remBusy, setRemBusy] = useState(false);
   const [remMsg, setRemMsg] = useState('');
   const [remErr, setRemErr] = useState('');
@@ -1684,8 +1685,9 @@ export function AccountPage() {
   const openPortal = async () => {
     if (billingBusy) return;
     setBillingError(''); setBillingBusy(true);
-    const res = await api('/api/billing/portal', { method: 'POST', body: {} });
-    if (res.ok && res.data && res.data.url) { window.location.assign(res.data.url); return; }
+    const key = portalKeyRef.current || (portalKeyRef.current = newRequestKey());
+    const res = await api('/api/billing/portal', { method: 'POST', body: {}, headers: { 'Idempotency-Key': key } });
+    if (res.ok && res.data && res.data.url) { portalKeyRef.current = ''; window.location.assign(res.data.url); return; }
     setBillingBusy(false);
     setBillingError((res.data && res.data.error) || 'Could not open the billing portal. Try again later.');
   };
