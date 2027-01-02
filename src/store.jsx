@@ -628,11 +628,16 @@ export function AppProvider({ children }) {
 
   // Wait for an in-flight save and for any changes queued behind it. Used by
   // logout, account deletion and export so they never run ahead of a save.
-  const flushFully = async () => {
-    await flush();
-    while (savingRef.current) await new Promise((resolve) => setTimeout(resolve, 25));
-    if (pendingRef.current) return flushFully();
-    return undefined;
+  // A failing save is retried a bounded number of times so logout/delete/export
+  // cannot hang forever when the server keeps refusing a save.
+  const flushFully = async (maxRounds = 3) => {
+    for (let round = 0; round < maxRounds; round++) {
+      await flush();
+      while (savingRef.current) await new Promise((resolve) => setTimeout(resolve, 25));
+      if (!pendingRef.current) return true;
+      if (round < maxRounds - 1) await new Promise((resolve) => setTimeout(resolve, 200 * (round + 1)));
+    }
+    return false;
   };
 
   const scheduleSave = () => {
@@ -677,6 +682,13 @@ export function AppProvider({ children }) {
     hasPending: () => pendingRef.current,
     flush: (opts) => { flush(opts); },
   }), []);
+
+  // Retry a failed save as soon as this device regains a connection.
+  useEffect(() => {
+    const retry = () => { if (pendingRef.current && userRef.current) flush(); };
+    window.addEventListener('online', retry);
+    return () => window.removeEventListener('online', retry);
+  }, []);
 
   const login = async (mail, pass) => {
     const res = await api('/api/auth/login', { method: 'POST', body: { email: mail, password: pass } });
@@ -919,7 +931,7 @@ export function AppProvider({ children }) {
         drillIndex: i,
       };
     });
-    saveData((d) => ({
+    saveData((d) => awardTrophies({
       ...d,
       skillAssessments: [record, ...(d.skillAssessments || []).filter((r) => r.id !== record.id)],
       sessions: [...rows, ...(d.sessions || [])],
@@ -958,19 +970,19 @@ export function AppProvider({ children }) {
   const markLesson = (courseId, index) => {
     const key = `${courseId}:${index}`;
     if ((dataRef.current.lessonsDone || {})[key]) return;
-    saveData((d) => ({ ...d, lessonsDone: { ...d.lessonsDone, [key]: new Date().toISOString() } }));
+    saveData((d) => awardTrophies({ ...d, lessonsDone: { ...d.lessonsDone, [key]: new Date().toISOString() } }));
   };
 
   const markArticle = (slug) => {
     if ((dataRef.current.articlesRead || {})[slug]) return;
-    saveData((d) => ({ ...d, articlesRead: { ...d.articlesRead, [slug]: new Date().toISOString() } }));
+    saveData((d) => awardTrophies({ ...d, articlesRead: { ...d.articlesRead, [slug]: new Date().toISOString() } }));
   };
 
   const reviewCard = (deckId, cardIndex, rating) => {
     const cur = dataRef.current;
     const prev = ((cur.cards || {})[deckId] || {})[cardIndex];
     const nextCard = scheduleCard(prev, rating);
-    saveData((d) => ({
+    saveData((d) => awardTrophies({
       ...d,
       cards: { ...d.cards, [deckId]: { ...(d.cards[deckId] || {}), [cardIndex]: nextCard } },
       reviews: [
@@ -1358,7 +1370,7 @@ export function AppProvider({ children }) {
     status, user, data, derived, sync, emailConfigured,
     isPremium: !!user && (user.role === 'admin' || user.plan === 'premium'),
     login, register, confirmAge, logout, verifyEmail, resendVerification, requestPasswordReset, resetPassword,
-    updateName, changePassword, deleteAccount, exportData, refreshUser, updateReminders,
+    updateName, changePassword, deleteAccount, exportData, refreshUser, updateReminders, retrySave: () => flush(),
     recordSession, recordFitSession, recordSkillAssessment, noteRecentItem, toggleFavorite, markLesson, markArticle, reviewCard, addCoach, addDeck, updateSettings, saveOnboarding,
     saveSetup, savePersonalize, setFocus, saveFitTest, saveFitBaseline, saveTest,
     startWorkout, startDailyWorkout, startPlanWorkout, completeWorkoutStep, skipWorkoutStep, discardWorkout, repeatWorkout,

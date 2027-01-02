@@ -17,8 +17,10 @@ import { api, newRequestKey } from './api.js';
 import { effectiveSessionMinutes, FREE_MAX_SESSION_MINUTES, PREMIUM_MAX_SESSION_MINUTES, FREE_PROGRAM_IDS } from './entitlements.js';
 import { buildAnalyticsReport, speedChangeText } from './analytics.js';
 import { compareSkillAssessments, previousAssessmentFor, skillAssessmentStatus, startingProfile, formatMs } from './skillAssessments.js';
+import { TZ_OPTIONS, TZ_DETECTED } from './extraPages.jsx';
 
 const dayKey = (d) => { const x = new Date(d); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`; };
+const readTheme = () => { try { return localStorage.getItem('wiastro_theme') || 'light'; } catch (e) { return 'light'; } };
 const fmt = (iso) => new Date(iso).toLocaleString('en-GB', { day: '2-digit', month: '2-digit', year: '2-digit', hour: 'numeric', minute: '2-digit' });
 const pct = (x) => Math.round((x || 0) * 100) + '%';
 const GAME_LEVEL = (data, slug) => (data.gameStats[slug] && data.gameStats[slug].bestLevel) || startLevelFor(data);
@@ -33,7 +35,7 @@ const NAV = [
 ];
 
 function AccountBanners() {
-  const { user, sync, resendVerification, emailConfigured } = useApp();
+  const { user, sync, resendVerification, emailConfigured, retrySave } = useApp();
   const [sent, setSent] = useState('');
   if (!user) return null;
   const resend = async () => {
@@ -49,7 +51,7 @@ function AccountBanners() {
           {sent && <p className="small" style={{ margin: '6px 0 0', flexBasis: '100%' }}>{sent}</p>}
         </div>
       )}
-      {sync.state === 'error' && <div className="error" role="alert">{sync.error} Your newest changes are still in this tab and will be sent when the connection returns.</div>}
+      {sync.state === 'error' && <div className="error" role="alert">{sync.error} Your newest changes are still in this tab. <button type="button" className="btn ghost sm" onClick={() => retrySave()}>Try again</button> They are also sent automatically when this device reconnects.</div>}
       {sync.notice && <div className="notice" role="status">{sync.notice}</div>}
     </>
   );
@@ -58,12 +60,12 @@ function AccountBanners() {
 export function AppLayout() {
   const { user, logout, isPremium } = useApp();
   const [menu, setMenu] = useState(false);
-  const [theme, setTheme] = useState(() => localStorage.getItem('wiastro_theme') || 'light');
+  const [theme, setTheme] = useState(readTheme);
   const nav = useNavigate();
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
-    localStorage.setItem('wiastro_theme', theme);
+    try { localStorage.setItem('wiastro_theme', theme); } catch (e) { /* storage unavailable */ }
   }, [theme]);
 
   useEffect(() => {
@@ -166,7 +168,7 @@ function GameCard({ game, compact }) {
 
 /* ================= Home ================= */
 export function HomePage() {
-  const { user, derived } = useApp();
+  const { user, derived, data, saveSetup } = useApp();
   const { summary } = derived;
   const todayStr = new Date().toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' }).toUpperCase();
   const { plan } = derived;
@@ -194,6 +196,17 @@ export function HomePage() {
           </div>
         </div>
       </section>
+
+      {!data.setup?.baselineDismissed && !data.fitTest?.date && summary.sessions === 0 && (
+        <section className="card" aria-labelledby="baseline-prompt-title">
+          <div className="cardhead"><h2 id="baseline-prompt-title">Start with your baseline check</h2><span className="pill">About 3 minutes</span></div>
+          <p className="muted">Three short games set your starting point and help shape your first training plan. You can skip it and train right away.</p>
+          <div className="row gap wrap">
+            <Link className="btn primary sm" to="/app/fit-test">Start baseline check</Link>
+            <button type="button" className="btn ghost sm" onClick={() => saveSetup({ baselineDismissed: true })}>Not now</button>
+          </div>
+        </section>
+      )}
 
       <section className="card dash-plan" data-tour="today-plan">
         <div className="cardhead"><h2><span className="h2-icon"><Icon name="plan" size={19} /></span>Today's plan</h2><span className="muted small">{doneCount} of {plan.items.length} done</span></div>
@@ -983,7 +996,7 @@ function SkillAssessmentCard({ data, report }) {
       {!latest ? (
         <>
           <p className="muted">Take the short check (12 exercises, one per skill) or the extended check (24 exercises, two per skill) to get a starting training profile.</p>
-          <Link className="btn primary sm" to="/app/assessment">Take the 12-skill check</Link>
+          <Link className="btn primary sm" to="/app/assessment">Take the 12-skill practice check</Link>
         </>
       ) : (
         <>
@@ -1029,7 +1042,7 @@ export function AnalyticsPage() {
         <div className="card empty">
           <h2>No training history yet</h2>
           <p className="muted">Your charts, trends and summaries will appear here after your first session. Nothing is filled in or estimated before then.</p>
-          <div className="row gap wrap"><Link className="btn primary" to="/app/workouts">Start a workout</Link><Link className="btn ghost" to="/app/assessment">Take the 12-skill check</Link></div>
+          <div className="row gap wrap"><Link className="btn primary" to="/app/workouts">Start a workout</Link><Link className="btn ghost" to="/app/assessment">Take the 12-skill practice check</Link></div>
         </div>
       )}
 
@@ -1658,10 +1671,12 @@ export function CoachPage() {
 
 /* ================= Account ================= */
 export function AccountPage() {
-  const { user, isPremium, logout, derived, data, updateSettings, updateName, changePassword, deleteAccount, exportData, resendVerification, sync, emailConfigured, updateReminders } = useApp();
+  const { user, isPremium, logout, derived, data, updateSettings, updateName, changePassword, deleteAccount, exportData, resendVerification, sync, emailConfigured, updateReminders, saveSetup } = useApp();
   const { startTour } = useTour();
   const nav = useNavigate();
   const settings = { dailyGoal: 20, sessionLength: 8, ...(data.settings || {}) };
+  const currentTz = (data.setup && data.setup.timezone) || TZ_DETECTED;
+  const tzList = [...new Set([TZ_DETECTED, currentTz, ...TZ_OPTIONS])];
   const maxLen = isPremium ? PREMIUM_MAX_SESSION_MINUTES : FREE_MAX_SESSION_MINUTES;
   const shownLen = effectiveSessionMinutes(settings.sessionLength, isPremium);
   const [billing, setBilling] = useState(null);
@@ -1780,7 +1795,7 @@ export function AccountPage() {
       </div>
 
       <div className="card">
-        <div className="cardhead"><h2>Your details</h2><span className="muted small">{sync.state === 'saving' ? 'Saving…' : 'All changes saved'}</span></div>
+        <div className="cardhead"><h2>Your details</h2><span className="muted small">{sync.state === 'saving' ? 'Saving…' : sync.state === 'error' ? 'Not saved yet' : 'All changes saved'}</span></div>
         <form onSubmit={saveName}>
           <label className="field">
             <span>Name</span>
@@ -1841,7 +1856,14 @@ export function AccountPage() {
 
       <div className="card">
         <div className="cardhead"><h2>Training settings</h2><span className="muted small">today's plan is {plan.goal} min</span></div>
-        <p className="muted small">Your daily plan is built from these two numbers. Change them and the plan on Home updates right away.</p>
+        <p className="muted small">Your daily plan and daily reset follow these settings. Changes update on Home right away.</p>
+        <label className="field">
+          <span>Time zone</span>
+          <select value={currentTz} onChange={(e) => saveSetup({ timezone: e.target.value })} aria-label="Time zone">
+            {tzList.map((z) => <option key={z} value={z}>{z === TZ_DETECTED ? `${z} — detected on this device` : z}</option>)}
+          </select>
+          <em className="muted small">Daily reset, streaks and today's plan use this zone.</em>
+        </label>
         <label className="field">
           <span>Daily goal: <b>{settings.dailyGoal} minutes</b> (5 to 180)</span>
           <input type="range" min="5" max="180" step="5" value={settings.dailyGoal} onChange={(e) => updateSettings({ dailyGoal: e.target.value })} aria-label="Daily goal in minutes" />

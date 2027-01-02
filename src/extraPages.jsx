@@ -43,7 +43,7 @@ const GOAL_SKILL = {
   'Improve problem-solving': 'problem-solving',
   'Improve language and verbal fluency': 'verbal-intelligence',
 };
-const TZ_OPTIONS = [
+export const TZ_OPTIONS = [
   'Pacific — Los Angeles', 'Mountain — Denver', 'Central — Chicago', 'Eastern — New York',
   'Alaska — Anchorage', 'Hawaii — Honolulu', 'UK — London', 'Central Europe — Paris',
   'Eastern Europe — Athens', 'India — Kolkata', 'Singapore', 'Japan — Tokyo',
@@ -68,7 +68,7 @@ function detectTimezone() {
   if (/^Australia\//.test(iana)) return 'Australia — Sydney';
   return 'UTC';
 }
-const TZ_DETECTED = detectTimezone();
+export const TZ_DETECTED = detectTimezone();
 const START_CHOICES = [
   { id: 'new', label: 'New', level: 1 },
   { id: 'occasional', label: 'Occasional', level: 3 },
@@ -76,9 +76,10 @@ const START_CHOICES = [
   { id: 'challenge', label: 'Challenge', level: 8 },
 ];
 export function WelcomePage() {
-  const { user, data, updateSettings, setFocus, saveSetup } = useApp();
+  const { user, data, updateSettings, updateName, setFocus, saveSetup } = useApp();
   const nav = useNavigate();
   const [step, setStep] = useState(0);
+  const [finishErr, setFinishErr] = useState('');
   const [form, setForm] = useState({
     name: user?.name || '',
     timezone: TZ_DETECTED,
@@ -91,13 +92,19 @@ export function WelcomePage() {
   const toggleGoal = (g) => setForm((f) => ({ ...f, goals: f.goals.includes(g) ? f.goals.filter((x) => x !== g) : [...f.goals, g] }));
   const tzList = [TZ_DETECTED, ...TZ_OPTIONS.filter((z) => z !== TZ_DETECTED)];
 
-  const finish = () => {
+  const finish = async () => {
+    setFinishErr('');
+    const cleanName = (form.name || user?.name || '').trim();
+    if (cleanName && cleanName !== (user?.name || '')) {
+      const err = await updateName(cleanName);
+      if (err) { setFinishErr(err); return; }
+    }
     updateSettings({ dailyGoal: form.dailyGoal, sessionLength: form.roundLength });
     setFocus(form.goals.map((g) => GOAL_SKILL[g]).filter(Boolean).slice(0, 4));
     const choice = START_CHOICES.find((c) => c.id === form.startChoice) || null;
     saveSetup({
       done: true,
-      name: (form.name || user?.name || '').trim(),
+      name: cleanName,
       timezone: form.timezone || TZ_DETECTED,
       goals: form.goals,
       dailyGoal: form.dailyGoal,
@@ -121,7 +128,7 @@ export function WelcomePage() {
         {step === 0 && (
           <>
             <h2>Let's build your training plan.</h2>
-            <p className="muted">Answer a few quick questions so your plan fits your goals. You can change any choice later in Personalize or Settings.</p>
+            <p className="muted">Answer a few quick questions so your plan fits your goals. You can change any choice later in Personalize or Account settings.</p>
             <div className="setup-mini-grid">
               <div className="setup-mini"><span><Icon name="target" size={18} /></span><strong>Your goals</strong><small>Shapes your daily plan</small></div>
               <div className="setup-mini"><span><Icon name="spark" size={18} /></span><strong>Your time zone</strong><small>Sets your daily reset</small></div>
@@ -134,7 +141,7 @@ export function WelcomePage() {
                 {tzList.map((z) => <option key={z} value={z}>{z === TZ_DETECTED ? `${z} — detected on this device` : z}</option>)}
               </select>
             </label>
-            <p className="muted small">Times, streaks and your daily reset follow this zone. You can change this later in Settings.</p>
+            <p className="muted small">Times, streaks and your daily reset follow this zone. You can change this later in Account settings.</p>
           </>
         )}
 
@@ -177,6 +184,7 @@ export function WelcomePage() {
           </>
         )}
 
+        {finishErr && <div className="error" role="alert">{finishErr}</div>}
         <div className="row between wrap setup-actions">
           <button className="btn ghost" onClick={back} disabled={step === 0}>← Back</button>
           <button className="btn primary" onClick={next}>{step === SETUP_STEPS - 1 ? 'Finish setup' : 'Next →'}</button>
@@ -239,10 +247,11 @@ const P_MOVEMENT = ['Daily or almost daily', 'A few times per week', 'Once a wee
 const P_DAYS = ['3 days a week', '4 days a week', '5 days a week', '6 days a week', 'Every day'];
 
 export function PersonalizePage() {
-  const { data, savePersonalize } = useApp();
+  const { data, user, savePersonalize, updateReminders } = useApp();
   const nav = useNavigate();
   const saved = data.personalize || {};
   const [step, setStep] = useState(0);
+  const [finishErr, setFinishErr] = useState('');
   const [form, setForm] = useState({
     memory: saved.memory || [],
     focus: saved.focus || [],
@@ -268,7 +277,12 @@ export function PersonalizePage() {
       })}
     </div>
   );
-  const finish = () => {
+  const finish = async () => {
+    setFinishErr('');
+    if (!!form.reminder !== !!user?.remindersEnabled) {
+      const err = await updateReminders(!!form.reminder);
+      if (err) { setFinishErr(err); return; }
+    }
     savePersonalize({ ...form, done: true, finished: new Date().toISOString() });
     nav('/app');
   };
@@ -326,7 +340,7 @@ export function PersonalizePage() {
             <h2>How hard should training feel?</h2>
             <p className="muted">Every game adjusts to how you are doing. This only sets where it starts, so pick the one that sounds like a fair challenge rather than a comfortable one.</p>
             {chips('difficulty', P_DIFFICULTY, true)}
-            <p className="muted small">You can switch this in Settings whenever you like.</p>
+            <p className="muted small">You can change this later by reopening Personalize.</p>
           </>
         )}
         {step === 6 && (
@@ -340,7 +354,7 @@ export function PersonalizePage() {
         {step === 7 && (
           <>
             <h2>Two quick questions about your days</h2>
-            <p className="muted">Neither is a test. Sleep and movement change how anyone performs on a given morning, so your answers help us read your scores fairly, and know when to suggest the shorter workouts.</p>
+            <p className="muted">Neither is a test. Sleep and movement can change how anyone performs on a given morning. Your answers are saved with your profile.</p>
             <div style={{ marginBottom: 14 }}>
               <h3 style={{ marginBottom: 6 }}>How much do you usually sleep?</h3>
               {chips('sleep', P_SLEEP, true)}
@@ -354,10 +368,10 @@ export function PersonalizePage() {
         {step === 8 && (
           <>
             <h2>Would a reminder help?</h2>
-            <p className="muted">A short nudge on the days you train is the single most reliable thing that keeps a plan going. You can turn it off again at any time.</p>
+            <p className="muted">A short email reminder on days you have not trained yet is the single most reliable thing that keeps a plan going. You can turn it off again at any time in Account settings.</p>
             <label className="row gap" style={{ alignItems: 'center' }}>
               <input type="checkbox" checked={form.reminder} onChange={(e) => set({ reminder: e.target.checked })} />
-              <span>Remind me to train on my chosen days</span>
+              <span>Remind me by email on days I have not trained yet</span>
             </label>
           </>
         )}
@@ -370,6 +384,7 @@ export function PersonalizePage() {
           </>
         )}
 
+        {finishErr && <div className="error" role="alert">{finishErr}</div>}
         <div className="row between wrap" style={{ marginTop: 18 }}>
           <button className="btn ghost" onClick={back} disabled={step === 0}>← Back</button>
           <button className="btn primary" onClick={next}>{step === P_STEPS - 1 ? 'Finish' : 'Next →'}</button>
@@ -899,7 +914,7 @@ export function TrailMakingPage() {
       const ms = Math.max(1, Date.now() - startedRef.current);
       const seconds = Math.round(ms / 100) / 10;
       const perTile = Math.round(ms / TRAIL_TOTAL);
-      const acc = (TRAIL_TOTAL - mistakes) / TRAIL_TOTAL;
+      const acc = Math.max(0, (TRAIL_TOTAL - mistakes) / TRAIL_TOTAL);
       const res = {
         assessmentSlug: part === 'A' ? 'trail-making-a' : 'trail-making-b',
         domainKey: 'processing-speed',

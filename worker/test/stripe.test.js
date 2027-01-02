@@ -519,6 +519,24 @@ describe('Stripe webhook lifecycle', () => {
     expect(events.n).toBe(1);
   });
 
+  it('handles customer.subscription.created without granting Premium for an incomplete subscription', async () => {
+    const e = testEnv();
+    const stripe = mockStripe({ subscription: { id: 'sub_test_1', status: 'incomplete', metadata: { user_id: '' } } });
+    const { user } = await newUser(e, 'created@example.com');
+    stripe.putSubscription({ id: 'sub_test_1', status: 'incomplete', customer: 'cus_test_1', metadata: { user_id: user.id } });
+
+    const res = await postWebhook(e, {
+      id: 'evt_sub_created',
+      type: 'customer.subscription.created',
+      data: { object: { id: 'sub_test_1' } },
+    });
+    expect(res.status).toBe(200);
+    const row = await env.DB.prepare('SELECT plan, stripe_customer_id, stripe_subscription_id, subscription_status FROM users WHERE id = ?').bind(user.id).first();
+    expect(row).toMatchObject({ plan: 'free', stripe_customer_id: 'cus_test_1', stripe_subscription_id: 'sub_test_1', subscription_status: 'incomplete' });
+    const events = (await env.DB.prepare('SELECT event_type, status FROM billing_events').all()).results;
+    expect(events.some((x) => x.event_type === 'subscription.synced' && x.status === 'incomplete')).toBe(true);
+  });
+
   it('handles past-due grace, failed payments, recovery and final cancellation', async () => {
     const e = testEnv();
     const stripe = mockStripe();
@@ -605,6 +623,33 @@ describe('Stripe webhook lifecycle', () => {
     const dup = await postWebhook(e, { id: 'evt_refund_full', type: 'charge.refunded', data: { object: { id: 'ch_1' } } });
     expect(dup.data).toMatchObject({ received: true, duplicate: true });
     expect(calls.length).toBe(before);
+  });
+
+  it('retries a full refund when canceling the subscription fails, then ends Premium on success', async () => {
+    const e = testEnv();
+    let stripe = mockStripe({ failCancel: true });
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const { user } = await newUser(e, 'refundretry@example.com');
+    expect((await postCheckout(e, stripe, user, { eventId: 'evt_refund_retry_checkout' })).status).toBe(200);
+    stripe.putInvoice({ id: 'in_refund_retry', customer: 'cus_test_1', subscription: 'sub_test_1' });
+    stripe.putCharge({ id: 'ch_refund_retry', customer: 'cus_test_1', invoice: 'in_refund_retry', amount: 799, amount_refunded: 799, refunded: true });
+
+    const event = { id: 'evt_refund_retry', type: 'charge.refunded', data: { object: { id: 'ch_refund_retry' } } };
+    const failed = await postWebhook(e, event);
+    log.mockRestore();
+    expect(failed.status).toBe(500);
+    let row = await env.DB.prepare('SELECT plan, subscription_status FROM users WHERE id = ?').bind(user.id).first();
+    expect(row).toMatchObject({ plan: 'premium', subscription_status: 'active' });
+    expect(await env.DB.prepare('SELECT event_id FROM stripe_events WHERE event_id = ?').bind(event.id).first()).toBeNull();
+
+    stripe = mockStripe();
+    stripe.putInvoice({ id: 'in_refund_retry', customer: 'cus_test_1', subscription: 'sub_test_1' });
+    stripe.putCharge({ id: 'ch_refund_retry', customer: 'cus_test_1', invoice: 'in_refund_retry', amount: 799, amount_refunded: 799, refunded: true });
+    const retried = await postWebhook(e, event);
+    expect(retried.status).toBe(200);
+    row = await env.DB.prepare('SELECT plan, subscription_status FROM users WHERE id = ?').bind(user.id).first();
+    expect(row).toMatchObject({ plan: 'free', subscription_status: 'canceled' });
+    expect(await env.DB.prepare('SELECT event_id FROM stripe_events WHERE event_id = ?').bind(event.id).first()).toEqual({ event_id: event.id });
   });
 
   it('ignores a late deletion or failed invoice for an old subscription after a newer one is active', async () => {
@@ -781,6 +826,23 @@ describe('Stripe reliability safeguards', () => {
     expect(row).toMatchObject({ plan: 'premium', subscription_status: 'active', subscription_interval: 'monthly' });
     const me = await call(e, 'GET', '/api/auth/me', { headers: { Cookie: cookie } });
     expect(me.data.user.premium).toBe(true);
+  });
+
+  it('does not grant Premium when an asynchronous payment fails', async () => {
+    const e = testEnv();
+    const stripe = mockStripe();
+    const { cookie, user } = await newUser(e, 'asyncfail@example.com');
+
+    const pending = await postCheckout(e, stripe, user, { eventId: 'evt_pending_fail', session: { payment_status: 'unpaid' } });
+    expect(pending.status).toBe(200);
+    const failed = await postCheckout(e, stripe, user, { eventId: 'evt_async_fail', type: 'checkout.session.async_payment_failed', session: { payment_status: 'unpaid' } });
+    expect(failed.status).toBe(200);
+    const row = await env.DB.prepare('SELECT plan, subscription_status FROM users WHERE id = ?').bind(user.id).first();
+    expect(row).toMatchObject({ plan: 'free', subscription_status: null });
+    const me = await call(e, 'GET', '/api/auth/me', { headers: { Cookie: cookie } });
+    expect(me.data.user.premium).toBe(false);
+    const types = (await env.DB.prepare('SELECT event_type, status FROM billing_events').all()).results;
+    expect(types.some((x) => x.event_type === 'checkout.async-payment-failed' && x.status === 'no-access')).toBe(true);
   });
 
   it('does not grant Premium for a subscription on an unknown price', async () => {

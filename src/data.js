@@ -857,7 +857,7 @@ export const PROFILE_CARDS = [
 //   sessions        total completed sessions ≥ threshold
 //   streak          current consecutive training days ≥ threshold (today, else yesterday)
 //   domain-sessions total sessions in one named skill ≥ threshold (same day counts)
-//   manual          awarded by the Wiastro team; never earned by playing, so it stays locked
+//   manual          awarded by the WiAstro team; never earned by playing, so it stays locked
 const CARD_UNLOCK = {
   'Childhood: a sponge for language': { type: 'manual' },
   'Adolescence: the pruning years': { type: 'sessions', threshold: 15 },
